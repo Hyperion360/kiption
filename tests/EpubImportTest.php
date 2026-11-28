@@ -897,4 +897,56 @@ final class EpubImportTest extends TestCase
         $meta = (new \ReflectionMethod(Epub::class, 'readMetadata'))->invoke(new Epub($this->db, $this->uploads), $doc);
         $this->assertSame("Caf\xe9 & cr\xe8me \xFF garbage", $meta['summary'], 'invalid UTF-8 never empties the summary');
     }
+
+    private function page(string $body): string
+    {
+        return '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>' . $body . '</body></html>';
+    }
+
+    public function test_a_project_gutenberg_book_imports_without_licence_title_page_or_contents(): void
+    {
+        $this->member('realauthor');
+        $prose = static fn (string $w, int $n): string => '<p>' . trim(str_repeat($w . ' ', $n)) . '</p>';
+        $header = '<section class="pg-boilerplate pgheader header" id="pg-header"><h2>The Project Gutenberg eBook of Stamped Title</h2>'
+            . '<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK STAMPED TITLE ***</span></div></section>';
+        $footer = '<section class="pg-boilerplate pgheader footer" id="pg-footer"><h2>THE FULL PROJECT GUTENBERG LICENSE</h2><p>Terms of use and redistribution.</p></section>';
+        $epub = $this->importBook('gutenberg.epub', [], [
+            'OEBPS/Text/ch1.xhtml' => $this->page($header . '<h1>Stamped Title</h1><h2>by Real Author</h2><h2>Contents</h2><p>'
+                . '<a class="pginternal" href="a#1">CHAPTER I</a> <a class="pginternal" href="a#2">CHAPTER II</a> <a class="pginternal" href="a#3">CHAPTER III</a> '
+                . '<a class="pginternal" href="a#4">CHAPTER IV</a> <a class="pginternal" href="a#5">CHAPTER V</a></p>'),
+            'OEBPS/Text/ch2.xhtml' => $this->page('<h2>CHAPTER I</h2>' . $prose('one', 150) . '<h2>CHAPTER II</h2><p>Roses are red,<br/>violets are blue.</p>' . $prose('two', 150)),
+            'OEBPS/Text/ch3.xhtml' => $this->page('<h2>CHAPTER III</h2>' . $prose('three', 150) . $footer),
+        ]);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true);
+        $rep = $importer->lastReport();
+        $this->assertSame('imported', $rep['status']);
+        $this->assertSame(3, $rep['chapters'], 'three chapters from three documents that do not line up with them');
+        $this->assertContains('Project Gutenberg front and back matter removed (1 passages)', $rep['notes']);
+        $chapters = $this->db->all('SELECT title, content FROM chapters WHERE story_id = ? ORDER BY position', [$rep['storyId']]);
+        $this->assertSame(['CHAPTER I', 'CHAPTER II', 'CHAPTER III'], array_column($chapters, 'title'));
+        $all = implode("\n", array_column($chapters, 'content'));
+        foreach (['Gutenberg', 'LICENSE', 'Terms of use', 'Real Author', 'Contents', 'Stamped Title'] as $gone) {
+            $this->assertStringNotContainsString($gone, $all);
+        }
+        $this->assertStringContainsString("Roses are red,  \nviolets are blue.", $chapters[1]['content'], 'a verse line break survives as a markdown hard break');
+        $this->assertStringContainsString("Roses are red,<br>\nviolets are blue.", \App\Markdown::render($chapters[1]['content']));
+    }
+
+    public function test_a_book_from_anywhere_else_still_imports_one_chapter_per_document(): void
+    {
+        $this->member('realauthor');
+        $epub = $this->importBook('plain.epub', ['chapters' => 2], [
+            'OEBPS/Text/ch1.xhtml' => $this->page('<h2>Contents</h2><p>A chapter that happens to be called Contents.</p>'),
+            'OEBPS/Text/ch2.xhtml' => $this->page('<h2>Morning</h2><p>First scene.</p><h2>Evening</h2><p>Second scene, with a nod to Project Gutenberg.</p>'),
+        ]);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true);
+        $rep = $importer->lastReport();
+        $this->assertSame(2, $rep['chapters'], 'no splitting and no dropping without the Gutenberg header');
+        $chapters = $this->db->all('SELECT title, content FROM chapters WHERE story_id = ? ORDER BY position', [$rep['storyId']]);
+        $this->assertSame(['Contents', 'Morning'], array_column($chapters, 'title'));
+        $this->assertStringContainsString('Evening', $chapters[1]['content']);
+        $this->assertStringContainsString('Second scene', $chapters[1]['content']);
+    }
 }

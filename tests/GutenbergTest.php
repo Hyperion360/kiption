@@ -1,0 +1,209 @@
+<?php // tests/GutenbergTest.php
+namespace App\Tests;
+use App\Import\Gutenberg;
+use PHPUnit\Framework\Attributes\Small;
+use PHPUnit\Framework\TestCase;
+
+/** The Project Gutenberg cleanup, on documents shaped like the real ones:
+ *  the licence header and title page share the first document, the licence
+ *  footer shares the last with the final chapter, and chapters do not line
+ *  up with documents. */
+#[Small]
+final class GutenbergTest extends TestCase
+{
+    private const HEADER = '<section class="pg-boilerplate pgheader header" id="pg-header"><h2>The Project Gutenberg eBook of The Long Walk</h2>'
+        . '<div>This ebook is for the use of anyone anywhere in the United States.</div>'
+        . '<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK THE LONG WALK ***</span></div></section>';
+    private const FOOTER = '<section class="pg-boilerplate pgheader footer" id="pg-footer"><div><span>*** END OF THE PROJECT GUTENBERG EBOOK THE LONG WALK ***</span></div>'
+        . '<h2>THE FULL PROJECT GUTENBERG LICENSE</h2><p>' . 'Licence terms and conditions apply. ' . '</p></section>';
+
+    private function doc(string $body): string
+    {
+        return '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>The Long Walk</title></head><body class="x-ebookmaker">' . $body . '</body></html>';
+    }
+
+    private function prose(int $words, string $word = 'walking'): string
+    {
+        return '<p>' . trim(str_repeat($word . ' ', $words)) . '</p>';
+    }
+
+    private function contents(int $n): string
+    {
+        $rows = '';
+        for ($i = 1; $i <= $n; $i++) { $rows .= '<tr><td><a href="x.html#c' . $i . '" class="pginternal">CHAPTER ' . $i . '</a></td></tr>'; }
+        return '<h2>Contents</h2><table>' . $rows . '</table>';
+    }
+
+    /** @return list<array{title:string,html:string}> */
+    private function book(string ...$bodies): array
+    {
+        return Gutenberg::sections(array_map(fn (string $b): string => $this->doc($b), $bodies), 'The Long Walk');
+    }
+
+    private function text(array $sections): string
+    {
+        return implode("\n", array_map(static fn (array $s): string => $s['title'] . ' ' . strip_tags($s['html']), $sections));
+    }
+
+    public function test_only_a_document_set_with_the_licence_header_is_a_gutenberg_book(): void
+    {
+        $this->assertTrue(Gutenberg::matches([$this->doc('<p>cover</p>'), $this->doc(self::HEADER)]));
+        $this->assertFalse(Gutenberg::matches([$this->doc('<h2>One</h2><p>A story that mentions Project Gutenberg and pg-header in passing.</p>')]));
+        $this->assertFalse(Gutenberg::matches([$this->doc('<div id="pg-header"><p>Another site reusing the id alone.</p></div>')]));
+    }
+
+    public function test_licence_title_page_and_contents_go_and_the_chapters_stay(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><h2>by A. Writer</h2><p>Second Edition, London 1890</p><hr/>' . $this->contents(6),
+            '<div class="chapter"><h2>CHAPTER 1</h2>' . $this->prose(300) . '</div>',
+            '<div class="chapter"><h2>CHAPTER 2</h2>' . $this->prose(300) . '</div>' . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1', 'CHAPTER 2'], array_column($got, 'title'));
+        $all = $this->text($got);
+        foreach (['Project Gutenberg', 'START OF', 'END OF', 'Licence terms', 'A. Writer', 'Second Edition', 'Contents', 'The Long Walk'] as $gone) {
+            $this->assertStringNotContainsString($gone, $all, "'$gone' is front or back matter");
+        }
+        $this->assertSame(300, str_word_count(strip_tags($got[1]['html'])), 'the last chapter loses the licence and nothing else');
+    }
+
+    public function test_the_removed_passages_are_reported(): void
+    {
+        $removed = null;
+        Gutenberg::sections([
+            $this->doc(self::HEADER . '<h1>The Long Walk</h1><h2>by A. Writer</h2>' . $this->contents(6)),
+            $this->doc('<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER),
+        ], 'The Long Walk', $removed);
+        $this->assertCount(1, $removed);
+        $this->assertStringStartsWith('contents list', $removed[0]);
+    }
+
+    public function test_prose_that_shares_the_header_document_is_kept(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><h3>by A. Writer</h3>' . $this->contents(5) . '<h2>PREFACE</h2>' . $this->prose(250, 'preface') . '<h2>CHAPTER 1</h2>' . $this->prose(400),
+            '<h2>CHAPTER 2</h2>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['PREFACE', 'CHAPTER 1', 'CHAPTER 2'], array_column($got, 'title'));
+        $this->assertSame(250, substr_count($got[0]['html'], 'preface'));
+    }
+
+    public function test_several_chapters_in_one_document_split_at_each_heading(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>CHAPTER 1</h2>' . $this->prose(120, 'one') . '<h2>CHAPTER 2</h2>' . $this->prose(130, 'two') . '<h2>CHAPTER 3</h2>' . $this->prose(140, 'three') . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1', 'CHAPTER 2', 'CHAPTER 3'], array_column($got, 'title'));
+        $this->assertSame([120, 130, 140], [substr_count($got[0]['html'], 'one'), substr_count($got[1]['html'], 'two'), substr_count($got[2]['html'], 'three')]);
+    }
+
+    public function test_a_document_cut_mid_chapter_joins_the_chapter_before_it(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>CHAPTER 1</h2>' . $this->prose(300, 'first'),
+            $this->prose(200, 'second') . '<h2>CHAPTER 2</h2>' . $this->prose(300),
+            // the same chapter wrapper reopened after a cut keeps its id
+            '<div class="chapter" id="w9"><h2>CHAPTER 3</h2>' . $this->prose(300, 'third') . '</div>',
+            '<div class="chapter" id="w9">' . $this->prose(200, 'fourth') . '</div>' . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1', 'CHAPTER 2', 'CHAPTER 3'], array_column($got, 'title'));
+        $this->assertSame(200, substr_count($got[0]['html'], 'second'));
+        $this->assertSame(200, substr_count($got[2]['html'], 'fourth'));
+    }
+
+    public function test_a_part_heading_rides_above_the_chapter_after_it(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>PART ONE</h2>',
+            '<h2>CHAPTER 1</h2>' . $this->prose(300),
+            '<h2>PART TWO</h2><p>The road home.</p>',
+            '<h2>CHAPTER 2</h2>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1', 'CHAPTER 2'], array_column($got, 'title'));
+        $this->assertStringStartsWith('<p><strong>PART ONE</strong></p>', $got[0]['html']);
+        $this->assertStringContainsString('<strong>PART TWO</strong>', $got[1]['html']);
+        $this->assertStringContainsString('The road home.', $got[1]['html']);
+    }
+
+    public function test_the_book_chapter_level_is_the_heading_it_uses_most(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>VOLUME I</h2><h3>Chapter 1</h3>' . $this->prose(300) . '<h3>Chapter 2</h3>' . $this->prose(300),
+            '<h2>VOLUME II</h2><h3>Chapter 3</h3>' . $this->prose(300) . '<h3>Chapter 4</h3>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['Chapter 1', 'Chapter 2', 'Chapter 3', 'Chapter 4'], array_column($got, 'title'));
+        $this->assertStringContainsString('<strong>VOLUME II</strong>', $got[2]['html']);
+    }
+
+    public function test_picture_placeholders_go_and_a_drop_capital_stays(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>CHAPTER 1 <span class="caption">The gate at dusk</span></h2>'
+            . '<div class="fig"><span id="img_images_p12.jpg">frontispiece.jpg (182K)</span></div>'
+            . '<p><span class="letra"><span id="img_images_m.png">M</span></span>ORNING came. <span class="x-ebookmaker-pageno" title="12">12</span>' . trim(str_repeat('walking ', 300)) . '</p>' . self::FOOTER,
+        );
+        $this->assertSame('CHAPTER 1', $got[0]['title']);
+        $text = strip_tags($got[0]['html']);
+        $this->assertStringContainsString('MORNING came.', $text);
+        $this->assertStringNotContainsString('182K', $text);
+        $this->assertStringNotContainsString('dusk', $got[0]['title'] . $text);
+        $this->assertStringNotContainsString('12', $text);
+    }
+
+    public function test_a_contents_list_without_links_is_dropped_by_its_heading(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><h2>CONTENTS.</h2><p>Chapter 1. Setting out</p><p>Chapter 2. The river</p><h2>List of Illustrations</h2><p>The gate at dusk</p>',
+            '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1'], array_column($got, 'title'));
+        $this->assertStringNotContainsString('river', $this->text($got));
+    }
+
+    public function test_a_short_dedication_opens_the_first_chapter(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><h2>by A. Writer</h2>',
+            '<p>To my mother, who walked further.</p>',
+            '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1'], array_column($got, 'title'));
+        $this->assertStringStartsWith('<p>To my mother', $got[0]['html']);
+    }
+
+    public function test_chapter_lines_set_as_plain_paragraphs_are_headings_in_a_book_without_any(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><p>Chapter I. Setting out.</p>' . $this->prose(700),
+            '<p>Chapter II. The river.</p>' . $this->prose(300) . '<p>Chapter III. Home.</p>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['Chapter I. Setting out.', 'Chapter II. The river.', 'Chapter III. Home.'], array_column($got, 'title'));
+    }
+
+    public function test_a_passage_headed_by_the_book_name_keeps_it_as_its_title(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>INTRODUCTION</h2>' . $this->prose(300),
+            '<h2>‘THE LONG WALK’</h2>' . $this->prose(900),
+            '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['INTRODUCTION', '‘THE LONG WALK’', 'CHAPTER 1'], array_column($got, 'title'));
+    }
+
+    public function test_a_scene_title_names_its_act(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>ACT I</h2><h3>SCENE I. A road.</h3>' . $this->prose(200) . '<h3>SCENE II. An inn.</h3>' . $this->prose(200),
+            '<h2>ACT II</h2><h3>SCENE I. The river.</h3>' . $this->prose(200) . '<h3>SCENE II. Home.</h3>' . $this->prose(200) . self::FOOTER,
+        );
+        $this->assertSame(['ACT I, SCENE I. A road.', 'ACT I, SCENE II. An inn.', 'ACT II, SCENE I. The river.', 'ACT II, SCENE II. Home.'], array_column($got, 'title'));
+        $this->assertStringNotContainsString('ACT', $got[2]['html']);
+    }
+}

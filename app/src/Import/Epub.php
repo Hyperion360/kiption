@@ -402,7 +402,7 @@ final class Epub
             }
             $authorId = $this->resolveAuthor($authorId, (string) $meta['creator']);
             $imgCount = 0;
-            $converted = $this->convertChapters($meta['spine'], $imgCount);
+            $converted = $this->convertChapters($meta['spine'], $imgCount, (string) $meta['title']);
             if ($converted['chapters'] === []) {
                 throw new \RuntimeException('no readable chapters: every spine document converted to empty markdown');
             }
@@ -520,34 +520,54 @@ final class Epub
      *  the title onto the first paragraph's first word). A chapter
      *  converting to whitespace is skipped with a note; the caller refuses
      *  when nothing survives. */
-    private function convertChapters(array $spine, int &$imgCount): array
+    private function convertChapters(array $spine, int &$imgCount, string $bookTitle = ''): array
     {
-        $chapters = [];
-        $skipped = [];
+        $docs = [];
         foreach ($spine as $path) {
             $idx = $this->entryIndex($path);
             if ($idx === null) {
                 throw new \RuntimeException(sprintf("a spine href is missing from the archive: no entry provides '%s'", $path));
             }
+            $docs[] = $this->readEntry($idx);
+        }
+        $units = [];
+        $cleaned = [];
+        if (Gutenberg::matches($docs)) {
+            // A Project Gutenberg book: licence, title page and contents come
+            // out, and chapters follow the book's headings, not its files.
+            foreach (Gutenberg::sections($docs, $bookTitle, $cleaned) as $s) {
+                $units[] = ['title' => $s['title'], 'html' => $s['html']];
+            }
+        } else {
+            foreach ($docs as $xhtml) {
+                $title = '';
+                if (preg_match('~<h[1-3][^>]*>(.*?)</h[1-3]>~is', $xhtml, $m)) {
+                    $title = trim(strip_tags($m[1]));
+                    $xhtml = (string) preg_replace('~<h[1-3][^>]*>.*?</h[1-3]>~is', '', $xhtml, 1);
+                }
+                if (preg_match('~<body[^>]*>(.*)</body>~is', $xhtml, $b)) {
+                    $xhtml = $b[1];
+                }
+                $units[] = ['title' => $title, 'html' => $xhtml];
+            }
+        }
+        $chapters = [];
+        $skipped = [];
+        foreach ($units as $u) {
             $n = count($chapters) + count($skipped) + 1;
-            $xhtml = $this->readEntry($idx);
-            $title = '';
-            if (preg_match('~<h[1-3][^>]*>(.*?)</h[1-3]>~is', $xhtml, $m)) {
-                $title = trim(strip_tags($m[1]));
-                $xhtml = (string) preg_replace('~<h[1-3][^>]*>.*?</h[1-3]>~is', '', $xhtml, 1);
-            }
-            if (preg_match('~<body[^>]*>(.*)</body>~is', $xhtml, $b)) {
-                $xhtml = $b[1];
-            }
-            $stripped = preg_replace('~<img\b[^>]*>~i', '', $xhtml, -1, $count);
+            $stripped = preg_replace('~<img\b[^>]*>~i', '', $u['html'], -1, $count);
             $imgCount += $count;
             $md = rtrim(HtmlToMarkdown::convert($stripped ?? ''));
             if (trim($md) === '') {
                 $skipped[] = sprintf('chapter %d skipped: empty after conversion', $n);
                 continue;
             }
+            $title = trim((string) preg_replace('/\s+/u', ' ', $u['title']));
             if ($title === '') { $title = 'Chapter ' . (count($chapters) + 1); }
             $chapters[] = ['title' => mb_substr($title, 0, 255), 'md' => $md, 'words' => \App\Markdown::wordCount($md)];
+        }
+        if ($cleaned !== []) {
+            $skipped[] = sprintf('Project Gutenberg front and back matter removed (%d passages)', count($cleaned));
         }
         return ['chapters' => $chapters, 'skipped' => $skipped];
     }
