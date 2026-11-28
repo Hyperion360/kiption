@@ -184,6 +184,18 @@ final class MailGuardTest extends TestCase
         $this->assertSame(2, substr_count((string) file_get_contents($this->mailLog), 'From: noreply@localhost'), 'both mails went out');
     }
 
+    public function test_mail_to_a_placeholder_address_is_never_handed_to_the_transport(): void
+    {
+        foreach ([12, 0] as $cap) {
+            $this->assertTrue($this->guard($cap)->send('classics-someone@kiption.invalid', 'Reset your password', 'body', MailGuard::CRITICAL));
+            $this->assertTrue($this->guard($cap)->send('Gone@Deleted.INVALID', 'New chapter', 'body'));
+        }
+        $this->assertSame('', (string) file_get_contents($this->mailLog), 'nothing reached the transport');
+        $this->assertSame(0, (int) $this->db->one('SELECT COUNT(*) c FROM mail_sends')['c'], 'nothing was counted against the caps');
+        $this->assertTrue($this->guard(12)->send('reader@e.test', 'Reset your password', 'body', MailGuard::CRITICAL));
+        $this->assertSame(1, $this->sentCount(), 'a real address still gets its mail');
+    }
+
     public function test_cap_zero_disables_the_guard_entirely(): void
     {
         $res = $this->client(['registration_mode' => 'verify']) // no mail_daily_cap key: the config default is 0

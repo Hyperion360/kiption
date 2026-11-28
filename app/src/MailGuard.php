@@ -127,6 +127,11 @@ final class MailGuard
      *  the catch at the call site is unchanged. */
     public function send(string $to, string $subject, string $body, bool $critical = false): bool
     {
+        // A placeholder account's address (the reserved .invalid domain) can
+        // never receive mail. Nothing is handed to the transport and nothing
+        // is counted; the caller hears "sent", so a reset or sign-in form
+        // answers the same as it does for any other address.
+        if (AccountSecurity::isReservedEmail($to)) return true;
         $dailyCap = $this->dailyCap();
         if ($dailyCap < 1) {
             $this->mailer->send($to, $subject, $body);
