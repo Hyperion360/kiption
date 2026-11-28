@@ -91,7 +91,8 @@ final class HtmlToMarkdown
     private static function node(\DOMNode $n): string
     {
         // a star, underscore or backslash in the prose is a character, not a marker
-        if ($n instanceof \DOMText) return (string) preg_replace('/[\\\\*_]/', '\\\\$0', str_replace(["\xc2\xa0"], [' '], $n->wholeText));
+        // Spaces before a line end in the file are layout, never a line break.
+        if ($n instanceof \DOMText) return (string) preg_replace(['/[ \t]+(?=\r?\n)/', '/[\\\\*_]/'], ['', '\\\\$0'], str_replace(["\xc2\xa0"], [' '], $n->wholeText));
         if (!$n instanceof \DOMElement) return '';
         $tag = strtolower($n->tagName);
         $inner = self::nodes($n);

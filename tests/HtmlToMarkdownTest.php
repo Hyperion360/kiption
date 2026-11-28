@@ -175,4 +175,10 @@ final class HtmlToMarkdownTest extends TestCase
         $this->assertSame("One.\n\nTwo.\n\nThree.\n", HtmlToMarkdown::convert("<div>\n<p>One.</p>\n<p>Two.</p>\n</div>\n<div><p>Three.</p></div>"));
         $this->assertSame("I\nwill begin the story.\n", HtmlToMarkdown::convert("<div class=\"figleft\">I</div>\n<p> will begin the story.</p>"));
     }
+
+    public function test_spaces_before_a_line_end_in_the_file_are_not_a_line_break(): void
+    {
+        $this->assertSame("\\*\n\\*\n\\* \\*\n", HtmlToMarkdown::convert("<p>*         \n*   \n* *</p>"));
+        $this->assertSame("one\ntwo  \nthree\n", HtmlToMarkdown::convert("<p>one   \ntwo<br/>\nthree</p>"));
+    }
 }
