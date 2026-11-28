@@ -903,6 +903,20 @@ final class EpubImportTest extends TestCase
         return '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>' . $body . '</body></html>';
     }
 
+    public function test_a_small_entry_costs_its_own_size_in_memory_not_the_per_entry_cap(): void
+    {
+        $epub = $this->importBook('small.epub');
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->inspect($epub);
+        $held = [];
+        $before = memory_get_usage();
+        for ($n = 0; $n < 40; $n++) {
+            $held[] = $importer->readEntry(0);
+        }
+        $this->assertLessThan(8 * 1024 * 1024, memory_get_usage() - $before, 'forty small reads held at once stay far under one 16 MiB buffer each');
+        $this->assertCount(40, $held);
+    }
+
     public function test_a_project_gutenberg_book_imports_without_licence_title_page_or_contents(): void
     {
         $this->member('realauthor');

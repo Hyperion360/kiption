@@ -104,9 +104,16 @@ final class Epub
         if ($this->zip === null) {
             throw new \RuntimeException('readEntry runs only after inspect() opened the archive');
         }
-        $data = $this->zip->getFromIndex($i, self::MAX_FILE_BYTES + 1);
+        // ask for the declared size plus one, never more than the cap plus
+        // one: the zip extension reserves the whole asked length for every
+        // read, so a flat cap-sized ask costs 16 MiB per small chapter held
+        $ask = min((int) ($this->stats[$i]['size'] ?? self::MAX_FILE_BYTES), self::MAX_FILE_BYTES) + 1;
+        $data = $this->zip->getFromIndex($i, $ask);
         if ($data === false) {
             throw new \RuntimeException(sprintf("zip entry '%s' (index %d) failed to read", $this->stats[$i]['name'] ?? $i, $i));
+        }
+        if (strlen($data) >= $ask && $ask <= self::MAX_FILE_BYTES) {
+            throw new \RuntimeException(sprintf('zip entry %d holds more bytes than the %d it declares', $i, $ask - 1));
         }
         if (strlen($data) > self::MAX_FILE_BYTES) {
             throw new \RuntimeException(sprintf('zip entry %d read %d actual bytes, over the %d MiB per-entry cap', $i, strlen($data), self::mib(self::MAX_FILE_BYTES)));
