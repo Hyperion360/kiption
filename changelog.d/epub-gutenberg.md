@@ -4,3 +4,5 @@
 
 ### Fixed
 - A line that ends in two spaces now keeps its line break when a chapter is shown, so poems, songs, and addresses no longer run together into one paragraph.
+- Imported verse keeps one line per line. A line break followed by the file's own line ending used to become a paragraph break, and stacked spacer breaks became a run of empty paragraphs.
+- An EPUB with many small files no longer runs out of memory during import.

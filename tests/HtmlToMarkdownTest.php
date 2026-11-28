@@ -121,4 +121,17 @@ final class HtmlToMarkdownTest extends TestCase
         $this->assertStringContainsString('gone', $md);
         $this->assertStringContainsString('kept  as-is', $md);
     }
+
+    public function test_a_break_followed_by_the_files_own_line_end_is_one_line_break(): void
+    {
+        $this->assertSame("Roses are red,  \nviolets are blue,  \n    sugar is sweet.\n",
+            HtmlToMarkdown::convert("<p>Roses are red,<br/>\nviolets are blue,<br/>\n\u{a0}\u{a0}\u{a0}\u{a0}sugar is sweet.\n</p>"));
+    }
+
+    public function test_stacked_breaks_are_one_stanza_break_not_a_run_of_empty_lines(): void
+    {
+        $this->assertSame("first stanza\n\nsecond stanza\n",
+            HtmlToMarkdown::convert("<p>first stanza<br/>\n<br/>\n<br/>\n<br/>\nsecond stanza</p>"));
+        $this->assertSame("before\n\nafter\n", HtmlToMarkdown::convert('<p>before</p><p><br/></p><p><br/></p><div><br/><br/></div><p>after</p>'));
+    }
 }

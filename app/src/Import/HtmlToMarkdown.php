@@ -32,6 +32,9 @@ final class HtmlToMarkdown
         libxml_clear_errors();
         $body = $doc->getElementsByTagName('body')->item(0);
         $out = self::nodes($body);
+        // stacked breaks are spacing: one blank line, never a run of empty lines
+        $out = preg_replace('/\n[ \t]+(?=\n)/', "\n", $out) ?? $out;
+        $out = preg_replace('/  \n(?=\n)/', "\n", $out) ?? $out;
         $out = preg_replace("/\n{3,}/", "\n\n", $out) ?? $out;
         return trim($out) . "\n";
     }
@@ -40,6 +43,14 @@ final class HtmlToMarkdown
     {
         $s = '';
         for ($child = $node?->firstChild; $child !== null; $child = $child->nextSibling) {
+            // A break followed by the file's own line end is one line break,
+            // not a break and a blank line. A lone line end that closes the
+            // parent stays: it is what parts this block from the next.
+            $afterBreak = $child instanceof \DOMText && $child->previousSibling instanceof \DOMElement && strtolower($child->previousSibling->tagName) === 'br';
+            if ($afterBreak && ($child->nextSibling !== null || trim($child->wholeText) !== '')) {
+                $s .= (string) preg_replace('/^[ \t]*\r?\n/', '', self::node($child));
+                continue;
+            }
             $s .= self::node($child);
         }
         return $s;
