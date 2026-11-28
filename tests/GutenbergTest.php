@@ -206,4 +206,26 @@ final class GutenbergTest extends TestCase
         $this->assertSame(['ACT I, SCENE I. A road.', 'ACT I, SCENE II. An inn.', 'ACT II, SCENE I. The river.', 'ACT II, SCENE II. Home.'], array_column($got, 'title'));
         $this->assertStringNotContainsString('ACT', $got[2]['html']);
     }
+
+    public function test_a_chapter_name_used_in_two_parts_names_its_part(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>PART ONE</h2>',
+            '<h3>CHAPTER I</h3>' . $this->prose(300) . '<h3>CHAPTER II</h3>' . $this->prose(300),
+            '<h2>PART TWO.</h2><h3>CHAPTER I</h3>' . $this->prose(300) . '<h3>EPILOGUE</h3>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['PART ONE, CHAPTER I', 'CHAPTER II', 'PART TWO, CHAPTER I', 'EPILOGUE'], array_column($got, 'title'));
+    }
+
+    public function test_the_closing_transcribers_box_above_the_licence_goes_and_a_note_in_the_prose_stays(): void
+    {
+        $box = '<div style="border: 1px solid;"><div><b>Transcriber’s Notes</b></div><ul><li>New original cover art included with this eBook is granted to the public domain.</li></ul></div><div/>';
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>CHAPTER 1</h2>' . $this->prose(300) . '<p>A card engraved AOHNH [Transcriber\'s Note: the O is a theta.] lay there.</p>' . $box . self::FOOTER,
+        );
+        $this->assertStringNotContainsString('cover art', $this->text($got));
+        $this->assertStringContainsString('the O is a theta', $this->text($got));
+    }
 }

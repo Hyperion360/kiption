@@ -128,6 +128,7 @@ final class Gutenberg
         $carryBody = [];  // a short untitled passage (a dedication), shown the same way
         $titlePage = true;
         $act = '';
+        $part = '';       // the part, book or volume heading the current chapters sit under
         foreach ($raw as $s) {
             $isContents = $s['links'] >= 5 && $s['linkWords'] * 2 >= $s['words'];
             if ($isContents || ($s['contents'] && $s['words'] < self::SMALL)) {
@@ -167,7 +168,8 @@ final class Gutenberg
             foreach ($heads as $h) {
                 $lead .= '<p><strong>' . htmlspecialchars($h, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</strong></p>';
             }
-            $out[] = ['title' => $title, 'html' => implode('', $carryBody) . $lead . implode('', $s['body'])];
+            if ($heads !== []) { $part = rtrim((string) end($heads), '.'); }
+            $out[] = ['title' => $title, 'part' => $part, 'html' => implode('', $carryBody) . $lead . implode('', $s['body'])];
             $carry = [];
             $carryBody = [];
         }
@@ -178,7 +180,15 @@ final class Gutenberg
             }
             $out[count($out) - 1]['html'] .= $tail;
         }
-        return $out;
+        // Chapters restart at one in every part, so a chapter name the book
+        // uses twice also names its part.
+        $seen = array_count_values(array_map(static fn (array $o): string => self::key($o['title']), $out));
+        $sections = [];
+        foreach ($out as $o) {
+            $twice = $o['title'] !== '' && $seen[self::key($o['title'])] > 1 && $o['part'] !== '';
+            $sections[] = ['title' => $twice ? $o['part'] . ', ' . $o['title'] : $o['title'], 'html' => $o['html']];
+        }
+        return $sections;
     }
 
     /** One document as a flat run of blocks, licence blocks and page
@@ -196,6 +206,18 @@ final class Gutenberg
         $xp = new \DOMXPath($doc);
         $cls = static fn (string $c): string => 'contains(concat(" ", normalize-space(@class), " "), " ' . $c . ' ")';
         $drop = '//*[@id="pg-header" or @id="pg-footer" or ' . $cls('pg-boilerplate') . ' or ' . $cls('x-ebookmaker-pageno') . ' or ' . $cls('pagenum') . ' or ' . $cls('pageno') . ']';
+        // The edition's own closing box ("Transcriber's Notes: new cover art
+        // is granted to the public domain") sits right above the licence.
+        // (An empty self-closed div between the two parses as the licence's parent, hence the climb.)
+        $at = $xp->query('//*[@id="pg-footer"]')->item(0);
+        while ($at !== null && $at->nodeName !== 'body') {
+            $before = $at->previousSibling;
+            while ($before !== null && self::text($before) === '') { $before = $before->previousSibling; }
+            if ($before === null) { $at = $at->parentNode; continue; }
+            $text = self::text($before);
+            if ($before instanceof \DOMElement && preg_match('/^Transcriber(\'|\x{2019})?s?\s+Notes?/iu', $text) && self::words($text) < 150) { $before->parentNode?->removeChild($before); }
+            break;
+        }
         foreach (iterator_to_array($xp->query($drop) ?: []) as $node) {
             $node->parentNode?->removeChild($node);
         }
