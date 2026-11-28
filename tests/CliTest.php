@@ -452,6 +452,26 @@ final class CliTest extends TestCase
         $this->assertSame(1, $this->rows('SELECT COUNT(*) c FROM epub_imports'));
     }
 
+    public function test_import_epub_unvalidated_holds_the_story_and_chapters_back(): void
+    {
+        $authorId = $this->importSetup();
+        $epub = $this->epub('held.epub', 'Held Title');
+        [$code, $out, $err] = $this->kipSplit('import:epub ' . escapeshellarg($epub) . ' --commit --unvalidated --author-id=' . $authorId);
+        $this->assertSame(0, $code, "stdout: {$out}\nstderr: {$err}");
+        $this->assertMatchesRegularExpression('/^Imported: Held Title \(3 chapters, \d+ words\)$/m', $out);
+        $this->assertStringContainsString('held for approval', $out);
+        $this->assertSame(1, $this->rows("SELECT COUNT(*) c FROM stories WHERE title = 'Held Title' AND validated = 0"));
+        $this->assertSame(0, $this->rows('SELECT COUNT(*) c FROM chapters WHERE validated = 1 AND story_id = (SELECT id FROM stories WHERE title = \'Held Title\')'));
+    }
+
+    public function test_import_epub_usage_lists_the_unvalidated_flag(): void
+    {
+        $this->importSetup();
+        [$code, , $err] = $this->kipSplit('import:epub');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('[--unvalidated]', $err);
+    }
+
     public function test_import_epub_imports_a_directory_sorted_with_a_summary(): void
     {
         $authorId = $this->importSetup();

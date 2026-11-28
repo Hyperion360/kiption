@@ -419,7 +419,10 @@ match ($argv[1] ?? 'help') {
             if (str_starts_with($a, '--author=')) { $author = substr($a, 9); }
             if (str_starts_with($a, '--author-id=')) { $authorId = substr($a, 12); }
         }
-        $usage = "Usage: kip import:epub <book.epub|directory> (--dry-run|--commit) [--author=<penname>|--author-id=<id>]\n";
+        $usage = "Usage: kip import:epub <book.epub|directory> (--dry-run|--commit) [--author=<penname>|--author-id=<id>] [--unvalidated]\n";
+        // --unvalidated holds each story and its chapters at validated = 0,
+        // out of every reader page, until a moderator approves them
+        $validated = !in_array('--unvalidated', $rest, true);
         if (in_array('--dry-run', $rest, true) && in_array('--commit', $rest, true)) {
             fwrite(STDERR, "--dry-run and --commit are mutually exclusive.\n{$usage}");
             exit(1);
@@ -493,7 +496,7 @@ match ($argv[1] ?? 'help') {
         $counts = ['imported' => 0, 'would import' => 0, 'would skip' => 0, 'skipped' => 0, 'failed' => 0];
         foreach ($files as $file) {
             try {
-                $importer->importFile($file, $authorId !== null ? (int) $authorId : null, $mode === 'commit');
+                $importer->importFile($file, $authorId !== null ? (int) $authorId : null, $mode === 'commit', $validated);
             } catch (\Throwable) {
                 // one bad book never stops the batch; the failed report row
                 // is always left behind for the print below

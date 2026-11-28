@@ -365,8 +365,10 @@ final class Epub
      *  runs INSIDE the try, so every throw (a corrupt archive included)
      *  leaves THIS file's failed report row behind; a stale row from the
      *  previous file in a batch would let the CLI print an imported line
-     *  for a book that never opened. */
-    public function importFile(string $path, ?int $authorId, bool $commit): void
+     *  for a book that never opened. $validated = false holds the story
+     *  and every chapter at validated = 0, so nothing is readable until a
+     *  moderator (or the operator's own follow-up) approves it. */
+    public function importFile(string $path, ?int $authorId, bool $commit, bool $validated = true): void
     {
         $row = [
             'file' => $path,
@@ -412,7 +414,7 @@ final class Epub
                 $this->lastReport = $row;
                 return;
             }
-            $this->persist($meta, $authorId, $digest, $converted['chapters'], $row);
+            $this->persist($meta, $authorId, $digest, $converted['chapters'], $row, $validated);
         } catch (\Throwable $e) {
             $row['status'] = 'failed';
             $row['notes'][] = $e->getMessage();
@@ -426,7 +428,7 @@ final class Epub
      *  the :547 SUM update, then the ledger row). The cover stores INSIDE
      *  the transaction and the catch unlinks it, so a rollback cannot
      *  orphan an upload (finding 4). */
-    private function persist(array $meta, int $authorId, string $digest, array $chapters, array &$row): void
+    private function persist(array $meta, int $authorId, string $digest, array $chapters, array &$row, bool $validated): void
     {
         $title = (string) $meta['title'];
         $slug = \App\Slug::unique(
@@ -445,11 +447,11 @@ final class Epub
             $coverPath = $this->storeCover($meta['cover'], $row);
             $this->db->query('INSERT INTO stories (title, slug, summary, notes, author_id, rating_id, completed, featured, validated, round_robin, created_at, updated_at, is_restricted, language, cover_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$title, $slug, (string) $meta['summary'], '', $authorId, (int) $rating['id'],
-                 0, 0, 1, 0, $now, $now, 0, $this->resolveLanguage((string) $meta['language']), $coverPath]);
+                 0, 0, $validated ? 1 : 0, 0, $now, $now, 0, $this->resolveLanguage((string) $meta['language']), $coverPath]);
             $storyId = (int) $this->db->lastInsertId();
             foreach ($chapters as $i => $ch) {
                 $this->db->query('INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [$storyId, $i + 1, $ch['title'], '', $ch['md'], '', 1, $ch['words'], $now, $now]);
+                    [$storyId, $i + 1, $ch['title'], '', $ch['md'], '', $validated ? 1 : 0, $ch['words'], $now, $now]);
             }
             // story word_count is the sum of its chapters' recomputed counts,
             // scoped to THIS story: the unscoped form is a migration-time idiom
@@ -466,6 +468,7 @@ final class Epub
         }
         $row['status'] = 'imported';
         $row['storyId'] = $storyId;
+        if (!$validated) { $row['notes'][] = 'held for approval: the story and its chapters are not public yet'; }
         $this->lastReport = $row;
     }
 

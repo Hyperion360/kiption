@@ -547,6 +547,21 @@ final class EpubImportTest extends TestCase
         $this->assertSame(['stories' => 1, 'chapters' => 3, 'ledger' => 1], $this->counts(), 'a re-run writes nothing');
     }
 
+    public function test_an_unvalidated_import_keeps_the_story_and_every_chapter_hidden(): void
+    {
+        $authorId = $this->member('realauthor');
+        $epub = $this->importBook('held.epub');
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true, false);
+        $this->assertSame('imported', $importer->lastReport()['status']);
+        $story = $this->db->one('SELECT id, validated FROM stories WHERE author_id = ?', [$authorId]);
+        $this->assertSame(0, (int) $story['validated'], 'the story waits for its approval');
+        $flags = array_column($this->db->all('SELECT validated FROM chapters WHERE story_id = ?', [$story['id']]), 'validated');
+        $this->assertCount(3, $flags);
+        $this->assertSame([0, 0, 0], array_map('intval', $flags), 'no chapter is readable before the story is approved');
+        $this->assertSame(1, $this->counts()['ledger'], 'the ledger row still lands, so a re-run skips the file');
+    }
+
     public function test_an_unknown_author_id_refuses_before_any_write(): void
     {
         $this->member('realauthor');
