@@ -170,8 +170,9 @@ final class HtmlToMarkdownTest extends TestCase
         $this->assertSame("A note.  \nFirst line  \nSecond line\n", HtmlToMarkdown::convert('<span>A note.</span><div>First line</div><div>Second line</div>'));
     }
 
-    public function test_a_div_that_wraps_paragraphs_adds_nothing_of_its_own(): void
+    public function test_a_div_that_stands_alone_or_wraps_paragraphs_stays_text_in_the_flow(): void
     {
         $this->assertSame("One.\n\nTwo.\n\nThree.\n", HtmlToMarkdown::convert("<div>\n<p>One.</p>\n<p>Two.</p>\n</div>\n<div><p>Three.</p></div>"));
+        $this->assertSame("I\nwill begin the story.\n", HtmlToMarkdown::convert("<div class=\"figleft\">I</div>\n<p> will begin the story.</p>"));
     }
 }

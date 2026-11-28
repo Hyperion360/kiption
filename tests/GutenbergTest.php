@@ -250,4 +250,14 @@ final class GutenbergTest extends TestCase
         $md = \App\Import\HtmlToMarkdown::convert($got[0]['html']);
         $this->assertStringContainsString("*The pyre.*\n\nThe folk of the Geatmen got him then ready  \nA pile on the earth strong for the burning,  \nThen wailing war-heroes their world-famous chieftain.", $md);
     }
+
+    public function test_the_link_to_a_pictures_full_size_scan_goes_with_the_picture(): void
+    {
+        $picture = '<div class="fig" style="width:60%;"><span style="width:100%;" id="img_images_0403m.jpg">0403m </span><br/></div>'
+            . "\n" . '<div class="h5"><a style="width:100%;" id="id-5609"><i>Original</i></a></div>';
+        $got = $this->book(self::HEADER . '<h1>The Long Walk</h1>', '<h2>CHAPTER 1</h2>' . $picture . $this->prose(300) . '<div class="h5">Original</div><p>Original sin, he said.</p>' . self::FOOTER);
+        $text = $this->text($got);
+        $this->assertStringNotContainsString('0403m', $text);
+        $this->assertSame(2, substr_count($text, 'Original'), 'only the link under the picture goes');
+    }
 }

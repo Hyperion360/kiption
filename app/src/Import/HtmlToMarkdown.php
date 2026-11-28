@@ -51,39 +51,41 @@ final class HtmlToMarkdown
                 $s .= (string) preg_replace('/^[ \t]*\r?\n/', '', self::node($child));
                 continue;
             }
-            // A div is a block. Space between two blocks is layout, and a div
-            // that follows text on the same line starts a new line.
-            if ($child instanceof \DOMText && trim($child->wholeText) === '' && self::isDiv($child->previousSibling)) continue;
-            if (self::isDiv($child) && $s !== '' && !str_ends_with($s, "\n") && trim($s) !== '') $s = rtrim($s, " \t") . "  \n";
+            // Lines set one div each (verse): the space between two of them
+            // is layout, and the first starts on a line of its own.
+            if ($child instanceof \DOMText && trim($child->wholeText) === '' && self::isLine($child->previousSibling) && self::isLine($child->nextSibling)) continue;
+            if (self::isLine($child) && self::isLine(self::beside($child, true)) && !self::isLine(self::beside($child, false)) && trim($s) !== '' && !str_ends_with($s, "\n")) $s = rtrim($s, " \t") . "  \n";
             $s .= self::node($child);
         }
         return $s;
     }
 
-    private static function isDiv(?\DOMNode $n): bool
-    {
-        return $n instanceof \DOMElement && strtolower($n->tagName) === 'div';
-    }
-
-    /** A div that holds one run of text: a line of verse, a caption. */
+    /** A div that holds one run of text and nothing block-shaped. */
     private static function isLine(?\DOMNode $n): bool
     {
-        if (!self::isDiv($n) || trim($n->textContent) === '') return false;
+        if (!$n instanceof \DOMElement || strtolower($n->tagName) !== 'div' || trim($n->textContent) === '') return false;
         foreach ($n->getElementsByTagName('*') as $el) {
-            if (in_array(strtolower($el->tagName), ['div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'table', 'hr', 'pre'], true)) return false;
+            if (in_array(strtolower($el->tagName), ['div', 'p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'table', 'hr', 'pre'], true)) return false;
         }
         return true;
     }
 
-    /** Lines set one div each (verse) stay lines of one paragraph; any
-     *  other div ends its paragraph. */
+    /** The next (or previous) sibling, past the white space between tags. */
+    private static function beside(\DOMNode $n, bool $next): ?\DOMNode
+    {
+        do { $n = $next ? $n->nextSibling : $n->previousSibling; } while ($n instanceof \DOMText && trim($n->wholeText) === '');
+        return $n;
+    }
+
+    /** Verse set one div a line stays lines of one paragraph. A div that
+     *  stands alone is left as it was: text in the flow. */
     private static function div(\DOMElement $n, string $inner): string
     {
-        if (trim($inner) === '') return $inner;
-        if (!self::isLine($n)) return rtrim($inner) . "\n\n";
-        $next = $n->nextSibling;
-        while ($next instanceof \DOMText && trim($next->wholeText) === '') { $next = $next->nextSibling; }
-        return trim($inner) . (self::isLine($next) ? "  \n" : "\n\n");
+        if (!self::isLine($n)) return $inner;
+        $before = self::isLine(self::beside($n, false));
+        $after = self::isLine(self::beside($n, true));
+        if (!$before && !$after) return $inner;
+        return trim($inner) . ($after ? "  \n" : "\n\n");
     }
 
     private static function node(\DOMNode $n): string

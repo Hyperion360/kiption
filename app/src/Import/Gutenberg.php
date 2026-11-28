@@ -239,6 +239,11 @@ final class Gutenberg
             $para->appendChild($italic);
             $note->parentNode?->replaceChild($para, $note);
         }
+        // Under a picture the illustrated edition links to the full-size
+        // scan. With the picture gone the link is one stray word.
+        foreach (iterator_to_array($xp->query('//div[normalize-space(.) = "Original"][.//a[not(@href)]][preceding-sibling::*[1][starts-with(@class, "fig")]]') ?: []) as $link) {
+            $link->parentNode?->removeChild($link);
+        }
         // The no-images edition leaves each picture's alt text in a span. A
         // one-letter span is a drop capital, the first letter of a sentence.
         foreach (iterator_to_array($xp->query('//span[starts-with(@id, "img_images_")]') ?: []) as $node) {
