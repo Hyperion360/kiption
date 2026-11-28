@@ -134,4 +134,28 @@ final class HtmlToMarkdownTest extends TestCase
             HtmlToMarkdown::convert("<p>first stanza<br/>\n<br/>\n<br/>\n<br/>\nsecond stanza</p>"));
         $this->assertSame("before\n\nafter\n", HtmlToMarkdown::convert('<p>before</p><p><br/></p><p><br/></p><div><br/><br/></div><p>after</p>'));
     }
+
+    public function test_emphasis_wrapped_over_a_source_line_stays_one_marked_run(): void
+    {
+        $md = HtmlToMarkdown::convert("<p>She had <i>la\ngrippe</i>, a <b>new\n word</b>.</p>");
+        $this->assertSame("She had *la grippe*, a **new word**.\n", $md);
+        $this->assertStringContainsString('<em>la grippe</em>', \App\Markdown::render($md));
+    }
+
+    public function test_emphasis_over_a_line_break_marks_each_line(): void
+    {
+        $md = HtmlToMarkdown::convert("<p><i>Then join our leaping lines,<br/>\nThat rocket by</i></p>");
+        $this->assertSame("*Then join our leaping lines,*  \n*That rocket by*\n", $md);
+        $html = \App\Markdown::render($md);
+        $this->assertStringContainsString('<em>Then join our leaping lines,</em><br>', $html);
+        $this->assertStringContainsString('<em>That rocket by</em>', $html);
+    }
+
+    public function test_a_star_or_underscore_in_the_prose_is_kept_as_a_character(): void
+    {
+        $md = HtmlToMarkdown::convert('<p>WHALE. * * * Sw. and <i>hval</i>, a _blank_ and a\\b.</p>');
+        $this->assertSame("WHALE. \\* \\* \\* Sw. and *hval*, a \\_blank\\_ and a\\\\b.\n", $md);
+        $html = \App\Markdown::render($md);
+        $this->assertStringContainsString('WHALE. * * * Sw. and <em>hval</em>, a _blank_ and a\\b.', $html);
+    }
 }

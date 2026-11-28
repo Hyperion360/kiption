@@ -6,3 +6,4 @@
 - A line that ends in two spaces now keeps its line break when a chapter is shown, so poems, songs, and addresses no longer run together into one paragraph.
 - Imported verse keeps one line per line. A line break followed by the file's own line ending used to become a paragraph break, and stacked spacer breaks became a run of empty paragraphs.
 - An EPUB with many small files no longer runs out of memory during import.
+- Imported italics and bold that run over a wrapped line or a line break now show as italics and bold, not as stray asterisks. An asterisk or underscore in the prose itself, such as a row of stars between scenes, stays as written.

@@ -58,16 +58,17 @@ final class HtmlToMarkdown
 
     private static function node(\DOMNode $n): string
     {
-        if ($n instanceof \DOMText) return str_replace(["\xc2\xa0"], [' '], $n->wholeText);
+        // a star, underscore or backslash in the prose is a character, not a marker
+        if ($n instanceof \DOMText) return (string) preg_replace('/[\\\\*_]/', '\\\\$0', str_replace(["\xc2\xa0"], [' '], $n->wholeText));
         if (!$n instanceof \DOMElement) return '';
         $tag = strtolower($n->tagName);
         $inner = self::nodes($n);
         return match ($tag) {
             'p' => trim($inner) . "\n\n",
             'br' => "  \n",
-            'i', 'em' => $inner === '' ? '' : '*' . trim($inner) . '*',
-            'b', 'strong' => $inner === '' ? '' : '**' . trim($inner) . '**',
-            'u' => $inner === '' ? '' : '_' . trim($inner) . '_',
+            'i', 'em' => self::mark($inner, '*'),
+            'b', 'strong' => self::mark($inner, '**'),
+            'u' => self::mark($inner, '_'),
             'hr' => "\n\n---\n",
             'blockquote' => $inner === '' ? '' : '> ' . str_replace("\n", "\n> ", trim($inner)) . "\n\n",
             'a' => self::safeUrl($n->getAttribute('href')) === ''
@@ -79,13 +80,29 @@ final class HtmlToMarkdown
             'script', 'style' => '',
             'li' => '- ' . trim($inner) . "\n",
             'ul', 'ol' => $inner,
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $inner === '' ? '' : '**' . trim($inner) . "**\n\n",
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6' => $inner === '' ? '' : self::mark($inner, '**') . "\n\n",
             'del', 's', 'strike' => $inner,
             'sup', 'sub' => $inner,
             'pre' => trim($inner) . "\n\n",
             'table' => self::tableText($n),
             default => $inner,
         };
+    }
+
+    /** Wrap emphasised text in its marker. The renderer pairs markers on one
+     *  line only, so a wrapped source line is joined with a space, and each
+     *  line of a span that holds a line break or a blank line is marked on
+     *  its own. */
+    private static function mark(string $inner, string $m): string
+    {
+        if (trim($inner) === '') return $inner === '' ? '' : ' ';
+        $out = '';
+        foreach (preg_split('/(  \n|\n{2,})/', trim($inner), -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $k => $part) {
+            if ($k % 2 === 1) { $out .= $part; continue; }
+            $line = trim((string) preg_replace('/\s*\n\s*/', ' ', $part));
+            $out .= $line === '' ? '' : $m . $line . $m;
+        }
+        return $out;
     }
 
     private static function safeUrl(string $url): string
