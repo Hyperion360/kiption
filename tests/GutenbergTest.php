@@ -228,4 +228,14 @@ final class GutenbergTest extends TestCase
         $this->assertStringNotContainsString('cover art', $this->text($got));
         $this->assertStringContainsString('the O is a theta', $this->text($got));
     }
+
+    public function test_a_name_repeated_inside_one_part_is_left_alone_and_the_short_book_name_is_no_part(): void
+    {
+        $got = Gutenberg::sections(array_map(fn (string $b): string => $this->doc($b), [
+            self::HEADER . '<h1>The Long Walk; a New Telling</h1>',
+            '<h1>THE LONG WALK</h1><h2>The Two Frogs</h2>' . $this->prose(100) . '<h2>The Fox</h2>' . $this->prose(100) . '<h2>The Two Frogs</h2>' . $this->prose(100) . self::FOOTER,
+        ]), 'The Long Walk; a New Telling');
+        $this->assertSame(['The Two Frogs', 'The Fox', 'The Two Frogs'], array_column($got, 'title'));
+        $this->assertStringNotContainsString('THE LONG WALK', $this->text($got));
+    }
 }

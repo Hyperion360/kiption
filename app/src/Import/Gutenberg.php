@@ -61,7 +61,7 @@ final class Gutenberg
             $read = self::blocks($xhtml);
             $blocks = $read['blocks'];
             foreach ($blocks as $b) {
-                if ($b['level'] >= 1 && $b['level'] <= 3 && self::key($b['text']) !== $book) { $levels[$b['level']]++; }
+                if ($b['level'] >= 1 && $b['level'] <= 3 && !self::names($b['text'], $book)) { $levels[$b['level']]++; }
             }
             $headed = $blocks !== [] && $blocks[0]['level'] > 0;
             $parsed[] = ['front' => $front, 'blocks' => $blocks, 'opens' => $headed || ($read['opens'] && ($read['wrapper'] === '' || $read['wrapper'] !== $wrapper))];
@@ -104,7 +104,7 @@ final class Gutenberg
                 if ($b['level'] > 0 && $current['words'] === 0 && ($b['level'] <= $chapterLevel || ($current['heads'] === [] && $current['body'] === [] && $b['text'] !== ''))) {
                     if ($b['level'] === 1) { $current['h1'] = true; }
                     $current['level'] = min($current['level'], $b['level']);
-                    if (self::key($b['text']) === $book) { $current['bookHead'] = $b['text']; } elseif ($b['text'] !== '') { $current['heads'][] = $b['text']; }
+                    if (self::names($b['text'], $book)) { $current['bookHead'] = $b['text']; } elseif ($b['text'] !== '') { $current['heads'][] = $b['text']; }
                     continue;
                 }
                 if ($b['contents']) {
@@ -183,9 +183,11 @@ final class Gutenberg
         // Chapters restart at one in every part, so a chapter name the book
         // uses twice also names its part.
         $seen = array_count_values(array_map(static fn (array $o): string => self::key($o['title']), $out));
+        $paired = array_count_values(array_map(static fn (array $o): string => self::key($o['part']) . '|' . self::key($o['title']), $out));
         $sections = [];
         foreach ($out as $o) {
-            $twice = $o['title'] !== '' && $seen[self::key($o['title'])] > 1 && $o['part'] !== '';
+            // (only where the part tells the two apart: two fables of one name in one collection stay as they are)
+            $twice = $o['title'] !== '' && $seen[self::key($o['title'])] > 1 && $o['part'] !== '' && $paired[self::key($o['part']) . '|' . self::key($o['title'])] === 1;
             $sections[] = ['title' => $twice ? $o['part'] . ', ' . $o['title'] : $o['title'], 'html' => $o['html']];
         }
         return $sections;
@@ -313,6 +315,14 @@ final class Gutenberg
     }
 
     /** Letters and digits only, lower case: "Treasure Island" and "TREASURE ISLAND." are the same title. */
+    /** True when a heading is the book's own name: all of it, or the short
+     *  name a long catalogue title opens with ("Aesop's Fables; a new translation"). */
+    private static function names(string $heading, string $book): bool
+    {
+        $key = self::key($heading);
+        return $key !== '' && ($key === $book || (mb_strlen($key) >= 6 && str_starts_with($book, $key)));
+    }
+
     private static function key(string $text): string
     {
         return mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text));
