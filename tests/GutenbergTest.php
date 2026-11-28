@@ -215,7 +215,7 @@ final class GutenbergTest extends TestCase
             '<h3>CHAPTER I</h3>' . $this->prose(300) . '<h3>CHAPTER II</h3>' . $this->prose(300),
             '<h2>PART TWO.</h2><h3>CHAPTER I</h3>' . $this->prose(300) . '<h3>EPILOGUE</h3>' . $this->prose(300) . self::FOOTER,
         );
-        $this->assertSame(['PART ONE, CHAPTER I', 'CHAPTER II', 'PART TWO, CHAPTER I', 'EPILOGUE'], array_column($got, 'title'));
+        $this->assertSame(['PART ONE, CHAPTER I', 'PART ONE, CHAPTER II', 'PART TWO, CHAPTER I', 'EPILOGUE'], array_column($got, 'title'), 'a number used once still names its part, a named chapter does not');
     }
 
     public function test_the_closing_transcribers_box_above_the_licence_goes_and_a_note_in_the_prose_stays(): void

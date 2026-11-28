@@ -184,11 +184,17 @@ final class Gutenberg
         // uses twice also names its part.
         $seen = array_count_values(array_map(static fn (array $o): string => self::key($o['title']), $out));
         $paired = array_count_values(array_map(static fn (array $o): string => self::key($o['part']) . '|' . self::key($o['title']), $out));
+        // (only where the part tells the two apart: two fables of one name in one collection stay as they are)
+        $told = static fn (array $o): bool => $o['title'] !== '' && $o['part'] !== '' && $seen[self::key($o['title'])] > 1 && $paired[self::key($o['part']) . '|' . self::key($o['title'])] === 1;
+        $numbered = [];
+        foreach ($out as $o) {
+            if ($told($o)) { $numbered[$o['part']] = true; }
+        }
         $sections = [];
         foreach ($out as $o) {
-            // (only where the part tells the two apart: two fables of one name in one collection stay as they are)
-            $twice = $o['title'] !== '' && $seen[self::key($o['title'])] > 1 && $o['part'] !== '' && $paired[self::key($o['part']) . '|' . self::key($o['title'])] === 1;
-            $sections[] = ['title' => $twice ? $o['part'] . ', ' . $o['title'] : $o['title'], 'html' => $o['html']];
+            // a bare number in such a part takes the part too, so one part reads the same all the way down
+            $bare = isset($numbered[$o['part']]) && preg_match('/^((chapter|letter|canto|section|stave)\s+)?([ivxlcdm]+|\d+)\.?$/iu', $o['title']);
+            $sections[] = ['title' => ($told($o) || $bare) ? $o['part'] . ', ' . $o['title'] : $o['title'], 'html' => $o['html']];
         }
         return $sections;
     }
