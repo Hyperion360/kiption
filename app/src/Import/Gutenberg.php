@@ -213,7 +213,7 @@ final class Gutenberg
         if (!$ok) { return ['blocks' => [], 'opens' => false, 'wrapper' => '']; }
         $xp = new \DOMXPath($doc);
         $cls = static fn (string $c): string => 'contains(concat(" ", normalize-space(@class), " "), " ' . $c . ' ")';
-        $drop = '//*[@id="pg-header" or @id="pg-footer" or ' . $cls('pg-boilerplate') . ' or ' . $cls('x-ebookmaker-pageno') . ' or ' . $cls('pagenum') . ' or ' . $cls('pageno') . ']';
+        $drop = '//*[@id="pg-header" or @id="pg-footer" or ' . $cls('pg-boilerplate') . ' or ' . $cls('x-ebookmaker-pageno') . ' or ' . $cls('pagenum') . ' or ' . $cls('pageno') . ' or ' . $cls('linenum') . ']';
         // The edition's own closing box ("Transcriber's Notes: new cover art
         // is granted to the public domain") sits right above the licence.
         // (An empty self-closed div between the two parses as the licence's parent, hence the climb.)
@@ -228,6 +228,16 @@ final class Gutenberg
         }
         foreach (iterator_to_array($xp->query($drop) ?: []) as $node) {
             $node->parentNode?->removeChild($node);
+        }
+        // A marginal note set between the lines of a poem has no margin to
+        // sit in here: it becomes a short italic paragraph of its own.
+        foreach (iterator_to_array($xp->query('//span[' . $cls('sidenote') . '][not(ancestor::p)]') ?: []) as $note) {
+            if (self::text($note) === '') { $note->parentNode?->removeChild($note); continue; }
+            $para = $doc->createElement('p');
+            $italic = $doc->createElement('i');
+            while ($note->firstChild !== null) { $italic->appendChild($note->firstChild); }
+            $para->appendChild($italic);
+            $note->parentNode?->replaceChild($para, $note);
         }
         // The no-images edition leaves each picture's alt text in a span. A
         // one-letter span is a drop capital, the first letter of a sentence.

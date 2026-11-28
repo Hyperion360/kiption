@@ -8,3 +8,4 @@
 - An EPUB with many small files no longer runs out of memory during import.
 - Imported italics and bold that run over a wrapped line or a line break now show as italics and bold, not as stray asterisks. An asterisk or underscore in the prose itself, such as a row of stars between scenes, stays as written.
 - No mail is sent to a placeholder address (one under the reserved `.invalid` domain). A password reset or sign-in link asked for such an account answers as usual and sends nothing.
+- EPUB import: verse set one `div` per line (Project Gutenberg's Beowulf) keeps its lines instead of running them together. Verse line numbers are dropped, and a marginal note becomes a short italic paragraph.

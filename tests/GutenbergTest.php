@@ -238,4 +238,16 @@ final class GutenbergTest extends TestCase
         $this->assertSame(['The Two Frogs', 'The Fox', 'The Two Frogs'], array_column($got, 'title'));
         $this->assertStringNotContainsString('THE LONG WALK', $this->text($got));
     }
+
+    public function test_verse_set_one_div_a_line_keeps_its_lines_loses_its_line_numbers_and_parts_its_marginal_notes(): void
+    {
+        $verse = '<span class="sidenote">The pyre.</span>' . "\n\n"
+            . '<div class="l">The folk of the Geatmen got him then ready</div>' . "\n"
+            . '<div class="l">A pile on the earth strong for the burning,</div>' . "\n\n"
+            . '<span class="linenum">5</span>' . "\n"
+            . '<div class="l">Then wailing war-heroes their world-famous chieftain.</div>';
+        $got = $this->book(self::HEADER . '<h1>The Long Walk</h1>', '<h2>CHAPTER 1</h2>' . $this->prose(300) . $verse . self::FOOTER);
+        $md = \App\Import\HtmlToMarkdown::convert($got[0]['html']);
+        $this->assertStringContainsString("*The pyre.*\n\nThe folk of the Geatmen got him then ready  \nA pile on the earth strong for the burning,  \nThen wailing war-heroes their world-famous chieftain.", $md);
+    }
 }

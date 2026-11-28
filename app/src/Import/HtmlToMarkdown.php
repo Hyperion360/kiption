@@ -51,9 +51,39 @@ final class HtmlToMarkdown
                 $s .= (string) preg_replace('/^[ \t]*\r?\n/', '', self::node($child));
                 continue;
             }
+            // A div is a block. Space between two blocks is layout, and a div
+            // that follows text on the same line starts a new line.
+            if ($child instanceof \DOMText && trim($child->wholeText) === '' && self::isDiv($child->previousSibling)) continue;
+            if (self::isDiv($child) && $s !== '' && !str_ends_with($s, "\n") && trim($s) !== '') $s = rtrim($s, " \t") . "  \n";
             $s .= self::node($child);
         }
         return $s;
+    }
+
+    private static function isDiv(?\DOMNode $n): bool
+    {
+        return $n instanceof \DOMElement && strtolower($n->tagName) === 'div';
+    }
+
+    /** A div that holds one run of text: a line of verse, a caption. */
+    private static function isLine(?\DOMNode $n): bool
+    {
+        if (!self::isDiv($n) || trim($n->textContent) === '') return false;
+        foreach ($n->getElementsByTagName('*') as $el) {
+            if (in_array(strtolower($el->tagName), ['div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'table', 'hr', 'pre'], true)) return false;
+        }
+        return true;
+    }
+
+    /** Lines set one div each (verse) stay lines of one paragraph; any
+     *  other div ends its paragraph. */
+    private static function div(\DOMElement $n, string $inner): string
+    {
+        if (trim($inner) === '') return $inner;
+        if (!self::isLine($n)) return rtrim($inner) . "\n\n";
+        $next = $n->nextSibling;
+        while ($next instanceof \DOMText && trim($next->wholeText) === '') { $next = $next->nextSibling; }
+        return trim($inner) . (self::isLine($next) ? "  \n" : "\n\n");
     }
 
     private static function node(\DOMNode $n): string
@@ -85,6 +115,7 @@ final class HtmlToMarkdown
             'sup', 'sub' => $inner,
             'pre' => trim($inner) . "\n\n",
             'table' => self::tableText($n),
+            'div' => self::div($n, $inner),
             default => $inner,
         };
     }

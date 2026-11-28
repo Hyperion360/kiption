@@ -158,4 +158,20 @@ final class HtmlToMarkdownTest extends TestCase
         $html = \App\Markdown::render($md);
         $this->assertStringContainsString('WHALE. * * * Sw. and <em>hval</em>, a _blank_ and a\\b.', $html);
     }
+
+    public function test_lines_set_one_div_each_stay_separate_lines_of_one_paragraph(): void
+    {
+        $html = "<p>Before.</p>\n<div class=\"l\">The folk of the Geatmen got him then ready</div>\n<div class=\"l\">A pile on the earth strong for the burning,</div>\n\n<div class=\"l\">Behung with helmets.</div>\n<p>After.</p>";
+        $this->assertSame("Before.\n\nThe folk of the Geatmen got him then ready  \nA pile on the earth strong for the burning,  \nBehung with helmets.\n\nAfter.\n", HtmlToMarkdown::convert($html));
+    }
+
+    public function test_a_div_after_text_on_the_same_line_starts_a_new_line(): void
+    {
+        $this->assertSame("A note.  \nFirst line  \nSecond line\n", HtmlToMarkdown::convert('<span>A note.</span><div>First line</div><div>Second line</div>'));
+    }
+
+    public function test_a_div_that_wraps_paragraphs_adds_nothing_of_its_own(): void
+    {
+        $this->assertSame("One.\n\nTwo.\n\nThree.\n", HtmlToMarkdown::convert("<div>\n<p>One.</p>\n<p>Two.</p>\n</div>\n<div><p>Three.</p></div>"));
+    }
 }
