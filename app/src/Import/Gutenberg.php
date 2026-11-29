@@ -107,11 +107,10 @@ final class Gutenberg
                 if ($i === $foot && !$starts && $b['level'] > 0 && $current !== null && $current['words'] > 0 && self::names($b['text'], $book)) { continue; }
                 if ($current === null || ($starts && ($current['words'] > 0 || $current['contents'] || $b['level'] <= $current['level']))) {
                     if ($current !== null) { $raw[] = $current; }
-                    $current = ['front' => $doc['front'], 'heads' => [], 'level' => 9, 'body' => [], 'words' => 0, 'links' => 0, 'linkWords' => 0, 'contents' => false, 'h1' => false, 'bookHead' => ''];
+                    $current = ['front' => $doc['front'], 'heads' => [], 'level' => 9, 'body' => [], 'words' => 0, 'links' => 0, 'linkWords' => 0, 'contents' => false, 'bookHead' => ''];
                 }
                 // A smaller heading that opens an untitled passage is that passage's title.
                 if ($b['level'] > 0 && $current['words'] === 0 && ($b['level'] <= $chapterLevel || ($current['heads'] === [] && $current['body'] === [] && $b['text'] !== ''))) {
-                    if ($b['level'] === 1) { $current['h1'] = true; }
                     $current['level'] = min($current['level'], $b['level']);
                     if (self::names($b['text'], $book)) { $current['bookHead'] = $b['text']; } elseif ($b['text'] !== '') { $current['heads'][] = $b['text']; }
                     continue;
