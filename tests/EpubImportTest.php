@@ -226,6 +226,46 @@ final class EpubImportTest extends TestCase
         $this->assertSame($before, scandir($this->fixtures), 'no payload read: the fixtures dir gained no extracted files');
     }
 
+    /** Rewrites one central directory record's uncompressed size to a smaller
+     *  lie, leaving the local header and the compressed stream alone: the
+     *  archive opens clean, and only the read can expose the lie. */
+    private function lieAboutSize(string $epub, string $entry, int $claimed): void
+    {
+        $data = (string) file_get_contents($epub);
+        $pos = 0;
+        $patched = 0;
+        while (($pos = strpos($data, "PK\x01\x02", $pos)) !== false) {
+            $nameLen = unpack('v', substr($data, $pos + 28, 2))[1];
+            if (substr($data, $pos + 46, $nameLen) === $entry) {
+                $data = substr_replace($data, pack('V', $claimed), $pos + 24, 4);
+                $patched++;
+            }
+            $pos += 46 + $nameLen;
+        }
+        if ($patched !== 1) {
+            $this->fail("expected exactly one central directory record for {$entry}, patched {$patched}");
+        }
+        file_put_contents($epub, $data);
+    }
+
+    public function test_an_entry_returning_more_bytes_than_it_declares_is_refused(): void
+    {
+        // the +1-byte ask in readEntry exists for exactly this: a central
+        // directory that understates an entry passes every declared-size cap,
+        // so only the read itself can catch the difference
+        $epub = $this->makeEpub('liar.epub', $this->bookEntries(['chapters' => 1]));
+        $zip = new \ZipArchive();
+        $this->assertSame(true, $zip->open($epub, \ZipArchive::RDONLY));
+        $idx = $zip->locateName('OEBPS/Text/ch1.xhtml');
+        $zip->close();
+        $this->lieAboutSize($epub, 'OEBPS/Text/ch1.xhtml', 20);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->inspect($epub); // the declared sizes are all tiny: the bounds pass is clean
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('holds more bytes than the 20 it declares');
+        $importer->readEntry($idx);
+    }
+
     public function test_a_zip_with_5000_entries_is_refused_at_the_4096_member_cap(): void
     {
         $entries = [];
@@ -633,6 +673,42 @@ final class EpubImportTest extends TestCase
         $this->assertSame($first['storyId'], $rep['storyId']);
         $this->assertContains('would skip (already imported as story ' . $first['storyId'] . ')', $rep['notes']);
         $this->assertSame(['stories' => 1, 'chapters' => 3, 'ledger' => 1], $this->counts(), 'the dry run writes nothing');
+    }
+
+    public function test_a_dry_run_with_unvalidated_reports_the_hold(): void
+    {
+        // the preview says what --unvalidated will do, instead of the hold
+        // surfacing only after the commit
+        $this->member('realauthor');
+        $epub = $this->importBook('hold.epub');
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, false, false);
+        $rep = $importer->lastReport();
+        $this->assertSame('would import', $rep['status']);
+        $this->assertContains('held for approval: the story and its chapters would not be public yet', $rep['notes']);
+        $this->assertSame(['stories' => 0, 'chapters' => 0, 'ledger' => 0], $this->counts());
+    }
+
+    public function test_the_removed_passages_are_named_in_the_report(): void
+    {
+        // a bare count hides a wrongly dropped chapter; each removed passage
+        // is named, by heading and size, right under the summary line
+        $this->member('realauthor');
+        $header = '<section class="pg-boilerplate pgheader header" id="pg-header"><h2>The Project Gutenberg eBook of Stamped Title</h2>'
+            . '<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK STAMPED TITLE ***</span></div></section>';
+        $epub = $this->importBook('named-remove.epub', [], [
+            'OEBPS/Text/ch1.xhtml' => $this->page($header . '<h1>Stamped Title</h1><h2>by Real Author</h2><h2>Contents</h2><p>'
+                . '<a class="pginternal" href="a#1">CHAPTER I</a> <a class="pginternal" href="a#2">CHAPTER II</a> <a class="pginternal" href="a#3">CHAPTER III</a> '
+                . '<a class="pginternal" href="a#4">CHAPTER IV</a> <a class="pginternal" href="a#5">CHAPTER V</a></p>'),
+            'OEBPS/Text/ch2.xhtml' => $this->page('<h2>CHAPTER I</h2><p>' . trim(str_repeat('prose ', 150)) . '</p>'),
+            'OEBPS/Text/ch3.xhtml' => $this->page('<h2>CHAPTER II</h2><p>' . trim(str_repeat('more ', 150)) . '</p>'),
+        ]);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true);
+        $rep = $importer->lastReport();
+        $this->assertContains('Project Gutenberg front and back matter removed (1 passages)', $rep['notes']);
+        $this->assertStringContainsString('  contents list (', implode("\n", $rep['notes']));
+        $this->assertStringContainsString('by Real Author', implode("\n", $rep['notes']));
     }
 
     public function test_all_whitespace_chapters_refuse_without_a_ledger_row(): void

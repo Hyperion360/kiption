@@ -472,6 +472,19 @@ final class CliTest extends TestCase
         $this->assertStringContainsString('[--unvalidated]', $err);
     }
 
+    public function test_import_epub_rejects_an_unknown_flag_instead_of_ignoring_it(): void
+    {
+        // a mistyped --unvalidatd would be silently ignored, and the book the
+        // operator meant to hold would import public
+        $this->importSetup();
+        $epub = $this->epub('typo.epub', 'Typo Guard');
+        [$code, $out, $err] = $this->kipSplit('import:epub ' . escapeshellarg($epub) . ' --commit --unvalidatd --author-id=1');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('unknown flag: --unvalidatd', $err);
+        $this->assertSame('', $out);
+        $this->assertSame(0, $this->rows('SELECT COUNT(*) c FROM stories'), 'the typo imported nothing');
+    }
+
     public function test_import_epub_imports_a_directory_sorted_with_a_summary(): void
     {
         $authorId = $this->importSetup();

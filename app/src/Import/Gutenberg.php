@@ -40,11 +40,17 @@ final class Gutenberg
     public static function matches(array $docs): bool
     {
         foreach ($docs as $xhtml) {
-            if (preg_match('~\bid=(["\'])pg-header\1~', $xhtml) && str_contains($xhtml, 'pg-boilerplate')) {
-                return true;
-            }
+            if (self::matchesDoc($xhtml)) { return true; }
         }
         return false;
+    }
+
+    /** The cheap per-document gate: the pg-header block plus the pg-boilerplate
+     *  class, no parse. The importer runs it document by document so the verdict
+     *  is known before any archive is held in memory. */
+    public static function matchesDoc(string $xhtml): bool
+    {
+        return (bool) preg_match('~\bid=(["\'])pg-header\1~', $xhtml) && str_contains($xhtml, 'pg-boilerplate');
     }
 
     /** @param list<string> $docs raw spine documents, in reading order
@@ -142,7 +148,11 @@ final class Gutenberg
                 $note('contents list', $s);
                 continue; // one that carries no links
             }
-            if ($s['front'] && $titlePage && ($s['words'] < self::SMALL || ($s['words'] < self::TITLE_PAGE && ($s['h1'] || $s['heads'] === [])))) {
+            // A headed section is a chapter, however short: poetry and story
+            // collections start their first piece inside the header document
+            // under an h1 of its own. Only an untitled passage here reads as
+            // the title page.
+            if ($s['front'] && $titlePage && ($s['words'] < self::SMALL || ($s['words'] < self::TITLE_PAGE && $s['heads'] === []))) {
                 $note('title page', $s);
                 continue; // title, byline, publisher's line, the edition's own note
             }
@@ -339,16 +349,16 @@ final class Gutenberg
     }
 
     /** Letters and digits only, lower case: "Treasure Island" and "TREASURE ISLAND." are the same title. */
+    private static function key(string $text): string
+    {
+        return mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text));
+    }
+
     /** True when a heading is the book's own name: all of it, or the short
      *  name a long catalogue title opens with ("Aesop's Fables; a new translation"). */
     private static function names(string $heading, string $book): bool
     {
         $key = self::key($heading);
         return $key !== '' && ($key === $book || (mb_strlen($key) >= 6 && str_starts_with($book, $key)));
-    }
-
-    private static function key(string $text): string
-    {
-        return mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text));
     }
 }

@@ -418,6 +418,9 @@ final class Epub
             $row['chapters'] = count($converted['chapters']);
             $row['words'] = array_sum(array_column($converted['chapters'], 'words'));
             if (!$commit) {
+                if (!$validated) {
+                    $row['notes'][] = 'held for approval: the story and its chapters would not be public yet'; // the preview says what --unvalidated will do
+                }
                 $this->lastReport = $row;
                 return;
             }
@@ -529,24 +532,37 @@ final class Epub
      *  when nothing survives. */
     private function convertChapters(array $spine, int &$imgCount, string $bookTitle = ''): array
     {
-        $docs = [];
-        foreach ($spine as $path) {
-            $idx = $this->entryIndex($path);
-            if ($idx === null) {
-                throw new \RuntimeException(sprintf("a spine href is missing from the archive: no entry provides '%s'", $path));
+        // The Gutenberg gate is a cheap per-document regex, so the verdict is
+        // taken without holding the archive. A second pass then either feeds
+        // the cross-document splitter (which needs every spine document at
+        // once) or converts one document at a time, so an ordinary book never
+        // sits in memory whole.
+        $read = function () use ($spine): \Generator {
+            foreach ($spine as $path) {
+                $idx = $this->entryIndex($path);
+                if ($idx === null) {
+                    throw new \RuntimeException(sprintf("a spine href is missing from the archive: no entry provides '%s'", $path));
+                }
+                yield $this->readEntry($idx);
             }
-            $docs[] = $this->readEntry($idx);
+        };
+        $gutenberg = false;
+        foreach ($read() as $xhtml) {
+            if (Gutenberg::matchesDoc($xhtml)) {
+                $gutenberg = true;
+                break;
+            }
         }
         $units = [];
         $cleaned = [];
-        if (Gutenberg::matches($docs)) {
+        if ($gutenberg) {
             // A Project Gutenberg book: licence, title page and contents come
             // out, and chapters follow the book's headings, not its files.
-            foreach (Gutenberg::sections($docs, $bookTitle, $cleaned) as $s) {
+            foreach (Gutenberg::sections(iterator_to_array($read()), $bookTitle, $cleaned) as $s) {
                 $units[] = ['title' => $s['title'], 'html' => $s['html']];
             }
         } else {
-            foreach ($docs as $xhtml) {
+            foreach ($read() as $xhtml) {
                 $title = '';
                 if (preg_match('~<h[1-3][^>]*>(.*?)</h[1-3]>~is', $xhtml, $m)) {
                     $title = trim(strip_tags($m[1]));
@@ -575,6 +591,9 @@ final class Epub
         }
         if ($cleaned !== []) {
             $skipped[] = sprintf('Project Gutenberg front and back matter removed (%d passages)', count($cleaned));
+            foreach ($cleaned as $line) {
+                $skipped[] = '  ' . $line; // what went, by heading and size: a wrongly dropped chapter is visible, not a bare count
+            }
         }
         return ['chapters' => $chapters, 'skipped' => $skipped];
     }

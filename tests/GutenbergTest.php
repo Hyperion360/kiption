@@ -113,6 +113,50 @@ final class GutenbergTest extends TestCase
         $this->assertSame(200, substr_count($got[2]['html'], 'fourth'));
     }
 
+    public function test_a_short_first_chapter_headed_h1_in_the_header_document_stays(): void
+    {
+        // Poetry and story collections: the first pieces live inside the header
+        // document under h1 headings of their own. A title-page rule that read
+        // any h1 as furniture dropped them, and — the flag flipping only when a
+        // section is kept — dropped every h1-headed piece after them too.
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><h3>by A. Writer</h3>' . $this->contents(3)
+                . '<h1>The Visitor</h1>' . $this->prose(190, 'visitor')
+                . '<h1>The Guard</h1>' . $this->prose(180, 'guard'),
+            '<h1>The Harbour</h1>' . $this->prose(170, 'harbour') . self::FOOTER,
+        );
+        $this->assertSame(['The Visitor', 'The Guard', 'The Harbour'], array_column($got, 'title'));
+        $this->assertSame(190, substr_count($got[0]['html'], 'visitor'));
+        $this->assertSame(180, substr_count($got[1]['html'], 'guard'));
+        $this->assertSame(170, substr_count($got[2]['html'], 'harbour'));
+        $all = $this->text($got);
+        $this->assertStringNotContainsString('A. Writer', $all, 'the byline still goes');
+        $this->assertStringNotContainsString('The Long Walk', $all, "the book's own h1 is still the title page");
+    }
+
+    public function test_the_section_thresholds_hold_at_their_boundaries(): void
+    {
+        // TITLE_PAGE (600): an untitled front passage under it is the title
+        // page, one over it is the first chapter.
+        $under = $this->book(self::HEADER . '<h1>The Long Walk</h1>' . $this->prose(599, 'under'), '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER);
+        $this->assertSame(['CHAPTER 1'], array_column($under, 'title'));
+        $this->assertStringNotContainsString('under', $this->text($under));
+        $over = $this->book(self::HEADER . '<h1>The Long Walk</h1>' . $this->prose(601, 'over'), '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER);
+        $this->assertSame(['The Long Walk', 'CHAPTER 1'], array_column($over, 'title'));
+        $this->assertSame(601, substr_count($over[0]['html'], 'over'));
+        // STRAY (25): a headed passage under it rides above the next chapter;
+        // one over it stands as a section of its own.
+        $stray = $this->book(self::HEADER . '<h1>The Long Walk</h1>', '<h2>DEDICATION</h2>' . $this->prose(24, 'stray'), '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER);
+        $this->assertSame(['CHAPTER 1'], array_column($stray, 'title'));
+        $this->assertStringContainsString('<strong>DEDICATION</strong>', $stray[0]['html']);
+        $kept = $this->book(self::HEADER . '<h1>The Long Walk</h1>', '<h2>AN ODD LITTLE NOTE WITH SOME ROOM UNDER IT</h2>' . $this->prose(25, 'kept'), '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER);
+        $this->assertSame(2, count($kept), '25 words and a heading is a section, not a stray');
+        // FRONT (200): an untitled passage under it opens the chapter after it.
+        $front = $this->book(self::HEADER . '<h1>The Long Walk</h1>', '<p>' . trim(str_repeat('epigraph ', 199)) . '</p>', '<h2>CHAPTER 1</h2>' . $this->prose(300) . self::FOOTER);
+        $this->assertSame(['CHAPTER 1'], array_column($front, 'title'));
+        $this->assertStringContainsString('epigraph', $front[0]['html']);
+    }
+
     public function test_a_part_heading_rides_above_the_chapter_after_it(): void
     {
         $got = $this->book(
