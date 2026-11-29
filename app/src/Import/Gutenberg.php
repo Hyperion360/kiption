@@ -54,9 +54,10 @@ final class Gutenberg
     }
 
     /** @param list<string> $docs raw spine documents, in reading order
+     *  @param string $author the book's dc:creator, when known: a front passage headed by a byline or the author's name is the title page, not a chapter
      *  @param list<string>|null $removed filled with one line per removed section, for the import report
      *  @return list<array{title:string,html:string}> */
-    public static function sections(array $docs, string $bookTitle, ?array &$removed = null): array
+    public static function sections(array $docs, string $bookTitle, ?array &$removed = null, string $author = ''): array
     {
         $book = self::key($bookTitle);
         $parsed = [];
@@ -149,9 +150,11 @@ final class Gutenberg
             }
             // A headed section is a chapter, however short: poetry and story
             // collections start their first piece inside the header document
-            // under an h1 of its own. Only an untitled passage here reads as
-            // the title page.
-            if ($s['front'] && $titlePage && ($s['words'] < self::SMALL || ($s['words'] < self::TITLE_PAGE && $s['heads'] === []))) {
+            // under an h1 of its own. Only an untitled passage, or one headed
+            // by a byline or the author's name ("By Herman Melville", holding
+            // the edition's notes), reads as the title page.
+            if ($s['front'] && $titlePage && ($s['words'] < self::SMALL
+                    || ($s['words'] < self::TITLE_PAGE && ($s['heads'] === [] || self::furniture($s['heads'], $author))))) {
                 $note('title page', $s);
                 continue; // title, byline, publisher's line, the edition's own note
             }
@@ -359,5 +362,24 @@ final class Gutenberg
     {
         $key = self::key($heading);
         return $key !== '' && ($key === $book || (mb_strlen($key) >= 6 && str_starts_with($book, $key)));
+    }
+
+    /** True when one of the section's headings is title-page furniture: a
+     *  credit line ("by Herman Melville", "Translated by John Ormsby") or the
+     *  author's own name ("CHARLES DICKENS" above the title page's remains).
+     *  A name match needs a whole-head equality or a surname run of five or
+     *  more letters inside the heading, so "Poe" never lights up inside
+     *  "hope". Gated on the book's creator, so a book without one keeps
+     *  whatever its headings say. */
+    private static function furniture(array $heads, string $author): bool
+    {
+        $who = self::key($author);
+        foreach ($heads as $h) {
+            if (preg_match('/^(translated\s+)?by\s+\S/iu', trim($h))) { return true; }
+            if ($who === '') { continue; }
+            $key = self::key($h);
+            if ($key !== '' && ($key === $who || (mb_strlen($who) >= 5 && str_contains($key, $who)))) { return true; }
+        }
+        return false;
     }
 }

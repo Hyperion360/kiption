@@ -37,7 +37,14 @@ final class GutenbergTest extends TestCase
     /** @return list<array{title:string,html:string}> */
     private function book(string ...$bodies): array
     {
-        return Gutenberg::sections(array_map(fn (string $b): string => $this->doc($b), $bodies), 'The Long Walk');
+        return $this->bookBy('', ...$bodies);
+    }
+
+    /** The same, with the book's dc:creator: the title-page furniture rule needs it. */
+    private function bookBy(string $author, string ...$bodies): array
+    {
+        $removed = [];
+        return Gutenberg::sections(array_map(fn (string $b): string => $this->doc($b), $bodies), 'The Long Walk', $removed, $author);
     }
 
     private function text(array $sections): string
@@ -113,13 +120,44 @@ final class GutenbergTest extends TestCase
         $this->assertSame(200, substr_count($got[2]['html'], 'fourth'));
     }
 
+    public function test_a_byline_or_author_headed_front_section_is_still_the_title_page(): void
+    {
+        // The h1 fix kept these: every one is the title page's furniture — the
+        // byline, the edition notice, the transcriber's note — that the old
+        // h1 clause used to drop along with the piece it sat next to. Eight
+        // corpus books surfaced them as junk first chapters in the re-import.
+        $got = $this->bookBy(
+            'Herman Melville',
+            self::HEADER . '<h1>The Long Walk</h1><h2>by Herman Melville</h2>' . $this->prose(210, 'melville'),
+            '<h1>CHAPTER 1</h1>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1'], array_column($got, 'title'), 'the byline section goes');
+
+        $got = $this->bookBy(
+            'Charles Dickens',
+            self::HEADER . '<h1>The Long Walk</h1><h2>CHARLES DICKENS</h2><h2>WITH ILLUSTRATIONS</h2>' . $this->prose(210, 'dickens'),
+            '<h1>CHAPTER 1</h1>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertSame(['CHAPTER 1'], array_column($got, 'title'), 'the author-name section goes');
+        $this->assertStringNotContainsString('dickens', $this->text($got));
+
+        // the byline alone is furniture without a creator; the author-NAME
+        // judgment needs the creator, or nothing names it
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1><h2>CHARLES DICKENS</h2><h2>WITH ILLUSTRATIONS</h2>' . $this->prose(210, 'dickens'),
+            '<h1>CHAPTER 1</h1>' . $this->prose(300) . self::FOOTER,
+        );
+        $this->assertCount(2, $got, 'no creator, no author-name judgment');
+    }
+
     public function test_a_short_first_chapter_headed_h1_in_the_header_document_stays(): void
     {
         // Poetry and story collections: the first pieces live inside the header
         // document under h1 headings of their own. A title-page rule that read
         // any h1 as furniture dropped them, and — the flag flipping only when a
         // section is kept — dropped every h1-headed piece after them too.
-        $got = $this->book(
+        $got = $this->bookBy(
+            'A. Writer',
             self::HEADER . '<h1>The Long Walk</h1><h3>by A. Writer</h3>' . $this->contents(3)
                 . '<h1>The Visitor</h1>' . $this->prose(190, 'visitor')
                 . '<h1>The Guard</h1>' . $this->prose(180, 'guard'),

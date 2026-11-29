@@ -409,7 +409,7 @@ final class Epub
             }
             $authorId = $this->resolveAuthor($authorId, (string) $meta['creator']);
             $imgCount = 0;
-            $converted = $this->convertChapters($meta['spine'], $imgCount, (string) $meta['title']);
+            $converted = $this->convertChapters($meta['spine'], $imgCount, (string) $meta['title'], (string) ($meta['creator'] ?? ''));
             if ($converted['chapters'] === []) {
                 throw new \RuntimeException('no readable chapters: every spine document converted to empty markdown');
             }
@@ -530,7 +530,7 @@ final class Epub
      *  the title onto the first paragraph's first word). A chapter
      *  converting to whitespace is skipped with a note; the caller refuses
      *  when nothing survives. */
-    private function convertChapters(array $spine, int &$imgCount, string $bookTitle = ''): array
+    private function convertChapters(array $spine, int &$imgCount, string $bookTitle = '', string $bookAuthor = ''): array
     {
         // The Gutenberg gate is a cheap per-document regex, so the verdict is
         // taken without holding the archive. A second pass then either feeds
@@ -558,7 +558,7 @@ final class Epub
         if ($gutenberg) {
             // A Project Gutenberg book: licence, title page and contents come
             // out, and chapters follow the book's headings, not its files.
-            foreach (Gutenberg::sections(iterator_to_array($read()), $bookTitle, $cleaned) as $s) {
+            foreach (Gutenberg::sections(iterator_to_array($read()), $bookTitle, $cleaned, $bookAuthor) as $s) {
                 $units[] = ['title' => $s['title'], 'html' => $s['html']];
             }
         } else {
