@@ -260,4 +260,17 @@ final class GutenbergTest extends TestCase
         $this->assertStringNotContainsString('0403m', $text);
         $this->assertSame(2, substr_count($text, 'Original'), 'only the link under the picture goes');
     }
+
+    public function test_the_book_name_printed_again_at_the_foot_of_a_chapter_file_goes(): void
+    {
+        $got = $this->book(
+            self::HEADER . '<h1>The Long Walk</h1>',
+            '<h2>BOOK I.</h2>' . $this->prose(300) . '<h5>THE END OF THE FIRST BOOK.</h5><h4>  THE LONG WALK</h4>',
+            '<h2>BOOK II.</h2><h4>The Long Walk</h4>' . $this->prose(300) . '<p>The long walk was over.</p>' . self::FOOTER
+        );
+        $this->assertCount(2, $got);
+        $this->assertStringContainsString('THE END OF THE FIRST BOOK.', $this->text([$got[0]]));
+        $this->assertStringNotContainsString('THE LONG WALK', $this->text([$got[0]]));
+        $this->assertStringContainsString('The Long Walk', $this->text([$got[1]]), 'a heading inside the chapter stays');
+    }
 }

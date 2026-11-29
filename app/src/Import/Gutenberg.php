@@ -94,8 +94,11 @@ final class Gutenberg
         $raw = [];
         foreach ($parsed as $doc) {
             $current = (!$doc['opens'] && !$doc['front'] && $raw !== [] && $raw[count($raw) - 1]['words'] > 0) ? array_pop($raw) : null; // a cut document carries on the chapter before it
-            foreach ($doc['blocks'] as $b) {
+            $foot = count($doc['blocks']) - 1;
+            foreach ($doc['blocks'] as $i => $b) {
                 $starts = $b['level'] >= 1 && $b['level'] <= $chapterLevel;
+                // The book's name printed again at the foot of a chapter's file is a running title.
+                if ($i === $foot && !$starts && $b['level'] > 0 && $current !== null && $current['words'] > 0 && self::names($b['text'], $book)) { continue; }
                 if ($current === null || ($starts && ($current['words'] > 0 || $current['contents'] || $b['level'] <= $current['level']))) {
                     if ($current !== null) { $raw[] = $current; }
                     $current = ['front' => $doc['front'], 'heads' => [], 'level' => 9, 'body' => [], 'words' => 0, 'links' => 0, 'linkWords' => 0, 'contents' => false, 'h1' => false, 'bookHead' => ''];

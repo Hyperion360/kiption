@@ -11,3 +11,4 @@
 - EPUB import: verse set one `div` per line (Project Gutenberg's Beowulf) keeps its lines instead of running them together. Verse line numbers are dropped, and a marginal note becomes a short italic paragraph.
 - EPUB import: the stray "Original" link left under a removed Project Gutenberg picture is dropped.
 - Import: spaces before a line end in the source file no longer turn into a line break.
+- Import: a book's name printed again at the foot of a chapter's file no longer closes the chapter.
