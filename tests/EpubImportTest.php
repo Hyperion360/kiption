@@ -993,6 +993,24 @@ final class EpubImportTest extends TestCase
         $this->assertCount(40, $held);
     }
 
+    public function test_reading_the_spine_twice_counts_its_bytes_once_against_the_archive_cap(): void
+    {
+        $this->member('realauthor');
+        $chapter = static fn (int $n): string => '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head><body><h2>Chapter ' . $n . '</h2><p>'
+            . trim(str_repeat('word ', 40000)) . '</p></body></html>';
+        $docs = ['OEBPS/Text/ch1.xhtml' => $chapter(1), 'OEBPS/Text/ch2.xhtml' => $chapter(2), 'OEBPS/Text/ch3.xhtml' => $chapter(3)];
+        $spineBytes = array_sum(array_map('strlen', $docs));
+        $epub = $this->importBook('twice.epub', [], $docs);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, false);
+        $total = (new \ReflectionProperty($importer, 'actualTotal'))->getValue($importer);
+        // The importer looks at every spine document once to tell a Project
+        // Gutenberg book from any other, then reads them again to convert.
+        // Counting both passes would refuse an honest book at half the cap.
+        $this->assertLessThan((int) ($spineBytes * 1.5), $total);
+        $this->assertGreaterThanOrEqual($spineBytes, $total);
+    }
+
     public function test_a_project_gutenberg_book_imports_without_licence_title_page_or_contents(): void
     {
         $this->member('realauthor');

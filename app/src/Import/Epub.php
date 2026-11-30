@@ -537,7 +537,11 @@ final class Epub
         // the cross-document splitter (which needs every spine document at
         // once) or converts one document at a time, so an ordinary book never
         // sits in memory whole.
-        $read = function () use ($spine): \Generator {
+        // Each pass starts from the same running total, so a document read
+        // twice counts once against the archive cap.
+        $before = $this->actualTotal;
+        $read = function () use ($spine, $before): \Generator {
+            $this->actualTotal = $before;
             foreach ($spine as $path) {
                 $idx = $this->entryIndex($path);
                 if ($idx === null) {
