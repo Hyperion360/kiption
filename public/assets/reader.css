@@ -1635,8 +1635,13 @@ body.focus .site-head { display: none; }
      end and Reset sits beside the title. */
   .reader .sheet:target { position: fixed; }
   .reader #contents.sheet:target { top: 92px; max-height: none; }
-  .reader .sheet-done { position: absolute; inset-block-start: 20px; inset-inline-end: 16px; }
-  .reader .panel-head { display: flex; align-items: baseline; gap: 16px; margin: 8px 0 4px; padding-inline-end: 72px; }
+  /* Every sheet's header is one 44px row right under the handle (8px
+     padding + the 16px handle): the Contents heading, the member tabs, and
+     the Text heading with Reset. Done is pinned to that same row, so their
+     centers line up instead of Done riding 8 to 12px high. */
+  .reader .sheet-done { position: absolute; inset-block-start: 24px; inset-inline-end: 16px; }
+  .reader #contents .pane-contents > .sheet-title { display: flex; align-items: center; min-height: 44px; margin-block-start: 0; padding-inline-end: 72px; }
+  .reader .panel-head { display: flex; align-items: baseline; gap: 16px; margin: 0 0 4px; padding-inline-end: 72px; }
   .reader .panel-head .sheet-title { margin: 0; font-size: 22px; }
   .reset-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer; font: 13px var(--sans); color: var(--accent); text-decoration: underline; }
   /* M2/T1: the reader chrome is full bleed; the column keeps 24px gutters. */
