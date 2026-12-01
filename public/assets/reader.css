@@ -695,6 +695,11 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 }
 .profile-card { border: 1px solid var(--line); background: var(--surface); padding: 1.5rem; margin-block-end: 2rem; }
 .profile-card .fact { white-space: nowrap; }
+/* The name is the h-card's own link, so it reads as a heading, not a link. */
+.profile-card .p-name a { color: inherit; text-decoration: none; }
+/* A short about text breaks into even lines on a phone, never one stray word. */
+.profile-card .p-note { max-width: 65ch; text-wrap: pretty; }
+.profile-empty { color: var(--muted); font-family: var(--sans); }
 /* The jump links are a finger wide and tall; the negative margin keeps the
    row where the text line sat. */
 .profile-card .tabs a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-inline: -4px; }
