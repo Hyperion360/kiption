@@ -98,6 +98,15 @@ final class ProfileTest extends TestCase
         $this->assertStringContainsString('href="#favorites"', $both);
     }
 
+    public function test_zero_counts_are_hidden(): void
+    {
+        $body = $this->client()->get('/user/view/betafriend')->body;
+        $this->assertStringNotContainsString('0 works', $body);
+        $this->assertStringNotContainsString('0 series', $body);
+        $this->assertStringContainsString('Member since', $body);
+        $this->assertStringContainsString('2 works', $this->client()->get('/user/view/demo-author')->body);
+    }
+
     public function test_unpaged_listings_redirect_to_the_profile(): void
     {
         $stories = $this->client()->get('/user/stories/demo-author');

@@ -10,11 +10,10 @@
   <h1 class="p-name"><a class="u-url" href="/user/view/<?= $this->e($slug) ?>"><?= $this->e($profile['penname']) ?></a></h1>
   <?php /* The badges sit apart from the facts, so a member with no badge
        gets no separator in front of the first fact. */
-  $facts = [
-      \App\Lang::t('user.member_since', ['date' => $this->e(\App\Dates::format((string) $profile['created_at']))]),
-      \App\Lang::t('common.works_count', ['n' => number_format((int) $profile['story_count'])]),
-      \App\Lang::t('user.series_count', ['n' => number_format((int) $profile['series_count'])]),
-  ]; ?>
+  $facts = [\App\Lang::t('user.member_since', ['date' => $this->e(\App\Dates::format((string) $profile['created_at']))])];
+  // A count of zero says nothing: it stays off the card.
+  if ((int) $profile['story_count'] > 0) $facts[] = \App\Lang::t('common.works_count', ['n' => number_format((int) $profile['story_count'])]);
+  if ((int) $profile['series_count'] > 0) $facts[] = \App\Lang::t('user.series_count', ['n' => number_format((int) $profile['series_count'])]); ?>
   <p class="chapter-meta">
     <?php if (in_array($profile['role'], ['validated_author', 'moderator', 'admin'], true)): ?><span class="badge"><?= \App\Lang::t('user.author_badge') ?></span><?php endif; ?>
     <?php if ((int) $profile['is_beta'] === 1): ?><span class="badge"><?= \App\Lang::t('user.beta_reader') ?></span><?php endif; ?>
