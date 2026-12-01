@@ -107,6 +107,13 @@ final class ProfileTest extends TestCase
         $this->assertStringContainsString('2 works', $this->client()->get('/user/view/demo-author')->body);
     }
 
+    public function test_profile_with_nothing_to_show_has_an_empty_state(): void
+    {
+        $body = $this->client()->get('/user/view/betafriend')->body;
+        $this->assertStringContainsString('class="profile-empty"', $body);
+        $this->assertStringNotContainsString('class="profile-empty"', $this->client()->get('/user/view/demo-author')->body);
+    }
+
     public function test_unpaged_listings_redirect_to_the_profile(): void
     {
         $stories = $this->client()->get('/user/stories/demo-author');

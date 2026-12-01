@@ -71,6 +71,9 @@
 <?php /* The author's stories and favorites on the same page (one indexable
      URL per author). Each section renders only when it has cards; past the
      first page the listing's page two takes over. */ ?>
+<?php if ($stories === [] && $favorites === []): ?>
+<p class="profile-empty"><?= \App\Lang::t('user.empty') ?></p>
+<?php endif; ?>
 <?php foreach ([['stories', $stories, $moreStories, 'user.stories_tab', '/user/stories/'], ['favorites', $favorites, $moreFavorites, 'user.favorites_tab', '/user/favorites/']] as [$id, $cards, $more, $label, $base]): ?>
 <?php if ($cards !== []): ?>
 <section class="profile-shelf" id="<?= $id ?>" aria-labelledby="<?= $id ?>-h">
