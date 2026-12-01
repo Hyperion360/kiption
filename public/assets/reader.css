@@ -1444,8 +1444,9 @@ body.focus .site-head { display: none; }
   .reader-head .rt-by { display: inline; }
   .reader-head .rt-ctls { display: inline-flex; }
   .reader {
+    --contents-w: 300px; --text-w: 320px;
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr) 320px;
+    grid-template-columns: var(--contents-w) minmax(0, 1fr) var(--text-w);
     grid-template-rows: auto 1fr;
     grid-template-areas:
       "head head head"
@@ -1479,7 +1480,7 @@ body.focus .site-head { display: none; }
   }
   .rt-by { display: inline; font: 14px/1.4 var(--sans); color: var(--muted); white-space: nowrap; }
   .rt-ctls { display: inline-flex; align-items: center; gap: 4px; justify-self: end; }
-  /* D1 controls: Contents and Text read pressed (their panels are open),
+  /* D1 controls: Contents and Text read pressed while their panels are open,
      Bookmark is a ghost control with the outline ribbon. */
   .rt-ctl {
     display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px;
@@ -1524,6 +1525,11 @@ body.focus .site-head { display: none; }
     border-inline-start: 1px solid var(--line);
   }
   .reader .sheet-handle, .reader .sheet-done { display: none; }
+  /* The top bar's Contents and Text controls collapse a panel (panes.js):
+     its column folds to nothing and the centered text takes the room. */
+  .reader.no-contents { --contents-w: 0px; }
+  .reader.no-text { --text-w: 0px; }
+  .reader.no-contents #contents, .reader.no-text #text { display: none; }
   /* Targeting a pane that is already on screen must not raise the scrim:
      the pane has no Done link here, so nothing could dismiss it. */
   body:has(.reader:not(.reader-focus) :is(#contents, #text):target) .scrim { display: none; }

@@ -27,7 +27,7 @@
      // the infinite module's initial fetch target (the next chapter's
      // FRAGMENT endpoint; data-next stays the keys module's read URL).
      $baseUrl = '/story/read/' . $story['slug'] . '/' . (int) $position; ?>
-<div class="reader<?= $focus ? ' reader-focus' : '' ?>" data-js-module="keys"
+<div class="reader<?= $focus ? ' reader-focus' : '' ?>" data-js-module="keys panes"
      data-prev="<?= $this->e($prev !== null ? '/story/read/' . $story['slug'] . '/' . (int) $prev : '') ?>"
      data-next="<?= $this->e($next !== null ? '/story/read/' . $story['slug'] . '/' . (int) $next : '') ?>"
      data-focus-url="<?= $this->e($baseUrl . '?focus=1') ?>"
@@ -52,7 +52,7 @@
     <span class="rt-by"><?= \App\Lang::t('story.by') ?> <?= $this->e($story['penname']) ?></span>
     <span class="reader-pct" data-js="reader-pct"><?= (int) $pct_end ?>%</span>
     <nav class="rt-ctls" aria-label="<?= $this->e(\App\Lang::t('reader.bar_aria')) ?>">
-      <?php /* D1: both panels are open on desktop, so their toggles read pressed (filled); Bookmark is the ghost control */ ?>
+      <?php /* D1: both panels start open on desktop, so their toggles start pressed (filled); the panes module makes each one collapse and restore its panel. Bookmark is the ghost control. */ ?>
       <a class="rt-ctl is-open" href="#contents"><span class="ctl-bars" aria-hidden="true"><span></span><span></span><span></span></span><?= \App\Lang::t('reader.contents') ?></a>
       <a class="rt-ctl is-open" href="#text"><span class="ctl-aa" aria-hidden="true">A<span>a</span></span><?= \App\Lang::t('reader.text') ?></a>
 <?= $this->render('story/_bookmark_control', ['variant' => 'rt', 'member' => $member, 'story' => $story, 'position' => $position, 'bookmarked' => $bookmarked, 'csrf' => $csrf]) ?>
