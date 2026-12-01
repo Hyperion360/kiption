@@ -73,8 +73,8 @@ final class ProfileTest extends TestCase
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('Demo Author', $res->body);
         // the stories sit on the profile itself, linked by an in-page anchor
-        $this->assertStringContainsString('href="#stories"', $res->body);
         $this->assertStringContainsString('id="stories"', $res->body);
+        $this->assertStringNotContainsString('href="#stories"', $res->body, 'one target needs no jump link');
         $this->assertStringContainsString('The Rabbit Hole', $res->body);
         $this->assertStringContainsString('After Hours', $res->body);
         // no favorites yet: no empty section, no dead anchor
@@ -88,6 +88,14 @@ final class ProfileTest extends TestCase
         $body = $this->client()->get('/user/view/demo-author')->body;
         $this->assertMatchesRegularExpression('#<h1 class="p-name"><a class="u-url" href="/user/view/demo-author">Demo Author</a></h1>#', $body);
         $this->assertSame(1, substr_count($body, 'u-url'), 'the one u-url is the name link');
+    }
+
+    public function test_jump_links_need_two_targets(): void
+    {
+        $this->client($this->authorId())->postWithToken('/favorites/toggle/the-rabbit-hole', []);
+        $both = $this->client()->get('/user/view/demo-author')->body;
+        $this->assertStringContainsString('href="#stories"', $both);
+        $this->assertStringContainsString('href="#favorites"', $both);
     }
 
     public function test_unpaged_listings_redirect_to_the_profile(): void
@@ -107,7 +115,7 @@ final class ProfileTest extends TestCase
         $fan->postWithToken('/favorites/toggle/the-rabbit-hole', []);
         $body = $this->client()->get('/user/view/betafriend')->body;
         $this->assertStringContainsString('id="favorites"', $body);
-        $this->assertStringContainsString('href="#favorites"', $body);
+        $this->assertStringNotContainsString('href="#favorites"', $body, 'one target needs no jump link');
         $this->assertStringContainsString('The Rabbit Hole', $body);
     }
 

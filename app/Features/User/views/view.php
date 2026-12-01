@@ -48,14 +48,20 @@
     </ul>
   </section>
   <?php endif; ?>
+  <?php /* The jump row only earns its place with two sections to jump between. */
+  $jumps = array_values(array_filter([
+      $stories !== [] ? ['stories', 'user.stories_tab'] : null,
+      $favorites !== [] ? ['favorites', 'user.favorites_tab'] : null,
+  ])); ?>
+  <?php if (count($jumps) >= 2): ?>
   <nav class="tabs chapter-meta" aria-label="<?= $this->e(\App\Lang::t('user.tabs_aria')) ?>">
-    <a href="/user/view/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.profile_tab') ?></a>
-    <?php if ($stories !== []): ?> · <a href="#stories"><?= \App\Lang::t('user.stories_tab') ?></a><?php endif; ?>
-    <?php if ($favorites !== []): ?> · <a href="#favorites"><?= \App\Lang::t('user.favorites_tab') ?></a><?php endif; ?>
-    <?php if ($loggedIn && \App\Features::on('contact')): ?> ·
-    <a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a>
-    <?php endif; ?>
+    <?php foreach ($jumps as $i => [$id, $label]): ?><a href="#<?= $id ?>"><?= \App\Lang::t($label) ?></a><?= $i < count($jumps) - 1 ? ' ·' : '' ?>
+    <?php endforeach; ?>
   </nav>
+  <?php endif; ?>
+  <?php if ($loggedIn && \App\Features::on('contact')): ?>
+  <p class="chapter-meta"><a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a></p>
+  <?php endif; ?>
   <?php if ($loggedIn && \App\Features::on('mute') && (int) $profile['id'] !== $me): ?>
   <form method="post" action="/mute/add/<?= $this->e($slug) ?>" class="inline">
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
