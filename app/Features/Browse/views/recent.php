@@ -38,6 +38,9 @@
 <?php if (!empty($feedHref)): ?>
 <link rel="alternate" type="application/atom+xml" title="<?= $this->e($title ?? \App\Lang::t('common.feed_title')) ?>" href="<?= $this->e($feedHref) ?>">
 <?php endif; ?>
+<?php if (!empty($backHref)): ?>
+<p class="chapter-meta"><a class="back-link" href="<?= $this->e($backHref) ?>"><?= $this->e($backLabel) ?></a></p>
+<?php endif; ?>
 <h1><?= $this->e($title ?? \App\Lang::t('browse.recent_heading')) ?></h1>
 <?php if (!empty($chips)): ?>
 <nav class="filter-chips" data-js-module="chips" data-js="filter-chips" aria-label="<?= $this->e(\App\Lang::t('browse.filter_aria')) ?>">

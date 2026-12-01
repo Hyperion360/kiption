@@ -1418,6 +1418,7 @@ return [
     'contact.err_nobody' => 'The contact form is not set up yet. Please try again later.',
     'contact.err_mail' => 'We could not send your message. Please try again later.',
     'user.mute_button_aria' => 'Mute {name}',
+    'user.back_to_profile' => 'Back to {name}\'s Profile',
     'user.stories_by' => 'Stories by ',
     'user.favorites_of' => 'Favorites of ',
     'user.meta_stories_by' => 'Stories by {name} on {site}.',

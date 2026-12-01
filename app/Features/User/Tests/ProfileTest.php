@@ -121,6 +121,14 @@ final class ProfileTest extends TestCase
         $this->assertMatchesRegularExpression('#<span class="fact">[^<]*[^<\s] ·</span> <span class="fact">#', $body);
     }
 
+    public function test_paged_listings_link_back_to_the_profile(): void
+    {
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $page2 = (new TestClient($app))->get('/user/stories/demo-author', ['page' => '2'])->body;
+        $this->assertStringContainsString('class="back-link" href="/user/view/demo-author"', $page2);
+        $this->assertStringContainsString('Back to Demo Author&#039;s Profile', $page2);
+    }
+
     public function test_unpaged_listings_redirect_to_the_profile(): void
     {
         $stories = $this->client()->get('/user/stories/demo-author');

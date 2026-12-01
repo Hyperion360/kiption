@@ -240,6 +240,9 @@ final class UserController
             'page' => $this->page(),
             'hasOlder' => $tab['hasMore'],
             'baseUrl' => $baseUrl,
+            // The listing holds only the overflow; the way back is the author's page.
+            'backHref' => '/user/view/' . $slug,
+            'backLabel' => \App\Lang::t('user.back_to_profile', ['name' => $profile['penname']]),
         ];
         return (new Response($this->view->render('browse/recent', $data), 200))->withHeader('X-Robots-Tag', 'noindex, follow');
     }
