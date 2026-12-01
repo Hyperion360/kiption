@@ -250,7 +250,8 @@ final class ReadShellTest extends TestCase
         // next chapter's own title, the block itself the link
         $this->assertStringContainsString('<div class="next-chapter">', $body);
         $this->assertStringContainsString('<span class="ch-kicker">Chapter III continues below</span>', $body);
-        $this->assertStringContainsString('<span class="next-title">Up</span>', $body);
+        $this->assertStringContainsString('<span class="visually-hidden">. </span><span class="next-title">Up</span>', $body,
+            'a spoken pause, so the link is not read as one run-on phrase');
         $this->assertStringContainsString('<a href="/story/read/the-rabbit-hole/3">', $body);
         // the last chapter closes without a next block
         $last = $this->client()->get('/story/read/the-rabbit-hole/3')->body;
