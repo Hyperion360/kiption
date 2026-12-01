@@ -1218,7 +1218,9 @@ AO3 downloads, FanFicFare output, or any EPUB you own:
 
 One story per file, chapters in spine order, summary and cover from the
 EPUB's own metadata, each file imported once (re-runs skip by content
-hash). Preview everything with `--dry-run`.
+hash). Preview everything with `--dry-run`. Add `--unvalidated` to hold
+each imported story and its chapters out of public view until a
+moderator approves them.
 
 ## Migrating from Fictioneer
 

@@ -146,6 +146,7 @@ final class Markdown
         $safe = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong>$1</strong>', $safe) ?? $safe;
         $safe = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em>$1</em>', $safe) ?? $safe;
         $safe = preg_replace('/(?<![\p{L}\p{N}_])_(?!\s)([^_\n]*[^_\s])_(?![\p{L}\p{N}_])/u', '<em>$1</em>', $safe) ?? $safe;
+        $safe = preg_replace('/ {2,}\n/', "<br>\n", $safe) ?? $safe; // two trailing spaces: a kept line break (verse, addresses, imported <br>)
         foreach ($literal as $i => $ch) {
             $safe = str_replace("\x01{$i}\x01", $ch, $safe);
         }

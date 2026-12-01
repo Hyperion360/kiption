@@ -104,9 +104,16 @@ final class Epub
         if ($this->zip === null) {
             throw new \RuntimeException('readEntry runs only after inspect() opened the archive');
         }
-        $data = $this->zip->getFromIndex($i, self::MAX_FILE_BYTES + 1);
+        // ask for the declared size plus one, never more than the cap plus
+        // one: the zip extension reserves the whole asked length for every
+        // read, so a flat cap-sized ask costs 16 MiB per small chapter held
+        $ask = min((int) ($this->stats[$i]['size'] ?? self::MAX_FILE_BYTES), self::MAX_FILE_BYTES) + 1;
+        $data = $this->zip->getFromIndex($i, $ask);
         if ($data === false) {
             throw new \RuntimeException(sprintf("zip entry '%s' (index %d) failed to read", $this->stats[$i]['name'] ?? $i, $i));
+        }
+        if (strlen($data) >= $ask && $ask <= self::MAX_FILE_BYTES) {
+            throw new \RuntimeException(sprintf('zip entry %d holds more bytes than the %d it declares', $i, $ask - 1));
         }
         if (strlen($data) > self::MAX_FILE_BYTES) {
             throw new \RuntimeException(sprintf('zip entry %d read %d actual bytes, over the %d MiB per-entry cap', $i, strlen($data), self::mib(self::MAX_FILE_BYTES)));
@@ -365,8 +372,10 @@ final class Epub
      *  runs INSIDE the try, so every throw (a corrupt archive included)
      *  leaves THIS file's failed report row behind; a stale row from the
      *  previous file in a batch would let the CLI print an imported line
-     *  for a book that never opened. */
-    public function importFile(string $path, ?int $authorId, bool $commit): void
+     *  for a book that never opened. $validated = false holds the story
+     *  and every chapter at validated = 0, so nothing is readable until a
+     *  moderator (or the operator's own follow-up) approves it. */
+    public function importFile(string $path, ?int $authorId, bool $commit, bool $validated = true): void
     {
         $row = [
             'file' => $path,
@@ -400,7 +409,7 @@ final class Epub
             }
             $authorId = $this->resolveAuthor($authorId, (string) $meta['creator']);
             $imgCount = 0;
-            $converted = $this->convertChapters($meta['spine'], $imgCount);
+            $converted = $this->convertChapters($meta['spine'], $imgCount, (string) $meta['title'], (string) ($meta['creator'] ?? ''));
             if ($converted['chapters'] === []) {
                 throw new \RuntimeException('no readable chapters: every spine document converted to empty markdown');
             }
@@ -409,10 +418,13 @@ final class Epub
             $row['chapters'] = count($converted['chapters']);
             $row['words'] = array_sum(array_column($converted['chapters'], 'words'));
             if (!$commit) {
+                if (!$validated) {
+                    $row['notes'][] = 'held for approval: the story and its chapters would not be public yet'; // the preview says what --unvalidated will do
+                }
                 $this->lastReport = $row;
                 return;
             }
-            $this->persist($meta, $authorId, $digest, $converted['chapters'], $row);
+            $this->persist($meta, $authorId, $digest, $converted['chapters'], $row, $validated);
         } catch (\Throwable $e) {
             $row['status'] = 'failed';
             $row['notes'][] = $e->getMessage();
@@ -426,7 +438,7 @@ final class Epub
      *  the :547 SUM update, then the ledger row). The cover stores INSIDE
      *  the transaction and the catch unlinks it, so a rollback cannot
      *  orphan an upload (finding 4). */
-    private function persist(array $meta, int $authorId, string $digest, array $chapters, array &$row): void
+    private function persist(array $meta, int $authorId, string $digest, array $chapters, array &$row, bool $validated): void
     {
         $title = (string) $meta['title'];
         $slug = \App\Slug::unique(
@@ -445,11 +457,11 @@ final class Epub
             $coverPath = $this->storeCover($meta['cover'], $row);
             $this->db->query('INSERT INTO stories (title, slug, summary, notes, author_id, rating_id, completed, featured, validated, round_robin, created_at, updated_at, is_restricted, language, cover_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$title, $slug, (string) $meta['summary'], '', $authorId, (int) $rating['id'],
-                 0, 0, 1, 0, $now, $now, 0, $this->resolveLanguage((string) $meta['language']), $coverPath]);
+                 0, 0, $validated ? 1 : 0, 0, $now, $now, 0, $this->resolveLanguage((string) $meta['language']), $coverPath]);
             $storyId = (int) $this->db->lastInsertId();
             foreach ($chapters as $i => $ch) {
                 $this->db->query('INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    [$storyId, $i + 1, $ch['title'], '', $ch['md'], '', 1, $ch['words'], $now, $now]);
+                    [$storyId, $i + 1, $ch['title'], '', $ch['md'], '', $validated ? 1 : 0, $ch['words'], $now, $now]);
             }
             // story word_count is the sum of its chapters' recomputed counts,
             // scoped to THIS story: the unscoped form is a migration-time idiom
@@ -466,6 +478,7 @@ final class Epub
         }
         $row['status'] = 'imported';
         $row['storyId'] = $storyId;
+        if (!$validated) { $row['notes'][] = 'held for approval: the story and its chapters are not public yet'; }
         $this->lastReport = $row;
     }
 
@@ -517,34 +530,74 @@ final class Epub
      *  the title onto the first paragraph's first word). A chapter
      *  converting to whitespace is skipped with a note; the caller refuses
      *  when nothing survives. */
-    private function convertChapters(array $spine, int &$imgCount): array
+    private function convertChapters(array $spine, int &$imgCount, string $bookTitle = '', string $bookAuthor = ''): array
     {
+        // The Gutenberg gate is a cheap per-document regex, so the verdict is
+        // taken without holding the archive. A second pass then either feeds
+        // the cross-document splitter (which needs every spine document at
+        // once) or converts one document at a time, so an ordinary book never
+        // sits in memory whole.
+        // Each pass starts from the same running total, so a document read
+        // twice counts once against the archive cap.
+        $before = $this->actualTotal;
+        $read = function () use ($spine, $before): \Generator {
+            $this->actualTotal = $before;
+            foreach ($spine as $path) {
+                $idx = $this->entryIndex($path);
+                if ($idx === null) {
+                    throw new \RuntimeException(sprintf("a spine href is missing from the archive: no entry provides '%s'", $path));
+                }
+                yield $this->readEntry($idx);
+            }
+        };
+        $gutenberg = false;
+        foreach ($read() as $xhtml) {
+            if (Gutenberg::matchesDoc($xhtml)) {
+                $gutenberg = true;
+                break;
+            }
+        }
+        $units = [];
+        $cleaned = [];
+        if ($gutenberg) {
+            // A Project Gutenberg book: licence, title page and contents come
+            // out, and chapters follow the book's headings, not its files.
+            foreach (Gutenberg::sections(iterator_to_array($read()), $bookTitle, $cleaned, $bookAuthor) as $s) {
+                $units[] = ['title' => $s['title'], 'html' => $s['html']];
+            }
+        } else {
+            foreach ($read() as $xhtml) {
+                $title = '';
+                if (preg_match('~<h[1-3][^>]*>(.*?)</h[1-3]>~is', $xhtml, $m)) {
+                    $title = trim(strip_tags($m[1]));
+                    $xhtml = (string) preg_replace('~<h[1-3][^>]*>.*?</h[1-3]>~is', '', $xhtml, 1);
+                }
+                if (preg_match('~<body[^>]*>(.*)</body>~is', $xhtml, $b)) {
+                    $xhtml = $b[1];
+                }
+                $units[] = ['title' => $title, 'html' => $xhtml];
+            }
+        }
         $chapters = [];
         $skipped = [];
-        foreach ($spine as $path) {
-            $idx = $this->entryIndex($path);
-            if ($idx === null) {
-                throw new \RuntimeException(sprintf("a spine href is missing from the archive: no entry provides '%s'", $path));
-            }
+        foreach ($units as $u) {
             $n = count($chapters) + count($skipped) + 1;
-            $xhtml = $this->readEntry($idx);
-            $title = '';
-            if (preg_match('~<h[1-3][^>]*>(.*?)</h[1-3]>~is', $xhtml, $m)) {
-                $title = trim(strip_tags($m[1]));
-                $xhtml = (string) preg_replace('~<h[1-3][^>]*>.*?</h[1-3]>~is', '', $xhtml, 1);
-            }
-            if (preg_match('~<body[^>]*>(.*)</body>~is', $xhtml, $b)) {
-                $xhtml = $b[1];
-            }
-            $stripped = preg_replace('~<img\b[^>]*>~i', '', $xhtml, -1, $count);
+            $stripped = preg_replace('~<img\b[^>]*>~i', '', $u['html'], -1, $count);
             $imgCount += $count;
             $md = rtrim(HtmlToMarkdown::convert($stripped ?? ''));
             if (trim($md) === '') {
                 $skipped[] = sprintf('chapter %d skipped: empty after conversion', $n);
                 continue;
             }
+            $title = trim((string) preg_replace('/\s+/u', ' ', $u['title']));
             if ($title === '') { $title = 'Chapter ' . (count($chapters) + 1); }
             $chapters[] = ['title' => mb_substr($title, 0, 255), 'md' => $md, 'words' => \App\Markdown::wordCount($md)];
+        }
+        if ($cleaned !== []) {
+            $skipped[] = sprintf('Project Gutenberg front and back matter removed (%d passages)', count($cleaned));
+            foreach ($cleaned as $line) {
+                $skipped[] = '  ' . $line; // what went, by heading and size: a wrongly dropped chapter is visible, not a bare count
+            }
         }
         return ['chapters' => $chapters, 'skipped' => $skipped];
     }

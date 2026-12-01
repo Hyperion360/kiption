@@ -26,6 +26,16 @@ final class MarkdownTest extends TestCase
         $this->assertSame("<p>A <em>quiet</em> word.</p>\n", Markdown::render('A _quiet_ word.'));
     }
 
+    public function test_two_trailing_spaces_keep_a_line_break(): void
+    {
+        // The importers write every <br> as two spaces and a newline, so a
+        // poem or a play keeps its lines instead of running into one paragraph.
+        $this->assertSame("<p>To be, or not to be,<br>\nthat is the question:</p>\n", Markdown::render("To be, or not to be,  \nthat is the question:"));
+        $this->assertSame("<blockquote><p>One,<br>\ntwo.</p></blockquote>\n", Markdown::render("> One,  \n> two."));
+        $this->assertSame("<p>A plain\nwrapped line.</p>\n", Markdown::render("A plain\nwrapped line."), 'a single newline is still only a wrap');
+        $this->assertSame("<p>One space \nis not a break.</p>\n", Markdown::render("One space \nis not a break."));
+    }
+
     public function test_scene_break(): void
     {
         $this->assertSame("<p>Before</p>\n<hr>\n<p>After</p>\n", Markdown::render("Before\n\n---\n\nAfter"));

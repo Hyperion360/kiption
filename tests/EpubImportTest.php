@@ -226,6 +226,46 @@ final class EpubImportTest extends TestCase
         $this->assertSame($before, scandir($this->fixtures), 'no payload read: the fixtures dir gained no extracted files');
     }
 
+    /** Rewrites one central directory record's uncompressed size to a smaller
+     *  lie, leaving the local header and the compressed stream alone: the
+     *  archive opens clean, and only the read can expose the lie. */
+    private function lieAboutSize(string $epub, string $entry, int $claimed): void
+    {
+        $data = (string) file_get_contents($epub);
+        $pos = 0;
+        $patched = 0;
+        while (($pos = strpos($data, "PK\x01\x02", $pos)) !== false) {
+            $nameLen = unpack('v', substr($data, $pos + 28, 2))[1];
+            if (substr($data, $pos + 46, $nameLen) === $entry) {
+                $data = substr_replace($data, pack('V', $claimed), $pos + 24, 4);
+                $patched++;
+            }
+            $pos += 46 + $nameLen;
+        }
+        if ($patched !== 1) {
+            $this->fail("expected exactly one central directory record for {$entry}, patched {$patched}");
+        }
+        file_put_contents($epub, $data);
+    }
+
+    public function test_an_entry_returning_more_bytes_than_it_declares_is_refused(): void
+    {
+        // the +1-byte ask in readEntry exists for exactly this: a central
+        // directory that understates an entry passes every declared-size cap,
+        // so only the read itself can catch the difference
+        $epub = $this->makeEpub('liar.epub', $this->bookEntries(['chapters' => 1]));
+        $zip = new \ZipArchive();
+        $this->assertSame(true, $zip->open($epub, \ZipArchive::RDONLY));
+        $idx = $zip->locateName('OEBPS/Text/ch1.xhtml');
+        $zip->close();
+        $this->lieAboutSize($epub, 'OEBPS/Text/ch1.xhtml', 20);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->inspect($epub); // the declared sizes are all tiny: the bounds pass is clean
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('holds more bytes than the 20 it declares');
+        $importer->readEntry($idx);
+    }
+
     public function test_a_zip_with_5000_entries_is_refused_at_the_4096_member_cap(): void
     {
         $entries = [];
@@ -547,6 +587,21 @@ final class EpubImportTest extends TestCase
         $this->assertSame(['stories' => 1, 'chapters' => 3, 'ledger' => 1], $this->counts(), 'a re-run writes nothing');
     }
 
+    public function test_an_unvalidated_import_keeps_the_story_and_every_chapter_hidden(): void
+    {
+        $authorId = $this->member('realauthor');
+        $epub = $this->importBook('held.epub');
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true, false);
+        $this->assertSame('imported', $importer->lastReport()['status']);
+        $story = $this->db->one('SELECT id, validated FROM stories WHERE author_id = ?', [$authorId]);
+        $this->assertSame(0, (int) $story['validated'], 'the story waits for its approval');
+        $flags = array_column($this->db->all('SELECT validated FROM chapters WHERE story_id = ?', [$story['id']]), 'validated');
+        $this->assertCount(3, $flags);
+        $this->assertSame([0, 0, 0], array_map('intval', $flags), 'no chapter is readable before the story is approved');
+        $this->assertSame(1, $this->counts()['ledger'], 'the ledger row still lands, so a re-run skips the file');
+    }
+
     public function test_an_unknown_author_id_refuses_before_any_write(): void
     {
         $this->member('realauthor');
@@ -618,6 +673,42 @@ final class EpubImportTest extends TestCase
         $this->assertSame($first['storyId'], $rep['storyId']);
         $this->assertContains('would skip (already imported as story ' . $first['storyId'] . ')', $rep['notes']);
         $this->assertSame(['stories' => 1, 'chapters' => 3, 'ledger' => 1], $this->counts(), 'the dry run writes nothing');
+    }
+
+    public function test_a_dry_run_with_unvalidated_reports_the_hold(): void
+    {
+        // the preview says what --unvalidated will do, instead of the hold
+        // surfacing only after the commit
+        $this->member('realauthor');
+        $epub = $this->importBook('hold.epub');
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, false, false);
+        $rep = $importer->lastReport();
+        $this->assertSame('would import', $rep['status']);
+        $this->assertContains('held for approval: the story and its chapters would not be public yet', $rep['notes']);
+        $this->assertSame(['stories' => 0, 'chapters' => 0, 'ledger' => 0], $this->counts());
+    }
+
+    public function test_the_removed_passages_are_named_in_the_report(): void
+    {
+        // a bare count hides a wrongly dropped chapter; each removed passage
+        // is named, by heading and size, right under the summary line
+        $this->member('realauthor');
+        $header = '<section class="pg-boilerplate pgheader header" id="pg-header"><h2>The Project Gutenberg eBook of Stamped Title</h2>'
+            . '<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK STAMPED TITLE ***</span></div></section>';
+        $epub = $this->importBook('named-remove.epub', [], [
+            'OEBPS/Text/ch1.xhtml' => $this->page($header . '<h1>Stamped Title</h1><h2>by Real Author</h2><h2>Contents</h2><p>'
+                . '<a class="pginternal" href="a#1">CHAPTER I</a> <a class="pginternal" href="a#2">CHAPTER II</a> <a class="pginternal" href="a#3">CHAPTER III</a> '
+                . '<a class="pginternal" href="a#4">CHAPTER IV</a> <a class="pginternal" href="a#5">CHAPTER V</a></p>'),
+            'OEBPS/Text/ch2.xhtml' => $this->page('<h2>CHAPTER I</h2><p>' . trim(str_repeat('prose ', 150)) . '</p>'),
+            'OEBPS/Text/ch3.xhtml' => $this->page('<h2>CHAPTER II</h2><p>' . trim(str_repeat('more ', 150)) . '</p>'),
+        ]);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true);
+        $rep = $importer->lastReport();
+        $this->assertContains('Project Gutenberg front and back matter removed (1 passages)', $rep['notes']);
+        $this->assertStringContainsString('  contents list (', implode("\n", $rep['notes']));
+        $this->assertStringContainsString('by Real Author', implode("\n", $rep['notes']));
     }
 
     public function test_all_whitespace_chapters_refuse_without_a_ledger_row(): void
@@ -881,5 +972,89 @@ final class EpubImportTest extends TestCase
         $desc->appendChild(new \DOMText("Caf\xe9 <b>&</b> cr\xe8me \xFF garbage"));
         $meta = (new \ReflectionMethod(Epub::class, 'readMetadata'))->invoke(new Epub($this->db, $this->uploads), $doc);
         $this->assertSame("Caf\xe9 & cr\xe8me \xFF garbage", $meta['summary'], 'invalid UTF-8 never empties the summary');
+    }
+
+    private function page(string $body): string
+    {
+        return '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>' . $body . '</body></html>';
+    }
+
+    public function test_a_small_entry_costs_its_own_size_in_memory_not_the_per_entry_cap(): void
+    {
+        $epub = $this->importBook('small.epub');
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->inspect($epub);
+        $held = [];
+        $before = memory_get_usage();
+        for ($n = 0; $n < 40; $n++) {
+            $held[] = $importer->readEntry(0);
+        }
+        $this->assertLessThan(8 * 1024 * 1024, memory_get_usage() - $before, 'forty small reads held at once stay far under one 16 MiB buffer each');
+        $this->assertCount(40, $held);
+    }
+
+    public function test_reading_the_spine_twice_counts_its_bytes_once_against_the_archive_cap(): void
+    {
+        $this->member('realauthor');
+        $chapter = static fn (int $n): string => '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>c</title></head><body><h2>Chapter ' . $n . '</h2><p>'
+            . trim(str_repeat('word ', 40000)) . '</p></body></html>';
+        $docs = ['OEBPS/Text/ch1.xhtml' => $chapter(1), 'OEBPS/Text/ch2.xhtml' => $chapter(2), 'OEBPS/Text/ch3.xhtml' => $chapter(3)];
+        $spineBytes = array_sum(array_map('strlen', $docs));
+        $epub = $this->importBook('twice.epub', [], $docs);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, false);
+        $total = (new \ReflectionProperty($importer, 'actualTotal'))->getValue($importer);
+        // The importer looks at every spine document once to tell a Project
+        // Gutenberg book from any other, then reads them again to convert.
+        // Counting both passes would refuse an honest book at half the cap.
+        $this->assertLessThan((int) ($spineBytes * 1.5), $total);
+        $this->assertGreaterThanOrEqual($spineBytes, $total);
+    }
+
+    public function test_a_project_gutenberg_book_imports_without_licence_title_page_or_contents(): void
+    {
+        $this->member('realauthor');
+        $prose = static fn (string $w, int $n): string => '<p>' . trim(str_repeat($w . ' ', $n)) . '</p>';
+        $header = '<section class="pg-boilerplate pgheader header" id="pg-header"><h2>The Project Gutenberg eBook of Stamped Title</h2>'
+            . '<div id="pg-start-separator"><span>*** START OF THE PROJECT GUTENBERG EBOOK STAMPED TITLE ***</span></div></section>';
+        $footer = '<section class="pg-boilerplate pgheader footer" id="pg-footer"><h2>THE FULL PROJECT GUTENBERG LICENSE</h2><p>Terms of use and redistribution.</p></section>';
+        $epub = $this->importBook('gutenberg.epub', [], [
+            'OEBPS/Text/ch1.xhtml' => $this->page($header . '<h1>Stamped Title</h1><h2>by Real Author</h2><h2>Contents</h2><p>'
+                . '<a class="pginternal" href="a#1">CHAPTER I</a> <a class="pginternal" href="a#2">CHAPTER II</a> <a class="pginternal" href="a#3">CHAPTER III</a> '
+                . '<a class="pginternal" href="a#4">CHAPTER IV</a> <a class="pginternal" href="a#5">CHAPTER V</a></p>'),
+            'OEBPS/Text/ch2.xhtml' => $this->page('<h2>CHAPTER I</h2>' . $prose('one', 150) . '<h2>CHAPTER II</h2><p>Roses are red,<br/>violets are blue.</p>' . $prose('two', 150)),
+            'OEBPS/Text/ch3.xhtml' => $this->page('<h2>CHAPTER III</h2>' . $prose('three', 150) . $footer),
+        ]);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true);
+        $rep = $importer->lastReport();
+        $this->assertSame('imported', $rep['status']);
+        $this->assertSame(3, $rep['chapters'], 'three chapters from three documents that do not line up with them');
+        $this->assertContains('Project Gutenberg front and back matter removed (1 passages)', $rep['notes']);
+        $chapters = $this->db->all('SELECT title, content FROM chapters WHERE story_id = ? ORDER BY position', [$rep['storyId']]);
+        $this->assertSame(['CHAPTER I', 'CHAPTER II', 'CHAPTER III'], array_column($chapters, 'title'));
+        $all = implode("\n", array_column($chapters, 'content'));
+        foreach (['Gutenberg', 'LICENSE', 'Terms of use', 'Real Author', 'Contents', 'Stamped Title'] as $gone) {
+            $this->assertStringNotContainsString($gone, $all);
+        }
+        $this->assertStringContainsString("Roses are red,  \nviolets are blue.", $chapters[1]['content'], 'a verse line break survives as a markdown hard break');
+        $this->assertStringContainsString("Roses are red,<br>\nviolets are blue.", \App\Markdown::render($chapters[1]['content']));
+    }
+
+    public function test_a_book_from_anywhere_else_still_imports_one_chapter_per_document(): void
+    {
+        $this->member('realauthor');
+        $epub = $this->importBook('plain.epub', ['chapters' => 2], [
+            'OEBPS/Text/ch1.xhtml' => $this->page('<h2>Contents</h2><p>A chapter that happens to be called Contents.</p>'),
+            'OEBPS/Text/ch2.xhtml' => $this->page('<h2>Morning</h2><p>First scene.</p><h2>Evening</h2><p>Second scene, with a nod to Project Gutenberg.</p>'),
+        ]);
+        $importer = new Epub($this->db, $this->uploads);
+        $importer->importFile($epub, null, true);
+        $rep = $importer->lastReport();
+        $this->assertSame(2, $rep['chapters'], 'no splitting and no dropping without the Gutenberg header');
+        $chapters = $this->db->all('SELECT title, content FROM chapters WHERE story_id = ? ORDER BY position', [$rep['storyId']]);
+        $this->assertSame(['Contents', 'Morning'], array_column($chapters, 'title'));
+        $this->assertStringContainsString('Evening', $chapters[1]['content']);
+        $this->assertStringContainsString('Second scene', $chapters[1]['content']);
     }
 }
