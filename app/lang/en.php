@@ -311,6 +311,8 @@ return [
     'story.chapters' => 'Chapters',
     'story.chapter_n' => 'Chapter {n}',
     'story.chapter_page_title' => 'Chapter {n}: {chapter} - {story}',
+    // the chapter's title carries its own label, so the position stays out
+    'story.chapter_page_title_own' => '{chapter} - {story}',
     'story.chapter_of' => 'Chapter {n} of {m}',
     // {pct} must stay the TRAILING token: position.js's focus readout
     // rewrite is shape-based (trailing digits + %), so a pack moving it
@@ -392,6 +394,7 @@ return [
     'story.cover_kicker' => 'A Kiption Story',
     'reader.continue' => 'Continue Reading',
     'reader.continue_sub' => 'Chapter {roman} · {title} · {pct}%',
+    'reader.continue_sub_line' => '{line} · {pct}%',
     'reader.chapters_n' => '{n} chapters',
     'reader.about_left' => 'about {min} min left',
     'reader.time_left' => 'Reading Time',
@@ -412,6 +415,11 @@ return [
     'reader.end_of_chapter' => 'End of Chapter {n}',
     'reader.end_of_chapter_titled' => 'End of Chapter {n} · {title}',
     'reader.continues' => 'Chapter {roman} continues below',
+    // the same three lines for a chapter whose title carries its own label
+    // ("CHAPTER IV. THE LITTLE ATTIC ROOM"): the book's numbering, not ours
+    'reader.end_of_label' => 'End of {label}',
+    'reader.end_of_label_titled' => 'End of {label} · {title}',
+    'reader.label_continues' => '{label} continues below',
     'reader.review_link' => 'Review',
     // The chapter comment thread link (the reader unit's count-free
     // affordance) and the thread page's own form vocabulary.
