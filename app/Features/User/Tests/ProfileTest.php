@@ -83,6 +83,13 @@ final class ProfileTest extends TestCase
         $this->assertStringNotContainsString('demo@example.test', $res->body); // email never leaks
     }
 
+    public function test_hcard_url_sits_on_the_name_link_to_the_canonical_profile(): void
+    {
+        $body = $this->client()->get('/user/view/demo-author')->body;
+        $this->assertMatchesRegularExpression('#<h1 class="p-name"><a class="u-url" href="/user/view/demo-author">Demo Author</a></h1>#', $body);
+        $this->assertSame(1, substr_count($body, 'u-url'), 'the one u-url is the name link');
+    }
+
     public function test_unpaged_listings_redirect_to_the_profile(): void
     {
         $stories = $this->client()->get('/user/stories/demo-author');

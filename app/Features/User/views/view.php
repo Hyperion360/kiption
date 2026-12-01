@@ -7,7 +7,7 @@
   <?php if (!empty($profile['avatar_path'])): ?>
     <img class="avatar u-photo" src="<?= $this->e($profile['avatar_path']) ?>" alt="<?= $this->e(\App\Lang::t('user.avatar_of', ['name' => $profile['penname']])) ?>">
   <?php endif; ?>
-  <h1 class="p-name"><?= $this->e($profile['penname']) ?></h1>
+  <h1 class="p-name"><a class="u-url" href="/user/view/<?= $this->e($slug) ?>"><?= $this->e($profile['penname']) ?></a></h1>
   <?php /* The badges sit apart from the facts, so a member with no badge
        gets no separator in front of the first fact. */
   $facts = [
@@ -49,7 +49,7 @@
   </section>
   <?php endif; ?>
   <nav class="tabs chapter-meta" aria-label="<?= $this->e(\App\Lang::t('user.tabs_aria')) ?>">
-    <a href="/user/view/<?= $this->e($slug) ?>" class="u-url"><?= \App\Lang::t('user.profile_tab') ?></a>
+    <a href="/user/view/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.profile_tab') ?></a>
     <?php if ($stories !== []): ?> · <a href="#stories"><?= \App\Lang::t('user.stories_tab') ?></a><?php endif; ?>
     <?php if ($favorites !== []): ?> · <a href="#favorites"><?= \App\Lang::t('user.favorites_tab') ?></a><?php endif; ?>
     <?php if ($loggedIn && \App\Features::on('contact')): ?> ·
