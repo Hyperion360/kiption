@@ -820,7 +820,7 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 /* Chapters (M1 rows; T2/D3 widen the numeral column and the title). */
 .chapters { display: flex; flex-direction: column; gap: 8px; }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
-.section-head h2 { margin: 0; font-size: 24px; }
+.section-head h2, .profile-shelf > h2 { margin: 0; font-size: 24px; }
 .section-links { display: flex; flex-wrap: wrap; gap: 6px 20px; font: 13px/1.6 var(--sans); }
 .chapter-list { list-style: none; margin: 0; padding: 0; }
 .chapter-list li { border-block-start: 1px solid var(--line); }
@@ -872,7 +872,7 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
   .continue-cta { min-height: 58px; padding: 0 22px; }
   .story-actions .engagement-bar { flex: 1 1 320px; }
   .action-row { min-height: 58px; }
-  .section-head h2, .story-reviews > h2 { font-size: 28px; }
+  .section-head h2, .story-reviews > h2, .profile-shelf > h2 { font-size: 28px; }
   .section-links { font-size: 14px; }
   .chapter-list a { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; min-height: 56px; padding-block: 0; }
   .ch-num { font-size: 15px; padding-inline-start: 0; }
