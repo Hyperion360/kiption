@@ -193,6 +193,16 @@ final class SearchTest extends TestCase
         $this->assertSame('noindex', $res->headers['X-Robots-Tag'] ?? '');
     }
 
+    /** A locked author's profile page 404s, so the result card names them without a link. */
+    public function test_search_card_leaves_a_locked_author_unlinked(): void
+    {
+        $this->db()->query("UPDATE users SET is_locked = 1 WHERE profile_slug = 'demo-author'");
+        $res = $this->client()->get('/search', ['q' => 'rabbit']);
+        $this->assertStringContainsString('href="/story/view/the-rabbit-hole"', $res->body);
+        $this->assertStringContainsString('by <strong>Demo Author</strong>', $res->body);
+        $this->assertStringNotContainsString('href="/user/view/demo-author"', $res->body);
+    }
+
     /** Task 2: both arms + the page fold drop the muted author's stories for
      *  the viewer alone. The viewer bind sits immediately after the existing
      *  restricted-gate $me bind in TEXT order, so the misbind trap is pinned

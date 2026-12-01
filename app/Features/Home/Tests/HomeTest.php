@@ -65,6 +65,21 @@ final class HomeTest extends TestCase
         $this->assertSame(3, substr_count($body, 'by <a href="/user/view/demo-author">Demo Author</a>'),
             'one featured card and the two latest cards');
         $this->assertStringNotContainsString('<strong>Demo Author</strong>', $body);
+        // The member render adds the continue and admin arms to the same UNION.
+        $member = $this->appOver($db)->handle(new Request('GET', '/', [], [], ['kip_session' => 'x']), $this->memberSession($db, 1))->body;
+        $this->assertStringContainsString('by <a href="/user/view/demo-author">Demo Author</a>', $member);
+    }
+
+    /** A locked author's profile page 404s, so their cards name them without a link. */
+    public function test_home_cards_leave_a_locked_author_unlinked(): void
+    {
+        $db = new Database('sqlite::memory:');
+        (new Migrator($db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        \App\Seeder::run($db);
+        $db->query("UPDATE users SET is_locked = 1 WHERE profile_slug = 'demo-author'");
+        $body = $this->appOver($db)->handle(new Request('GET', '/', [], [], []))->body;
+        $this->assertStringContainsString('by <strong>Demo Author</strong>', $body);
+        $this->assertStringNotContainsString('href="/user/view/demo-author"', $body);
     }
 
     private function appOver(Database $db): App

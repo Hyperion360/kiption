@@ -315,6 +315,21 @@ final class BrowseTest extends TestCase
         $this->assertStringNotContainsString('href="/user/view/"', $body);
     }
 
+    /** A locked author's profile page 404s, so every card listing names them
+     *  without a link (recent, category, language and the filter). */
+    public function test_a_locked_card_author_stays_unlinked(): void
+    {
+        $db = new Database($this->dsn);
+        $db->query("UPDATE stories SET language = 'en'");
+        $db->query('UPDATE users SET is_locked = 1');
+        foreach (['/browse/recent', '/browse/category/general', '/browse', '/browse/filter'] as $path) {
+            $query = $path === '/browse' ? ['language' => 'en'] : [];
+            $body = $this->app->handle(new Request('GET', $path, $query, [], []))->body;
+            $this->assertStringContainsString('by <strong>Demo Author</strong>', $body, $path);
+            $this->assertStringNotContainsString('href="/user/view/demo-author"', $body, $path);
+        }
+    }
+
     /** The chip fixture: the filter fixture (Rabbit Hole in General, WIP,
      *  under 10k; The Long Finish completed, over 10k, no category) plus a
      *  third story that is completed AND in General, so cat and filter can

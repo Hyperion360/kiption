@@ -43,7 +43,7 @@ final class HomeController
         //     recorded scope), one row when the viewer is an admin, no rows
         //     otherwise; the anonymous render binds no member arms.
         $cardCols = "s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at,
-                    u.penname, u.profile_slug, r.label AS rating_label,
+                    u.penname, " . \App\Repositories\UserRepository::CARD_PROFILE_SLUG . ", r.label AS rating_label,
                     (SELECT json_group_array(json_object('slug', c.slug, 'name', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id WHERE sc.story_id = s.id) AS cats_blob";
         $shelveCols = 'NULL AS resume, NULL AS words_before, NULL AS words_total, 0 AS is_admin';

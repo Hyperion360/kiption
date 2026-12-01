@@ -5,6 +5,11 @@ use Kip\Database;
 
 final class UserRepository
 {
+    /** The author's slug for a story card, or NULL when their profile page
+     *  would 404 (the same gate findByProfileSlug applies), so the card shows
+     *  a plain name instead of a dead link. Expects `users` aliased as `u`. */
+    public const CARD_PROFILE_SLUG = 'CASE WHEN u.is_locked = 0 AND u.penname IS NOT NULL THEN u.profile_slug END AS profile_slug';
+
     public function __construct(private Database $db) {}
 
     public function findByEmail(string $email): ?array

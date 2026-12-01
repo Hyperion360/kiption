@@ -22,7 +22,7 @@ final class BrowseFilterRepository
     public function statement(BrowseQuery $q, int $viewer = 0): array
     {
         $source = 'SELECT s.id,s.slug,s.title,s.summary,s.completed,s.word_count,s.updated_at,s.created_at,
-            s.author_id,s.rating_id,s.language,u.penname,u.profile_slug,r.label rating_label,
+            s.author_id,s.rating_id,s.language,u.penname,' . UserRepository::CARD_PROFILE_SLUG . ',r.label rating_label,
             0 tier,0 distance,0 field_rank,0.0 rank
             FROM stories s JOIN users u ON u.id=s.author_id JOIN ratings r ON r.id=s.rating_id
             WHERE s.validated=1 AND s.deleted_at IS NULL AND s.is_restricted=0 AND s.access_hash IS NULL';

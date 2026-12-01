@@ -67,7 +67,7 @@ final class SearchRepository
     private function selectList(): string
     {
         return 's.id,s.slug,s.title,s.summary,s.completed,s.word_count,s.updated_at,s.created_at,
-            s.author_id,s.rating_id,s.language,u.penname,u.profile_slug,r.label AS rating_label';
+            s.author_id,s.rating_id,s.language,u.penname,' . UserRepository::CARD_PROFILE_SLUG . ',r.label AS rating_label';
     }
 
     /** The text and visibility binds precede the shared facet binds. */
