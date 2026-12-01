@@ -296,7 +296,7 @@ final class StoryRepository
                        / NULLIF(s.word_count, 0)) AS INTEGER)) END AS read_pct' : '';
         return $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at,
-                    u.penname, r.label AS rating_label,
+                    u.penname, u.profile_slug, r.label AS rating_label,
                     (SELECT json_group_array(json_object(\'slug\', c.slug, \'name\', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
                      WHERE sc.story_id = s.id) AS cats_blob' . $progressCols . '
@@ -353,7 +353,7 @@ final class StoryRepository
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
         return $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at,
-                    u.penname, r.label AS rating_label
+                    u.penname, u.profile_slug, r.label AS rating_label
              FROM stories s
              JOIN users u ON u.id = s.author_id
              JOIN ratings r ON r.id = s.rating_id
@@ -374,7 +374,7 @@ final class StoryRepository
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
         return $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at,
-                    u.penname, r.label AS rating_label
+                    u.penname, u.profile_slug, r.label AS rating_label
              FROM stories s
              JOIN users u ON u.id = s.author_id
              JOIN ratings r ON r.id = s.rating_id

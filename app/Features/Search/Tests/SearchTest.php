@@ -187,6 +187,7 @@ final class SearchTest extends TestCase
         $res = $this->client()->get('/search', ['q' => 'rabbit']);
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('href="/story/view/the-rabbit-hole"', $res->body);
+        $this->assertStringContainsString('by <a href="/user/view/demo-author">Demo Author</a>', $res->body, 'the result card links its author');
         $this->assertStringContainsString('name="q"', $res->body); // the form persists
         $this->assertStringContainsString('noindex', $res->body); // meta
         $this->assertSame('noindex', $res->headers['X-Robots-Tag'] ?? '');

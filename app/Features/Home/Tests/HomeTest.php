@@ -53,6 +53,20 @@ final class HomeTest extends TestCase
         $this->assertStringNotContainsString('being set up', $body, 'the stale setup copy is gone');
     }
 
+    /** Both home shelves link each card's author to their profile, as the
+     *  story page's byline does. */
+    public function test_home_cards_link_the_author_to_their_profile(): void
+    {
+        $db = new Database('sqlite::memory:');
+        (new Migrator($db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        \App\Seeder::run($db);
+        $db->query("UPDATE stories SET featured = 1 WHERE slug = 'the-rabbit-hole'");
+        $body = $this->appOver($db)->handle(new Request('GET', '/', [], [], []))->body;
+        $this->assertSame(3, substr_count($body, 'by <a href="/user/view/demo-author">Demo Author</a>'),
+            'one featured card and the two latest cards');
+        $this->assertStringNotContainsString('<strong>Demo Author</strong>', $body);
+    }
+
     private function appOver(Database $db): App
     {
         $app = new App([

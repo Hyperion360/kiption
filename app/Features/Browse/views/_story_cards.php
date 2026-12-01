@@ -11,6 +11,11 @@
      // are their own information graphics, not the recency list. ?>
 <?php foreach ($stories as $s): ?>
   <?php $pen = (string) $s['penname'] !== '' ? (string) $s['penname'] : \App\Lang::t('adminmembers.no_penname');
+        // The author's name links to their profile, as the story page's
+        // byline does; a row without a profile slug keeps the plain name.
+        $author = (string) ($s['profile_slug'] ?? '') !== ''
+            ? '<a href="/user/view/' . $this->e((string) $s['profile_slug']) . '">' . $this->e($pen) . '</a>'
+            : '<strong>' . $this->e($pen) . '</strong>';
         $inSearch = !empty($searchCard);
         $pill = ($s['last_position'] ?? null) !== null
             ? '<a class="continue-pill" href="/story/read/' . $this->e($s['slug']) . '/' . (int) $s['last_position'] . '">' . \App\Lang::t('browse.continue_pill', ['roman' => \App\Features\Reader\Roman::numeral((int) $s['last_position']), 'pct' => (int) $s['read_pct']]) . '</a>'
@@ -30,10 +35,10 @@
   <li class="story-card">
     <?php if ($inSearch): ?>
     <div class="card-head"><a class="story-title" href="/story/view/<?= $this->e($s['slug']) ?>"><?= $this->e($s['title']) ?></a><?= $pill ?></div>
-    <p class="byline"><?= \App\Lang::t('story.by') ?> <strong><?= $this->e($pen) ?></strong> <span class="byline-meta">· <?= $metaLine ?></span> <?= $updated ?></p>
+    <p class="byline"><?= \App\Lang::t('story.by') ?> <?= $author ?> <span class="byline-meta">· <?= $metaLine ?></span> <?= $updated ?></p>
     <?php else: ?>
     <a class="story-title" href="/story/view/<?= $this->e($s['slug']) ?>"><?= $this->e($s['title']) ?></a>
-    <p class="byline"><?= \App\Lang::t('story.by') ?> <strong><?= $this->e($pen) ?></strong></p>
+    <p class="byline"><?= \App\Lang::t('story.by') ?> <?= $author ?></p>
     <p class="meta"><?php if (!empty($fresh) && \App\Freshness::fresh($s['updated_at'] ?? null)): ?><span class="fresh-dot" aria-hidden="true"></span> <?php endif; ?><?= $s['rating_label'] === null ? '' : $this->e($s['rating_label']) . ' · ' ?><span class="badge"><?= \App\Lang::t($s['completed'] ? 'story.complete' : 'story.wip') ?></span> ·
       <?= number_format((int) $s['word_count']) ?> <?= \App\Lang::t('story.words') ?><?php if ($cardCats !== []): ?> · <?= $this->e(implode(', ', $cardCats)) ?><?php endif; ?>
       <?= $updated ?></p>

@@ -21,7 +21,7 @@ final class BrowseTest extends TestCase
         $this->dsn = 'sqlite:' . $path;
         $db = new Database($this->dsn);
         (new Migrator($db, \App\Tests\Support\AppLayout::migrations()))->migrate();
-        $db->query('INSERT INTO users (email, password_hash, penname) VALUES (?, ?, ?)', ['a@x.test', 'h', 'Demo Author']);
+        $db->query('INSERT INTO users (email, password_hash, penname, profile_slug) VALUES (?, ?, ?, ?)', ['a@x.test', 'h', 'Demo Author', 'demo-author']);
         $db->query('INSERT INTO ratings (label, position) VALUES (?, ?)', ['Teen', 1]);
         $db->query('INSERT INTO categories (name, slug) VALUES (?, ?)', ['General', 'general']);
         $db->query('INSERT INTO stories (title, slug, author_id, rating_id, validated, updated_at) VALUES (?, ?, 1, 1, 1, ?)',
@@ -277,10 +277,42 @@ final class BrowseTest extends TestCase
         // the M6 card: serif title link, strong byline, meta with the status
         // badge, summary clamped to two lines
         $this->assertStringContainsString('<a class="story-title" href="/story/view/the-rabbit-hole">The Rabbit Hole</a>', $body);
-        $this->assertStringContainsString('<strong>Demo Author</strong>', $body);
+        $this->assertStringContainsString('by <a href="/user/view/demo-author">Demo Author</a>', $body);
         $this->assertStringContainsString('<span class="badge">In Progress</span>', $body);
         $this->assertStringContainsString('5,000 words', $body);
         $this->assertStringContainsString('class="summary clamp-2"', $body);
+    }
+
+    /** Every listing that draws the shared story card links the author's name
+     *  to their profile, as the story page's byline does: recent (page and
+     *  infinite-scroll fragment), a category, the language listing and the
+     *  tag filter. */
+    public function test_every_card_listing_links_the_author_to_their_profile(): void
+    {
+        $link = 'by <a href="/user/view/demo-author">Demo Author</a>';
+        (new Database($this->dsn))->query("UPDATE stories SET language = 'en'");
+        foreach ([
+            ['/browse/recent', []],
+            ['/browse/recent', ['fragment' => '1']],
+            ['/browse/category/general', []],
+            ['/browse', ['language' => 'en']],
+            ['/browse/filter', []],
+        ] as [$path, $query]) {
+            $body = $this->app->handle(new Request('GET', $path, $query, [], []))->body;
+            $this->assertStringContainsString($link, $body, $path . ' ' . http_build_query($query));
+            $this->assertStringNotContainsString('<strong>Demo Author</strong>', $body, $path);
+        }
+    }
+
+    /** An author with no profile slug (between a rename and its new slug, or
+     *  an imported account) keeps the plain bold name: no link to a dead
+     *  /user/view/ address. */
+    public function test_a_card_author_without_a_profile_slug_stays_unlinked(): void
+    {
+        (new Database($this->dsn))->query('UPDATE users SET profile_slug = NULL');
+        $body = $this->app->handle(new Request('GET', '/browse/recent', [], [], []))->body;
+        $this->assertStringContainsString('by <strong>Demo Author</strong>', $body);
+        $this->assertStringNotContainsString('href="/user/view/"', $body);
     }
 
     /** The chip fixture: the filter fixture (Rabbit Hole in General, WIP,

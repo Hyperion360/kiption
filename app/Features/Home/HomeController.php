@@ -43,7 +43,7 @@ final class HomeController
         //     recorded scope), one row when the viewer is an admin, no rows
         //     otherwise; the anonymous render binds no member arms.
         $cardCols = "s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at,
-                    u.penname, r.label AS rating_label,
+                    u.penname, u.profile_slug, r.label AS rating_label,
                     (SELECT json_group_array(json_object('slug', c.slug, 'name', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id WHERE sc.story_id = s.id) AS cats_blob";
         $shelveCols = 'NULL AS resume, NULL AS words_before, NULL AS words_total, 0 AS is_admin';
@@ -62,7 +62,7 @@ final class HomeController
              UNION ALL
              SELECT * FROM (SELECT 'continue' AS kind, s.slug, s.title,
                         NULL AS summary, 0 AS completed, 0 AS word_count, NULL AS updated_at,
-                        NULL AS penname, NULL AS rating_label, NULL AS cats_blob,
+                        NULL AS penname, NULL AS profile_slug, NULL AS rating_label, NULL AS cats_blob,
                         (SELECT MAX(c.position) FROM chapters c WHERE c.story_id = s.id AND c.validated = 1 AND c.position <= rh.last_position) AS resume,
                         (SELECT COALESCE(SUM(c2.word_count), 0) FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rh.last_position) AS words_before,
                         (SELECT COALESCE(SUM(c3.word_count), 0) FROM chapters c3 WHERE c3.story_id = s.id AND c3.validated = 1) AS words_total,
@@ -72,7 +72,7 @@ final class HomeController
                    AND EXISTS (SELECT 1 FROM chapters c4 WHERE c4.story_id = s.id AND c4.validated = 1 AND c4.position <= rh.last_position)
                  ORDER BY rh.updated_at DESC, rh.rowid DESC LIMIT 1)
              UNION ALL
-             SELECT 'admin' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1
+             SELECT 'admin' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1
              FROM users u9 WHERE u9.id = ? AND u9.role = 'admin'";
             $memberBinds = $muted
                 ? [(int) $userId, $viewer, $viewer]
