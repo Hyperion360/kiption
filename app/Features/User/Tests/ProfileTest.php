@@ -114,6 +114,13 @@ final class ProfileTest extends TestCase
         $this->assertStringNotContainsString('class="profile-empty"', $this->client()->get('/user/view/demo-author')->body);
     }
 
+    public function test_the_middle_dot_stays_with_the_fact_before_it(): void
+    {
+        $body = $this->client()->get('/user/view/demo-author')->body;
+        $this->assertStringNotContainsString('</span> · <span class="fact">', $body);
+        $this->assertMatchesRegularExpression('#<span class="fact">[^<]*[^<\s] ·</span> <span class="fact">#', $body);
+    }
+
     public function test_unpaged_listings_redirect_to_the_profile(): void
     {
         $stories = $this->client()->get('/user/stories/demo-author');

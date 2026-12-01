@@ -17,8 +17,8 @@
   <p class="chapter-meta">
     <?php if (in_array($profile['role'], ['validated_author', 'moderator', 'admin'], true)): ?><span class="badge"><?= \App\Lang::t('user.author_badge') ?></span><?php endif; ?>
     <?php if ((int) $profile['is_beta'] === 1): ?><span class="badge"><?= \App\Lang::t('user.beta_reader') ?></span><?php endif; ?>
-    <?php /* The same middle dot the story cards below use; each fact stays on one line. */ ?>
-    <span class="fact"><?= implode('</span> · <span class="fact">', $facts) ?></span>
+    <?php /* The same middle dot the story cards below use. It rides inside the fact before it, which never wraps, so a line cannot start with a dot. */ ?>
+    <span class="fact"><?= implode(' ·</span> <span class="fact">', $facts) ?></span>
   </p>
   <?php if (($profile['bio'] ?? '') !== ''): ?>
     <div class="prose p-note"><?= \App\Markdown::render((string) $profile['bio']) /* markdown at rest; raw HTML cannot be stored */ ?></div>
@@ -54,7 +54,8 @@
   ])); ?>
   <?php if (count($jumps) >= 2): ?>
   <nav class="tabs chapter-meta" aria-label="<?= $this->e(\App\Lang::t('user.tabs_aria')) ?>">
-    <?php foreach ($jumps as $i => [$id, $label]): ?><a href="#<?= $id ?>"><?= \App\Lang::t($label) ?></a><?= $i < count($jumps) - 1 ? ' ·' : '' ?>
+    <?php foreach ($jumps as $i => [$id, $label]): ?>
+    <span class="fact"><a href="#<?= $id ?>"><?= \App\Lang::t($label) ?></a><?= $i < count($jumps) - 1 ? ' ·' : '' ?></span>
     <?php endforeach; ?>
   </nav>
   <?php endif; ?>
