@@ -300,8 +300,10 @@ final class MailusersTest extends TestCase
     {
         $this->db->query('INSERT INTO mail_sends (day, sent) VALUES (?, 42)', [gmdate('Y-m-d')]);
         // The month row plus today's row is what the month line shows (the
-        // monthly sum counts every bulk row in the UTC month).
-        $this->db->query('INSERT INTO mail_sends (day, sent) VALUES (?, 568)', [gmdate('Y-m-01')]);
+        // monthly sum counts every bulk row in the UTC month). On the 1st the
+        // month row moves to the 2nd so it never shares today's date.
+        $monthDay = gmdate('d') === '01' ? gmdate('Y-m-02') : gmdate('Y-m-01');
+        $this->db->query('INSERT INTO mail_sends (day, sent) VALUES (?, 568)', [$monthDay]);
         $body = $this->client($this->adminId, ['mail_daily_cap' => 150, 'mail_monthly_cap' => 2000])->get('/mailusers')->body;
         $this->assertStringContainsString(\App\Lang::t('mailusers.usage_day', ['sent' => number_format(42), 'total' => number_format(140)]), $body);
         $this->assertStringContainsString(\App\Lang::t('mailusers.usage_month', ['sent' => number_format(610), 'total' => number_format(2000)]), $body);
