@@ -65,7 +65,7 @@ final class PageNoindexTest extends TestCase
         $res = $this->client()->get('/page/view/hidden');
         $this->assertSame(200, $res->status);
         $this->assertSame('noindex', $res->headers['X-Robots-Tag'] ?? null);
-        $this->assertStringContainsString('<meta name="robots" content="noindex">', $res->body);
+        $this->assertStringContainsString('<meta name="robots" content="noindex, follow">', $res->body);
     }
 
     public function test_flag_unset_renders_neither(): void
@@ -74,7 +74,7 @@ final class PageNoindexTest extends TestCase
         $res = $this->client()->get('/page/view/open');
         $this->assertSame(200, $res->status);
         $this->assertArrayNotHasKey('X-Robots-Tag', $res->headers);
-        $this->assertStringNotContainsString('content="noindex"', $res->body);
+        $this->assertStringNotContainsString('content="noindex, follow"', $res->body);
     }
 
     public function test_marketing_spelling_applies_the_flag_too(): void
@@ -84,7 +84,7 @@ final class PageNoindexTest extends TestCase
         $res = $this->client()->get('/dmca');
         $this->assertSame(200, $res->status, $res->body);
         $this->assertSame('noindex', $res->headers['X-Robots-Tag'] ?? null);
-        $this->assertStringContainsString('<meta name="robots" content="noindex">', $res->body);
+        $this->assertStringContainsString('<meta name="robots" content="noindex, follow">', $res->body);
     }
 
     public function test_admin_form_round_trips_the_checkbox(): void

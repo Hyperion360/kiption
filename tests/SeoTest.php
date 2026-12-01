@@ -98,7 +98,7 @@ final class SeoTest extends TestCase
     public function test_empty_category_is_noindexed_and_headered(): void
     {
         $res = $this->app->handle(new Request('GET', '/browse/category/nope', [], [], []));
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
         $this->assertSame('noindex', $res->headers['X-Robots-Tag']);
     }
 

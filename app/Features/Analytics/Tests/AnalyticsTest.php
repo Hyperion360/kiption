@@ -142,7 +142,7 @@ final class AnalyticsTest extends TestCase
         $res = $this->client($this->adminUserId)->get('/analytics');
         $this->assertSame(200, $res->status);
         // Never indexed (meta plus the header belt) and never a static fill.
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
         $this->assertSame('noindex', $res->headers['X-Robots-Tag'] ?? '');
         // Reads by day: 18 today (5 + 3 + 10 across the three stories), 7
         // yesterday, 2 two days ago; the 99-read chapter row and the

@@ -29,7 +29,12 @@ final class ProfileTest extends TestCase
 
     private function newApp(): App
     {
-        return new App([
+        return new App($this->configFor());
+    }
+
+    private function configFor(): array
+    {
+        return [
             'app_dir' => dirname(__DIR__, 4) . '/app',
             'env' => 'prod',
             'views' => dirname(__DIR__, 4) . '/app/views',
@@ -38,7 +43,7 @@ final class ProfileTest extends TestCase
             'mail' => ['transport' => 'log', 'log_path' => tempnam(sys_get_temp_dir(), 'kiption-prof-mail-') . '.log', 'from' => 'noreply@localhost'],
             'uploads' => ['dir' => sys_get_temp_dir() . '/kiption-prof-upl'],
             'site_name' => 'Kiption', 'base_url' => 'https://archive.example',
-        ]);
+        ];
     }
 
     /** The factory keeps the App instance as $this->app: TestClient drives
@@ -67,14 +72,65 @@ final class ProfileTest extends TestCase
         $res = $this->client()->get('/user/view/demo-author');
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('Demo Author', $res->body);
-        $this->assertStringContainsString('href="/user/stories/demo-author"', $res->body);
-        $this->assertStringContainsString('href="/user/favorites/demo-author"', $res->body);
+        // the stories sit on the profile itself, linked by an in-page anchor
+        $this->assertStringContainsString('href="#stories"', $res->body);
+        $this->assertStringContainsString('id="stories"', $res->body);
+        $this->assertStringContainsString('The Rabbit Hole', $res->body);
+        $this->assertStringContainsString('After Hours', $res->body);
+        // no favorites yet: no empty section, no dead anchor
+        $this->assertStringNotContainsString('id="favorites"', $res->body);
+        $this->assertStringNotContainsString('href="#favorites"', $res->body);
         $this->assertStringNotContainsString('demo@example.test', $res->body); // email never leaks
+    }
+
+    public function test_unpaged_listings_redirect_to_the_profile(): void
+    {
+        $stories = $this->client()->get('/user/stories/demo-author');
+        $this->assertSame(301, $stories->status);
+        $this->assertSame('/user/view/demo-author#stories', $stories->headers['Location'] ?? '');
+        $favs = $this->client()->get('/user/favorites/betafriend');
+        $this->assertSame(301, $favs->status);
+        $this->assertSame('/user/view/betafriend#favorites', $favs->headers['Location'] ?? '');
+    }
+
+    public function test_profile_shows_favorites_shelf(): void
+    {
+        $fan = $this->client($this->memberId());
+        $fan->postWithToken('/favorites/toggle/the-rabbit-hole', []);
+        $body = $this->client()->get('/user/view/betafriend')->body;
+        $this->assertStringContainsString('id="favorites"', $body);
+        $this->assertStringContainsString('href="#favorites"', $body);
+        $this->assertStringContainsString('The Rabbit Hole', $body);
+    }
+
+    public function test_profile_without_about_text_is_noindex_follow(): void
+    {
+        $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/view/demo-author', [], [], []));
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
+        // meta only: a robots header would keep the page out of the static cache
+        $this->assertArrayNotHasKey('X-Robots-Tag', $res->headers);
+        $this->db->query("UPDATE users SET bio = '   ' WHERE id = ?", [$this->authorId()]);
+        $this->assertStringContainsString('content="noindex, follow"', $this->client()->get('/user/view/demo-author')->body, 'whitespace is not about text');
+        $this->db->query("UPDATE users SET bio = 'Writes about rabbits and late trains.' WHERE id = ?", [$this->authorId()]);
+        $body = $this->client()->get('/user/view/demo-author')->body;
+        $this->assertStringNotContainsString('name="robots"', $body);
+        $this->assertStringContainsString('content="Writes about rabbits and late trains."', $body);
+    }
+
+    public function test_more_link_appears_past_one_page(): void
+    {
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $body = (new TestClient($app))->get('/user/view/demo-author')->body;
+        $this->assertStringContainsString('href="/user/stories/demo-author?page=2"', $body);
+        $page2 = (new TestClient($app))->get('/user/stories/demo-author', ['page' => '2']);
+        $this->assertSame(200, $page2->status);
+        $this->assertStringContainsString('noindex, follow', $page2->body);
+        $this->assertSame('noindex, follow', $page2->headers['X-Robots-Tag'] ?? '');
     }
 
     public function test_stories_tab_lists_validated_works(): void
     {
-        $body = $this->client()->get('/user/stories/demo-author')->body;
+        $body = $this->client()->get('/user/stories/demo-author', ['page' => '1'])->body;
         $this->assertStringContainsString('The Rabbit Hole', $body);
         $this->assertStringContainsString('After Hours', $body);
     }
@@ -83,7 +139,7 @@ final class ProfileTest extends TestCase
     {
         $fan = $this->client($this->memberId());
         $fan->postWithToken('/favorites/toggle/the-rabbit-hole', []);
-        $body = $this->client()->get('/user/favorites/betafriend')->body;
+        $body = $this->client()->get('/user/favorites/betafriend', ['page' => '1'])->body;
         $this->assertStringContainsString('The Rabbit Hole', $body);
     }
 
@@ -92,7 +148,7 @@ final class ProfileTest extends TestCase
         // StaticCacheTest idiom (finding 3): fill via a real render, then purge.
         $dir = sys_get_temp_dir() . '/kiption-prof-cache-' . uniqid('', true);
         $cache = new \App\StaticCache\Cache($dir);
-        $req = new \Kip\Http\Request('GET', '/user/stories/demo-author', [], [], []);
+        $req = new \Kip\Http\Request('GET', '/user/view/demo-author', [], [], []);
         $cache->maybeStore($req, $this->app->handle($req));
         $this->assertNotNull($cache->serve($req));
         $cache->purgeUser('demo-author');
@@ -145,12 +201,12 @@ final class ProfileTest extends TestCase
 
     public function test_empty_tab_renders_noindex(): void
     {
-        // the empty-category precedent: an empty listing is meta-noindexed and
-        // carries the X-Robots-Tag header (and is therefore never cache-filled)
-        $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/favorites/demo-author', [], [], []));
+        // a listing page is never indexed: meta plus the X-Robots-Tag header
+        // (and is therefore never cache-filled)
+        $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/favorites/demo-author', ['page' => '1'], [], []));
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('noindex', $res->body);
-        $this->assertSame('noindex', $res->headers['X-Robots-Tag'] ?? '');
+        $this->assertSame('noindex, follow', $res->headers['X-Robots-Tag'] ?? '');
     }
 
     public function test_hostile_page_param_stays_an_int(): void

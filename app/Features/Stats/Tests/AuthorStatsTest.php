@@ -91,7 +91,7 @@ final class AuthorStatsTest extends TestCase
         $this->assertSame(200, $res->status, $res->body);
         $this->assertStringContainsString('The Rabbit Hole', $res->body);
         $this->assertStringContainsString('Reads are approximate', $res->body, 'the R4 approximate-reads label');
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body, 'a member dashboard is never indexed');
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body, 'a member dashboard is never indexed');
         $this->assertStringContainsString('>41<', $res->body, 'total reads sum the rollup rows only');
         $this->assertStringContainsString('>29<', $res->body, 'the 30-day window sum');
         $this->assertStringNotContainsString('>61<', $res->body, 'chapter rows did not leak into the total');

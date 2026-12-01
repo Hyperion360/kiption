@@ -85,10 +85,10 @@ final class AdminstoriesTest extends TestCase
         $admin = $this->client($this->adminId);
         $this->assertSame(302, $admin->postWithToken('/adminstories/reassign/the-rabbit-hole', ['penname' => 'betafriend'])->status);
         $this->assertSame('betafriend', $this->db->one('SELECT u.penname FROM users u JOIN stories s ON s.author_id = u.id WHERE s.slug = ?', ['the-rabbit-hole'])['penname']);
-        $newPage = $this->client()->get('/user/stories/betafriend')->body;
+        $newPage = $this->client()->get('/user/view/betafriend')->body;
         $this->assertStringContainsString('The Rabbit Hole', $newPage);
         $slug = (string) $this->db->one("SELECT profile_slug FROM users WHERE penname = 'Demo Author'")['profile_slug'];
-        $this->assertStringNotContainsString('The Rabbit Hole', $this->client()->get('/user/stories/' . $slug)->body);
+        $this->assertStringNotContainsString('The Rabbit Hole', $this->client()->get('/user/view/' . $slug)->body);
     }
 
     public function test_unknown_penname_is_rejected_and_nothing_moves(): void

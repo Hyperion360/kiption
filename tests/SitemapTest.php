@@ -18,6 +18,8 @@ final class SitemapTest extends TestCase
         $this->path = \App\Tests\Support\SchemaTemplate::seededPath('kiption-sitemap-');
         $this->db = new Database('sqlite:' . $this->path);
         (new Migrator($this->db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        // an author page is listed only when it has about text; a bare one is noindex
+        $this->db->query("UPDATE users SET bio = 'Writes stories.' WHERE profile_slug IN ('demo-author', 'betafriend')");
         $this->root = sys_get_temp_dir() . '/kiption-sitemap-' . uniqid('', true);
         mkdir($this->root . '/public', 0775, true);
     }
@@ -120,6 +122,15 @@ final class SitemapTest extends TestCase
         $this->assertStringContainsString('/story/read/the-rabbit-hole/2', $stories, 'open chapters stay listed');
     }
 
+    public function test_an_author_without_about_text_is_not_listed(): void
+    {
+        $this->db->query("UPDATE users SET bio = '   ' WHERE profile_slug = 'betafriend'");
+        \App\Seo\Sitemap::writeAll($this->db(), $this->publicDir(), 'https://archive.example', []);
+        $authors = (string) file_get_contents($this->publicDir() . '/sitemap-authors.xml');
+        $this->assertStringContainsString('/user/view/demo-author', $authors);
+        $this->assertStringNotContainsString('/user/view/betafriend', $authors);
+    }
+
     public function test_stories_split_at_a_lowered_segment_seam(): void
     {
         $dir = $this->publicDir();
@@ -160,7 +171,7 @@ final class SitemapTest extends TestCase
         // sitemaps stay files, not cache pages; the content-policy page rides
         // the seeded-pages set, and Task 2's dmca page rides it too, at its
         // top-level spelling)
-        $this->assertSame(26, $count); // the seeded /cloud page (migration 072) rides the seeded-pages set
+        $this->assertSame(25, $count); // the seeded /cloud page (migration 072) rides the seeded-pages set; a profile prebuilds only /user/view, its stories live on it
         $this->assertFileExists($this->publicDir() . '/sitemap.xml');
         $this->assertStringContainsString(
             'https://archive.example/story/view/the-rabbit-hole',

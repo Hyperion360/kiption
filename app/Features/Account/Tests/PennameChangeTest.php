@@ -144,7 +144,8 @@ final class PennameChangeTest extends TestCase
         $r = $this->client()->get('/user/view/clark');
         $this->assertSame(301, $r->status);
         $this->assertSame('/user/view/scribble', $r->headers['Location']);
-        $this->assertSame('/user/stories/scribble', $this->client()->get('/user/stories/clark')->headers['Location']);
+        $this->assertSame('/user/view/clark#stories', $this->client()->get('/user/stories/clark')->headers['Location']); // one more hop to the new name
+        $this->assertStringStartsWith('/user/stories/scribble', (string) $this->client()->get('/user/stories/clark', ['page' => '2'])->headers['Location']);
     }
 
     public function test_an_unknown_slug_is_still_a_404(): void

@@ -43,9 +43,9 @@
   </section>
   <?php endif; ?>
   <nav class="tabs chapter-meta" aria-label="<?= $this->e(\App\Lang::t('user.tabs_aria')) ?>">
-    <a href="/user/view/<?= $this->e($slug) ?>" class="u-url"><?= \App\Lang::t('user.profile_tab') ?></a> |
-    <a href="/user/stories/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.stories_tab') ?></a> |
-    <a href="/user/favorites/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.favorites_tab') ?></a>
+    <a href="/user/view/<?= $this->e($slug) ?>" class="u-url"><?= \App\Lang::t('user.profile_tab') ?></a>
+    <?php if ($stories !== []): ?> | <a href="#stories"><?= \App\Lang::t('user.stories_tab') ?></a><?php endif; ?>
+    <?php if ($favorites !== []): ?> | <a href="#favorites"><?= \App\Lang::t('user.favorites_tab') ?></a><?php endif; ?>
     <?php if ($loggedIn && \App\Features::on('contact')): ?> |
     <a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a>
     <?php endif; ?>
@@ -57,3 +57,19 @@
   </form>
   <?php endif; ?>
 </section>
+<?php /* The author's stories and favorites on the same page (one indexable
+     URL per author). Each section renders only when it has cards; past the
+     first page the listing's page two takes over. */ ?>
+<?php foreach ([['stories', $stories, $moreStories, 'user.stories_tab', '/user/stories/'], ['favorites', $favorites, $moreFavorites, 'user.favorites_tab', '/user/favorites/']] as [$id, $cards, $more, $label, $base]): ?>
+<?php if ($cards !== []): ?>
+<section class="profile-shelf" id="<?= $id ?>" aria-labelledby="<?= $id ?>-h">
+  <h2 id="<?= $id ?>-h"><?= \App\Lang::t($label) ?></h2>
+  <ul class="story-list">
+<?= $this->render('browse/_story_cards', ['stories' => $cards, 'fresh' => $loggedIn]) ?>
+  </ul>
+  <?php if ($more): ?>
+  <nav class="pager" aria-label="<?= $this->e(\App\Lang::t('common.pages_aria')) ?>"><a class="pager-next" href="<?= $base . $this->e($slug) ?>?page=2<?= $id === 'stories' ? $sortQuery : '' ?>" rel="next"><?= \App\Lang::t('common.older') ?></a></nav>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
+<?php endforeach; ?>

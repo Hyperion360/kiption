@@ -162,7 +162,7 @@ final class RegisterTest extends TestCase
     {
         $res = $this->client()->get('/auth/register');
         $this->assertSame(200, $res->status);
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
     }
 
     public function test_the_case_insensitive_email_lookup_uses_an_index(): void

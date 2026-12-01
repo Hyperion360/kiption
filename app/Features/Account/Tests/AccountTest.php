@@ -76,7 +76,7 @@ final class AccountTest extends TestCase
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('Demo Author', $res->body);
         $this->assertStringContainsString('The Rabbit Hole', $res->body);
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
     }
 
     public function test_my_stories_are_labelled_published_scheduled_draft_or_in_review(): void
