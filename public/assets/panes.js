@@ -23,6 +23,27 @@
         if (e.key === ' ') { e.preventDefault(); a.click(); }
       });
     });
+    /* The Contents list opens on the chapter being read, not on chapter I:
+       the current row scrolls to the middle of whichever box scrolls it
+       (the desktop panel or the open sheet), and only when it is out of
+       view, so a reader browsing the list is never yanked back. */
+    var contents = document.getElementById('contents');
+    var showCurrent = function () {
+      var row = contents && Kip.$('li.is-current', contents);
+      if (!row) { return; }
+      var box = row.parentNode;
+      while (box && box !== document.body && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) { box = box.parentNode; }
+      if (!box || box === document.body) { return; }
+      var b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+      if (r.top >= b.top && r.bottom <= b.bottom) { return; }
+      box.scrollTop += r.top - b.top - (box.clientHeight - r.height) / 2;
+    };
+    showCurrent();
+    window.addEventListener('hashchange', function () { if (window.location.hash === '#contents') { showCurrent(); } });
+    /* infinite scroll moves .is-current as the next chapter comes up */
+    if (contents && window.MutationObserver) {
+      new MutationObserver(showCurrent).observe(contents, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
       var a = e.target && e.target.closest ? e.target.closest('a[href="#contents"], a[href="#text"]') : null;
