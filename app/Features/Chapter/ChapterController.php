@@ -463,7 +463,7 @@ final class ChapterController
             || in_array($role, ['validated_author', 'moderator', 'admin'], true);
     }
 
-    private function purge(string $slug, array $cats, array $seriesSlugs = [], string $authorSlug = '', array $challengeSlugs = []): void
+    private function purge(string $slug, array $cats, array $seriesSlugs = [], string|array $authorSlug = '', array $challengeSlugs = []): void
     {
         // Config-injected dir when present (the StoryController pattern), the
         // tree's public/cache otherwise: tests pin through-controller purges
