@@ -1565,7 +1565,7 @@ body.focus .site-head { display: none; }
   body:has(.reader:not(.reader-focus) :is(#contents, #text):target) .scrim { display: none; }
   .panel-head {
     display: flex; align-items: baseline; justify-content: space-between;
-    margin-block-end: 1rem;
+    margin-block-end: 4px; /* Reset's 44px target already pads the row */
   }
   .reset-link {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; margin-inline-end: -8px;

@@ -56,6 +56,7 @@
         var closed = reader.classList.toggle('no-' + id);
         a.classList.toggle('is-open', !closed);
         a.setAttribute('aria-expanded', closed ? 'false' : 'true');
+        if (!closed && id === 'contents') { showCurrent(); } /* infinite scroll may have moved on while it was shut */
         return;
       }
       if (panel.matches(':target')) { e.preventDefault(); window.location.hash = 'sheet-close'; }
