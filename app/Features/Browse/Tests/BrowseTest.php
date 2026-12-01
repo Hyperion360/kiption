@@ -315,6 +315,23 @@ final class BrowseTest extends TestCase
         $this->assertStringNotContainsString('href="/user/view/"', $body);
     }
 
+    /** The card's slug gate and the profile page's own lookup must agree, or
+     *  a card links to a 404 (or hides a live profile) with nothing failing. */
+    public function test_the_card_slug_gate_matches_the_profile_lookup(): void
+    {
+        $db = new Database($this->dsn);
+        $users = new \App\Repositories\UserRepository($db);
+        foreach ([
+            'normal' => 'UPDATE users SET is_locked = 0',
+            'locked' => 'UPDATE users SET is_locked = 1',
+            'no pen name' => 'UPDATE users SET is_locked = 0, penname = NULL',
+        ] as $state => $sql) {
+            $db->query($sql);
+            $card = $db->one('SELECT ' . \App\Repositories\UserRepository::CARD_PROFILE_SLUG . ' FROM users u WHERE u.id = 1')['profile_slug'];
+            $this->assertSame($users->findByProfileSlug('demo-author') !== null, $card !== null, $state);
+        }
+    }
+
     /** A locked author's profile page 404s, so every card listing names them
      *  without a link (recent, category, language and the filter). */
     public function test_a_locked_card_author_stays_unlinked(): void
