@@ -91,6 +91,7 @@ final class ProfileTest extends TestCase
         $favs = $this->client()->get('/user/favorites/betafriend');
         $this->assertSame(301, $favs->status);
         $this->assertSame('/user/view/betafriend#favorites', $favs->headers['Location'] ?? '');
+        $this->assertSame(404, $this->client()->get('/user/stories/nobody-here')->status, 'a missing profile is a 404, not a redirect to one');
     }
 
     public function test_profile_shows_favorites_shelf(): void

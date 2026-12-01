@@ -102,10 +102,19 @@ final class UserController
         return new Response(\App\Lang::t('error.not_found'), 404);
     }
 
+    /** An unpaged listing lives on the profile now: one 301 to the section
+     *  under the member's current name, or the 404 a missing profile gets. */
+    private function toSection(string $slug, string $section): Response
+    {
+        $current = $this->users->findByProfileSlug($slug) !== null ? $slug : $this->users->movedProfileSlug($slug);
+        if ($current === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        return Response::redirect('/user/view/' . $current . '#' . $section, 301);
+    }
+
     public function stories(string $slug): Response|string
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
-        if ($this->request->get === []) return Response::redirect('/user/view/' . $slug . '#stories', 301);
+        if ($this->request->get === []) return $this->toSection($slug, 'stories');
         [$perPage, $offset] = $this->paginate();
         $sort = $this->sort();
         $tab = $this->users->storiesTab($slug, $sort, $perPage, $offset);
@@ -116,7 +125,7 @@ final class UserController
     public function favorites(string $slug): Response|string
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
-        if ($this->request->get === []) return Response::redirect('/user/view/' . $slug . '#favorites', 301);
+        if ($this->request->get === []) return $this->toSection($slug, 'favorites');
         [$perPage, $offset] = $this->paginate();
         $tab = $this->users->favoritesTab($slug, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/favorites/');
