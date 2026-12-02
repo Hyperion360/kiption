@@ -704,6 +704,8 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
    row where the text line sat. */
 .profile-card .tabs a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-inline: -4px; }
 .profile-card .tabs { margin-block: -8px; }
+/* The listing's way back to the profile: a finger tall, which also clears it off the heading below. */
+.back-link { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width:767px) {
   .site-main table { display: block; overflow-x: auto; }
   .auth-card { margin: 0; padding: 24px 20px; border-inline: 0; }
