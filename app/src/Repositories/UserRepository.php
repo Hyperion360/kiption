@@ -231,8 +231,7 @@ final class UserRepository
                        SELECT {$card} AS card FROM stories s
                        JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
                        WHERE s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
-                         AND s.id IN (SELECT a.id FROM stories a WHERE a.author_id = u.id
-                                      UNION ALL SELECT ca.story_id FROM coauthors ca WHERE ca.user_id = u.id)
+                         AND s.id IN (" . self::WRITTEN_BY_U . ")
                        ORDER BY {$order} LIMIT {$limit}) x) AS story_list,
                     (SELECT json_group_array(json(x.card)) FROM (
                        SELECT {$card} AS card FROM favorites f
@@ -261,6 +260,13 @@ final class UserRepository
         return [array_slice($rows, 0, $perPage), count($rows) > $perPage];
     }
 
+    /** Ids of the stories profile member u wrote or cowrote. An id list,
+     *  not "author_id = u.id OR EXISTS coauthor": the OR made SQLite walk
+     *  every validated story (20ms at 50,000 stories); the list reads the
+     *  author index (0.04ms). */
+    private const WRITTEN_BY_U = 'SELECT a.id FROM stories a WHERE a.author_id = u.id
+                                  UNION ALL SELECT ca.story_id FROM coauthors ca WHERE ca.user_id = u.id';
+
     /** The profile card statement both lookups share; $extra appends more
      *  correlated columns (profilePage's shelves). The member's
      *  recommendations ride as a correlated SCALAR subquery (never a second
@@ -273,7 +279,7 @@ final class UserRepository
     {
         return 'SELECT u.id, u.penname, u.bio, u.avatar_path, u.support_url, u.is_beta, u.role, u.created_at, u.email,
                     (SELECT COUNT(*) FROM stories st WHERE st.deleted_at IS NULL AND st.validated = 1
-                       AND (st.author_id = u.id OR EXISTS (SELECT 1 FROM coauthors ca WHERE ca.story_id = st.id AND ca.user_id = u.id))) story_count,
+                       AND st.id IN (' . self::WRITTEN_BY_U . ')) story_count,
                     (SELECT COUNT(*) FROM series ser WHERE ser.owner_id = u.id) series_count,
                     (SELECT GROUP_CONCAT(s.id || \'|\' || s.title || \'|\' || s.slug || \'|\' || r.note, \'~~\')
                      FROM recommendations r JOIN stories s ON s.id = r.story_id
@@ -394,9 +400,9 @@ final class UserRepository
                     CAST(st.is_restricted AS TEXT) i, ROW_NUMBER() OVER (ORDER BY {$outer}) j
              FROM (SELECT s.* FROM stories s
                    WHERE s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
-                     AND (s.author_id = (SELECT id FROM users WHERE profile_slug = ?)
-                          OR EXISTS (SELECT 1 FROM coauthors ca WHERE ca.story_id = s.id
-                                     AND ca.user_id = (SELECT id FROM users WHERE profile_slug = ?)))
+                     AND s.id IN (SELECT a.id FROM stories a WHERE a.author_id = (SELECT id FROM users WHERE profile_slug = ?)
+                                  UNION ALL SELECT ca.story_id FROM coauthors ca
+                                  WHERE ca.user_id = (SELECT id FROM users WHERE profile_slug = ?))
                    ORDER BY {$inner} LIMIT ? OFFSET ?) st
              JOIN users u2 ON u2.id = st.author_id
              JOIN ratings r ON r.id = st.rating_id
