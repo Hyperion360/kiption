@@ -170,6 +170,23 @@ final class ReadShellTest extends TestCase
         $this->assertStringNotContainsString('CHAPTER IV.', $whole);
     }
 
+    /** A chapter title is author text. Split into label and words, it
+     *  still reaches every surface escaped: the kicker, heading, bar line,
+     *  end line, next link, bookmark row, continue line and whole page. */
+    public function test_a_labelled_title_is_escaped_on_every_surface(): void
+    {
+        $sid = (int) $this->db->one("SELECT id FROM stories WHERE slug = 'the-rabbit-hole'")['id'];
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position IN (2, 3)', ['CHAPTER IV. <img src=x onerror=alert(1)>', $sid]);
+        $member = $this->client($this->memberId);
+        $member->get('/story/read/the-rabbit-hole/3');
+        $member->postWithToken('/reader/bookmarkadd/the-rabbit-hole/2', []);
+        foreach (['/story/read/the-rabbit-hole/2', '/story/read/the-rabbit-hole/3', '/story/view/the-rabbit-hole', '/story/whole/the-rabbit-hole'] as $url) {
+            $body = $member->get($url)->body;
+            $this->assertStringNotContainsString('<img src=x', $body, $url);
+            $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $body, $url);
+        }
+    }
+
     public function test_bookmarks_pane_wires_notes_and_where_you_left_off(): void
     {
         $this->client($this->memberId)->postWithToken('/reader/bookmarkadd/the-rabbit-hole/1', []);
