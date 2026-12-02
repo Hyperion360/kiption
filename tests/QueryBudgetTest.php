@@ -139,7 +139,7 @@ final class QueryBudgetTest extends TestCase
                 // News surfaces: the seeded Welcome row (id 1 on a fresh DB)
                 // backs the item row.
                 ['/news'], ['/news/view/1'],
-                ['/user/view/demo-author'], ['/user/stories/demo-author?page=2'], ['/user/favorites/demo-author?page=1'],
+                ['/user/view/demo-author'], ['/user/stories/demo-author?page=2'], ['/user/favorites/demo-author?page=2'],
                 ['/browse/authors'], ['/browse/authors/b'],
                 // Query-string surfaces stay budget-1 shapes (one query each) but are
                 // cache-ineligible by the queryless rule: the static whitelist matches

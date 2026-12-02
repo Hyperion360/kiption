@@ -1393,7 +1393,6 @@ return [
     'user.support' => 'Support {name}',
     'user.recommended_heading' => 'Recommended Reading',
     'user.tabs_aria' => 'Profile',
-    'user.profile_tab' => 'Profile',
     'user.empty' => 'No stories or favorites to show yet.',
     'user.stories_tab' => 'Stories',
     'user.favorites_tab' => 'Favorites',

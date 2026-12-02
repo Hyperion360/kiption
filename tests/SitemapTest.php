@@ -124,7 +124,9 @@ final class SitemapTest extends TestCase
 
     public function test_an_author_without_about_text_is_not_listed(): void
     {
-        $this->db->query("UPDATE users SET bio = '   ' WHERE profile_slug = 'betafriend'");
+        // a bio of tabs and line breaks is as empty as one of spaces (the
+        // profile page trims all of them before it decides on noindex)
+        $this->db->query("UPDATE users SET bio = ' ' || char(9, 13, 10) || ' ' WHERE profile_slug = 'betafriend'");
         \App\Seo\Sitemap::writeAll($this->db(), $this->publicDir(), 'https://archive.example', []);
         $authors = (string) file_get_contents($this->publicDir() . '/sitemap-authors.xml');
         $this->assertStringContainsString('/user/view/demo-author', $authors);

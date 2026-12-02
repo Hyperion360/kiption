@@ -74,7 +74,7 @@ final class PageNoindexTest extends TestCase
         $res = $this->client()->get('/page/view/open');
         $this->assertSame(200, $res->status);
         $this->assertArrayNotHasKey('X-Robots-Tag', $res->headers);
-        $this->assertStringNotContainsString('content="noindex, follow"', $res->body);
+        $this->assertStringNotContainsString('name="robots"', $res->body);
     }
 
     public function test_marketing_spelling_applies_the_flag_too(): void

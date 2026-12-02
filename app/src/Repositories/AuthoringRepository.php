@@ -510,11 +510,14 @@ final class AuthoringRepository
             (new SeriesRepository($this->db))->seriesSlugsForStory($storyId),
             // The author first, then every coauthor: a coauthored story sits on
             // each coauthor's profile shelf too, so their pages go stale with it.
-            array_values(array_filter(array_column($this->db->all(
+            // So does every favorite shelf that holds it.
+            array_values(array_unique(array_filter(array_column($this->db->all(
                 'SELECT profile_slug FROM users WHERE id = ?
                  UNION ALL
-                 SELECT u.profile_slug FROM coauthors ca JOIN users u ON u.id = ca.user_id WHERE ca.story_id = ?',
-                [$authorId, $storyId]), 'profile_slug'), fn ($s) => (string) $s !== '')),
+                 SELECT u.profile_slug FROM coauthors ca JOIN users u ON u.id = ca.user_id WHERE ca.story_id = ?
+                 UNION ALL
+                 SELECT u.profile_slug FROM favorites f JOIN users u ON u.id = f.user_id WHERE f.story_id = ?',
+                [$authorId, $storyId, $storyId]), 'profile_slug'), fn ($s) => (string) $s !== ''))),
             (new \App\Repositories\ChallengesRepository($this->db))->slugsForStory($storyId),
         ];
     }

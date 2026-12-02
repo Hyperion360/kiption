@@ -12,6 +12,7 @@
      $keep = [];
      if ($activeCat !== '') $keep[] = 'cat=' . rawurlencode($activeCat);
      if ($activeFilter !== '') $keep[] = 'filter=' . rawurlencode($activeFilter);
+     if (($activeSort ?? '') !== '') $keep[] = 'sort=' . rawurlencode($activeSort);
      $pagerPrefix = $keep === [] ? '?page=' : '?' . implode('&amp;', $keep) . '&amp;page=';
      $allHref = $this->e($baseUrl);
      $allActive = $activeCat === '' && $activeFilter === '';

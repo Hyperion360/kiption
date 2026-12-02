@@ -80,7 +80,7 @@ final class UserController
             'moreStories' => $moreStories,
             'favorites' => $favorites,
             'moreFavorites' => $moreFavorites,
-            'sortQuery' => $sort === 'alpha' && \App\Settings::get('default_sort') !== 'alpha' ? '&amp;sort=alpha' : '',
+            'sortQuery' => $this->chosenSort() === '' ? '' : '&amp;sort=' . $this->chosenSort(),
             'me' => $me,
             // The mute button needs a token, but a cookieless render must not
             // grow one (the cacheable-path rule): the ChallengesController idiom.
@@ -108,13 +108,21 @@ final class UserController
     {
         $current = $this->users->findByProfileSlug($slug) !== null ? $slug : $this->users->movedProfileSlug($slug);
         if ($current === null) return new Response(\App\Lang::t('error.not_found'), 404);
-        return Response::redirect('/user/view/' . $current . '#' . $section, 301);
+        // A 301 is cached by browsers; the max-age lets a later change reach them.
+        return Response::redirect('/user/view/' . $current . '#' . $section, 301)->withHeader('Cache-Control', 'public, max-age=86400');
+    }
+
+    /** Page one with no sort choice is the profile shelf itself, whatever
+     *  else rides the query string (utm_ tags, junk page values). */
+    private function isShelf(): bool
+    {
+        return $this->page() === 1 && !isset($this->request->get['sort']);
     }
 
     public function stories(string $slug): Response|string
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
-        if ($this->request->get === []) return $this->toSection($slug, 'stories');
+        if ($this->isShelf()) return $this->toSection($slug, 'stories');
         [$perPage, $offset] = $this->paginate();
         $sort = $this->sort();
         $tab = $this->users->storiesTab($slug, $sort, $perPage, $offset);
@@ -125,7 +133,7 @@ final class UserController
     public function favorites(string $slug): Response|string
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
-        if ($this->request->get === []) return $this->toSection($slug, 'favorites');
+        if ($this->isShelf()) return $this->toSection($slug, 'favorites');
         [$perPage, $offset] = $this->paginate();
         $tab = $this->users->favoritesTab($slug, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/favorites/');
@@ -240,6 +248,7 @@ final class UserController
             'page' => $this->page(),
             'hasOlder' => $tab['hasMore'],
             'baseUrl' => $baseUrl,
+            'activeSort' => $this->chosenSort(),
             // The listing holds only the overflow; the way back is the author's page.
             'backHref' => '/user/view/' . $slug,
             'backLabel' => \App\Lang::t('user.back_to_profile', ['name' => $profile['penname']]),
@@ -269,6 +278,15 @@ final class UserController
     {
         $asked = (string) ($this->request->get['sort'] ?? '');
         return ($asked === '' ? \App\Settings::get('default_sort') : $asked) === 'alpha' ? 'alpha' : 'recent';
+    }
+
+    /** The visitor's sort when it differs from the site default, so a link
+     *  carries it; '' when the default already gives the same order. */
+    private function chosenSort(): string
+    {
+        $default = \App\Settings::get('default_sort') === 'alpha' ? 'alpha' : 'recent';
+        $sort = $this->sort();
+        return $sort === $default ? '' : $sort;
     }
 
     /** Coerced page param: junk, zero and negatives become page 1. */

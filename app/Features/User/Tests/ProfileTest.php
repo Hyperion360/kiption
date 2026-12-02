@@ -140,6 +140,45 @@ final class ProfileTest extends TestCase
         $this->assertSame(404, $this->client()->get('/user/stories/nobody-here')->status, 'a missing profile is a 404, not a redirect to one');
     }
 
+    public function test_tracking_params_and_page_one_still_redirect_to_the_profile(): void
+    {
+        foreach ([['utm_source' => 'newsletter'], ['page' => '1'], ['page' => 'junk']] as $query) {
+            $res = $this->client()->get('/user/stories/demo-author', $query);
+            $this->assertSame(301, $res->status, http_build_query($query));
+            $this->assertSame('/user/view/demo-author#stories', $res->headers['Location'] ?? '');
+        }
+        // a permanent redirect still expires, so a later change reaches browsers
+        $this->assertSame('public, max-age=86400', $res->headers['Cache-Control'] ?? '');
+        $this->assertSame(200, $this->client()->get('/user/stories/demo-author', ['sort' => 'alpha'])->status, 'a sort choice still renders');
+    }
+
+    public function test_a_listing_file_left_from_before_is_never_served(): void
+    {
+        // The listings used to be cached as static files. A file an older
+        // release left on disk must not answer in place of the redirect, and a
+        // purge still clears it.
+        $dir = sys_get_temp_dir() . '/kiption-prof-old-' . uniqid('', true);
+        $old = $dir . '/user/stories/demo-author/index.html';
+        @mkdir(dirname($old), 0775, true);
+        file_put_contents($old, 'old listing');
+        $cache = new \App\StaticCache\Cache($dir);
+        $this->assertNull($cache->serve(new \Kip\Http\Request('GET', '/user/stories/demo-author', [], [], [])));
+        $this->assertNull($cache->fileFor('/user/favorites/demo-author'));
+        $cache->purgeUser('demo-author');
+        $this->assertFileDoesNotExist($old);
+    }
+
+    public function test_pager_links_keep_a_sort_that_differs_from_the_default(): void
+    {
+        \App\Features::init($this->db, []);
+        \App\Settings::put('default_sort', 'alpha');
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $profile = (new TestClient($app))->get('/user/view/demo-author', ['sort' => 'recent'])->body;
+        $this->assertStringContainsString('href="/user/stories/demo-author?page=2&amp;sort=recent"', $profile);
+        $listing = (new TestClient($app))->get('/user/stories/demo-author', ['page' => '2', 'sort' => 'recent'])->body;
+        $this->assertStringContainsString('href="/user/stories/demo-author?sort=recent&amp;page=1"', $listing, 'the listing pager carries the sort too');
+    }
+
     public function test_profile_shows_favorites_shelf(): void
     {
         $fan = $this->client($this->memberId());
@@ -177,16 +216,19 @@ final class ProfileTest extends TestCase
 
     public function test_stories_tab_lists_validated_works(): void
     {
-        $body = $this->client()->get('/user/stories/demo-author', ['page' => '1'])->body;
-        $this->assertStringContainsString('The Rabbit Hole', $body);
-        $this->assertStringContainsString('After Hours', $body);
+        // one per page, A to Z: page 1 holds the first work, page 2 the next
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $this->assertStringContainsString('After Hours', (new TestClient($app))->get('/user/stories/demo-author', ['sort' => 'alpha'])->body);
+        $this->assertStringContainsString('The Rabbit Hole', (new TestClient($app))->get('/user/stories/demo-author', ['page' => '2', 'sort' => 'alpha'])->body);
     }
 
     public function test_favorites_tab_lists_public_shelf(): void
     {
         $fan = $this->client($this->memberId());
         $fan->postWithToken('/favorites/toggle/the-rabbit-hole', []);
-        $body = $this->client()->get('/user/favorites/betafriend', ['page' => '1'])->body;
+        $fan->postWithToken('/favorites/toggle/after-hours', []);
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $body = (new TestClient($app))->get('/user/favorites/betafriend', ['page' => '2'])->body;
         $this->assertStringContainsString('The Rabbit Hole', $body);
     }
 
@@ -250,7 +292,7 @@ final class ProfileTest extends TestCase
     {
         // a listing page is never indexed: meta plus the X-Robots-Tag header
         // (and is therefore never cache-filled)
-        $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/favorites/demo-author', ['page' => '1'], [], []));
+        $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/favorites/demo-author', ['page' => '2'], [], []));
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('noindex', $res->body);
         $this->assertSame('noindex, follow', $res->headers['X-Robots-Tag'] ?? '');

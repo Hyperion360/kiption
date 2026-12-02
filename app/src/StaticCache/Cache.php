@@ -39,7 +39,7 @@ final class Cache
         if (!preg_match('#^/(?:[a-z0-9_-]+(?:/[a-z0-9_-]+)*)?$#', $path)) return null;
         $marketing = implode('|', array_map(
             static fn(string $p): string => preg_quote($p, '#'), \App\Marketing\TopPaths::MAP));
-        if (!preg_match('#^(?:/|/browse|/browse/recent|/browse/authors|/browse/authors/[a-z0-9]|/browse/category/[a-z0-9-]+|/story/view/[a-z0-9-]+|/story/read/[a-z0-9-]+(?:/[1-9][0-9]{0,8})?|/series|/series/view/[a-z0-9-]+|/lists/view/[a-z0-9-]+|/challenges|/challenges/view/[a-z0-9-]+|/user/view/[a-z0-9_-]+|/user/stories/[a-z0-9_-]+|/user/favorites/[a-z0-9_-]+|/page/view/[a-z0-9-]+|/news|/news/view/[1-9][0-9]{0,8}|/top|' . $marketing . ')$#', $path)) return null;
+        if (!preg_match('#^(?:/|/browse|/browse/recent|/browse/authors|/browse/authors/[a-z0-9]|/browse/category/[a-z0-9-]+|/story/view/[a-z0-9-]+|/story/read/[a-z0-9-]+(?:/[1-9][0-9]{0,8})?|/series|/series/view/[a-z0-9-]+|/lists/view/[a-z0-9-]+|/challenges|/challenges/view/[a-z0-9-]+|/user/view/[a-z0-9_-]+|/page/view/[a-z0-9-]+|/news|/news/view/[1-9][0-9]{0,8}|/top|' . $marketing . ')$#', $path)) return null;
         $prefix = $path === '/' ? '' : $path;   // '/' must not become '//'
         return $this->dir . $prefix . '/index.html';
     }
@@ -338,9 +338,12 @@ final class Cache
 
     public function purgeUser(string $profileSlug): void
     {
+        if (!preg_match('#^[a-z0-9_-]+$#', $profileSlug)) return;
+        // stories and favorites are no longer cached, but an older release may
+        // have left their files behind
         foreach (['view', 'stories', 'favorites'] as $tab) {
-            $f = $this->fileFor('/user/' . $tab . '/' . $profileSlug);
-            if ($f !== null && is_file($f)) @unlink($f);
+            $f = $this->dir . '/user/' . $tab . '/' . $profileSlug . '/index.html';
+            if (is_file($f)) @unlink($f);
         }
     }
 

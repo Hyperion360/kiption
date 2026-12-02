@@ -319,7 +319,7 @@ final class SiteSettingsTest extends TestCase
         $this->assertSame(['The Rabbit Hole', 'After Hours'], $titles((string) $this->client()->get('/user/view/demo-author')->body));
         $this->set(['default_sort' => 'alpha']);
         $this->assertSame(['After Hours', 'The Rabbit Hole'], $titles((string) $this->client()->get('/user/view/demo-author')->body));
-        $this->assertSame(['After Hours', 'The Rabbit Hole'], $titles((string) $this->client()->get('/user/stories/demo-author', ['page' => '1'])->body));
+        $this->assertSame(['After Hours', 'The Rabbit Hole'], $titles((string) $this->client()->get('/user/stories/demo-author', ['page' => '2'])->body . (string) $this->client()->get('/user/view/demo-author')->body));
         // An explicit choice still wins.
         $this->assertSame(['The Rabbit Hole', 'After Hours'], $titles((string) $this->client()->get('/user/stories/demo-author', ['sort' => 'recent'])->body));
     }
@@ -328,7 +328,7 @@ final class SiteSettingsTest extends TestCase
     {
         $this->assertSame(200, $this->client()->get('/user/view/demo-author')->status);
         $this->set(['profiles_public' => '0']);
-        foreach (['/user/view/demo-author' => [], '/user/stories/demo-author' => ['page' => '1'], '/user/favorites/demo-author' => ['page' => '1']] as $url => $query) {
+        foreach (['/user/view/demo-author' => [], '/user/stories/demo-author' => ['page' => '2'], '/user/favorites/demo-author' => ['page' => '2']] as $url => $query) {
             $res = $this->client()->get($url, $query);
             $this->assertSame(302, $res->status, $url);
             $this->assertSame('/auth/login', $res->headers['Location'] ?? null, $url);

@@ -188,6 +188,23 @@ final class AdminToolsTest extends TestCase
         foreach ($files as $file) $this->assertFileDoesNotExist($file);
     }
 
+    public function test_a_story_change_purges_the_profiles_that_favorited_it(): void
+    {
+        // A favorite puts the story's card on the fan's profile, so pulling or
+        // editing the story stales that page too. A fan who is also a coauthor
+        // is listed once.
+        $db = $this->db();
+        $story = $db->one("SELECT id, author_id FROM stories WHERE slug = 'the-rabbit-hole'");
+        $fan = (int) $db->one("SELECT id FROM users WHERE profile_slug = 'betafriend'")['id'];
+        $db->query('INSERT INTO favorites (user_id, story_id) VALUES (?, ?)', [$fan, $story['id']]);
+        $repo = new \App\Repositories\AuthoringRepository($db);
+        [, $profiles] = $repo->purgeData((int) $story['id'], (int) $story['author_id']);
+        $this->assertSame(['demo-author', 'betafriend'], $profiles);
+        $db->query('INSERT INTO coauthors (story_id, user_id) VALUES (?, ?)', [$story['id'], $fan]);
+        [, $profiles] = $repo->purgeData((int) $story['id'], (int) $story['author_id']);
+        $this->assertSame(['demo-author', 'betafriend'], $profiles);
+    }
+
     public function test_reassignment_purges_the_full_surface_set(): void
     {
         $db = $this->db();

@@ -51,7 +51,7 @@ final class TagSuggestionLeakTest extends TaxonomyCase
             '/browse/filter', '/browse/recent', '/tags',
             '/sitemap.xml', '/feed',
             '/feed/story/' . $story['slug'],
-            '/user/view/leaka', '/user/stories/leaka',
+            '/user/view/leaka', '/user/stories/leaka?sort=alpha',
         ];
         foreach ([$this->client(), $this->client($memberB)] as $i => $c) {
             foreach ($paths as $path) {
@@ -84,7 +84,7 @@ final class TagSuggestionLeakTest extends TaxonomyCase
         $edit = $this->client($suggesterId)->get('/story/edit/' . $story['slug'])->body;
         $this->assertStringContainsString(self::MARKER, $edit, 'the suggester sees their own waiting row on the edit form');
         // and nowhere else of their own surfaces
-        foreach (['/user/view/leaka', '/user/stories/leaka', '/story/view/' . $story['slug']] as $path) {
+        foreach (['/user/view/leaka', '/user/stories/leaka?sort=alpha', '/story/view/' . $story['slug']] as $path) {
             $this->assertStringNotContainsString(self::MARKER, $this->client($suggesterId)->get($path)->body, $path);
         }
     }
