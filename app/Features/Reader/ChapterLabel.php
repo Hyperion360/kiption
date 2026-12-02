@@ -21,7 +21,9 @@ final class ChapterLabel
     public static function split(string $title): array
     {
         $num = '(?:(?-i:' . self::ROMAN_UP . '|' . self::ROMAN_LOW . ')|\d+|(?:' . self::SPELLED . ')(?:-(?:' . self::SPELLED . '))?)';
-        $unit = '(?:' . self::WORDS . ')\s+' . $num . '(?::\s*\d{3,4}(?:\s*[-–]\s*\d{2,4})?)?'; // War and Peace: "BOOK FIVE: 1806 - 07"
+        $years = '(?::\s*\d{3,4}(?:\s*[-–]\s*\d{2,4})?)?'; // War and Peace: "BOOK FIVE: 1806 - 07"
+        // War and Peace's epilogues lead with an ordinal: "FIRST EPILOGUE: 1813 - 20, CHAPTER I"
+        $unit = '(?:(?:' . self::WORDS . ')\s+' . $num . '|(?:first|second|third)\s+epilogue)' . $years;
         // The Idiot numbers its chapters bare after the part: "PART I, II."
         $re = '/^(' . $unit . '(?:\s*,\s*(?:' . $unit . '|' . $num . '))*)(?![\p{L}\p{N}’\'])(\s*(?:[.:,—–]+(?!\d)|-(?:\s|$))?\s*)(.*)$/iu';
         // preg_match fails (false) on a pathological title: it keeps its words
