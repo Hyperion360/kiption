@@ -59,8 +59,8 @@
         $unitNext = \App\Features\Reader\ChapterLabel::next((string) ($titles[(int) $next] ?? ''), (int) $next); ?>
     <div class="next-chapter">
       <a href="<?= $this->e($readUrl((int) $next)) ?>">
-        <span class="ch-kicker"><?= $this->e($unitNext['kicker']) ?></span>
-        <?php if ($unitNext['title'] !== ''): ?><span class="visually-hidden">. </span><span class="next-title"><?= $this->e($unitNext['title']) ?></span><?php endif; ?>
+        <span class="ch-kicker"><?= $this->e($unitNext['kicker']) ?><?php if ($unitNext['title'] !== ''): ?><span class="visually-hidden">.</span><?php endif; ?></span>
+        <?php if ($unitNext['title'] !== ''): ?><span class="next-title"><?= $this->e($unitNext['title']) ?></span><?php endif; ?>
       </a>
     </div>
     <?php endif; ?>

@@ -300,9 +300,12 @@ final class ReadShellTest extends TestCase
         // the comp's next-chapter block: "continues below" kicker over the
         // next chapter's own title, the block itself the link
         $this->assertStringContainsString('<div class="next-chapter">', $body);
-        $this->assertStringContainsString('<span class="ch-kicker">Chapter III continues below</span>', $body);
-        $this->assertStringContainsString('<span class="visually-hidden">. </span><span class="next-title">Up</span>', $body,
+        // the spoken pause sits inside the kicker: a hidden ". " after the
+        // kicker's line break was read as "continues below . Up"
+        $this->assertStringContainsString('<span class="ch-kicker">Chapter III continues below<span class="visually-hidden">.</span></span>', $body,
             'a spoken pause, so the link is not read as one run-on phrase');
+        $this->assertStringContainsString('<span class="next-title">Up</span>', $body);
+        $this->assertStringNotContainsString('<span class="visually-hidden">. </span>', $body);
         $this->assertStringContainsString('<a href="/story/read/the-rabbit-hole/3">', $body);
         // the last chapter closes without a next block
         $last = $this->client()->get('/story/read/the-rabbit-hole/3')->body;

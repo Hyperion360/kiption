@@ -69,8 +69,8 @@
         $unitNextTitle = $unitNext['title']; ?>
     <div class="next-chapter">
       <a href="<?= $this->e($readUrl((int) $next)) ?>">
-        <span class="ch-kicker"><?= $this->e($unitNextKicker) ?></span>
-        <?php if ($unitNextTitle !== ''): ?><span class="visually-hidden">. </span><span class="next-title"><?= $this->e($unitNextTitle) ?></span><?php endif; ?>
+        <span class="ch-kicker"><?= $this->e($unitNextKicker) ?><?php if ($unitNextTitle !== ''): ?><span class="visually-hidden">.</span><?php endif; ?></span>
+        <?php if ($unitNextTitle !== ''): ?><span class="next-title"><?= $this->e($unitNextTitle) ?></span><?php endif; ?>
       </a>
     </div>
     <?php endif; ?>
