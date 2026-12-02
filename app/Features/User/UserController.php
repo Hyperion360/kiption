@@ -65,7 +65,10 @@ final class UserController
             // og:image needs an absolute URL; url() is Head's own absolutizer
             $head = $head->withOgImage($head->url((string) $profile['avatar_path']));
         }
-        $html = $this->view->render('user/view', [
+        $chosen = $this->chosenSort();
+        // The meta robots tag alone carries the noindex: an X-Robots-Tag
+        // header would keep every bio-less profile out of the static cache.
+        return $this->view->render('user/view', [
             'title' => $profile['penname'],
             'head' => $head,
             'theme' => \App\Theme::current($this->request),
@@ -80,16 +83,13 @@ final class UserController
             'moreStories' => $moreStories,
             'favorites' => $favorites,
             'moreFavorites' => $moreFavorites,
-            'sortQuery' => $this->chosenSort() === '' ? '' : '&amp;sort=' . $this->chosenSort(),
+            'sortQuery' => $chosen === '' ? '' : '&amp;sort=' . $chosen,
             'me' => $me,
             // The mute button needs a token, but a cookieless render must not
             // grow one (the cacheable-path rule): the ChallengesController idiom.
             'csrf' => $me !== 0 ? $this->session->csrfToken() : '',
             'loggedIn' => $me !== 0,
         ]);
-        // The meta robots tag alone carries the noindex: an X-Robots-Tag
-        // header would keep every bio-less profile out of the static cache.
-        return $html;
     }
 
     /** No live profile has this address. If a member left it behind when they
@@ -277,16 +277,20 @@ final class UserController
     private function sort(): string
     {
         $asked = (string) ($this->request->get['sort'] ?? '');
-        return ($asked === '' ? \App\Settings::get('default_sort') : $asked) === 'alpha' ? 'alpha' : 'recent';
+        return $asked === '' ? $this->defaultSort() : ($asked === 'alpha' ? 'alpha' : 'recent');
+    }
+
+    private function defaultSort(): string
+    {
+        return \App\Settings::get('default_sort') === 'alpha' ? 'alpha' : 'recent';
     }
 
     /** The visitor's sort when it differs from the site default, so a link
      *  carries it; '' when the default already gives the same order. */
     private function chosenSort(): string
     {
-        $default = \App\Settings::get('default_sort') === 'alpha' ? 'alpha' : 'recent';
         $sort = $this->sort();
-        return $sort === $default ? '' : $sort;
+        return $sort === $this->defaultSort() ? '' : $sort;
     }
 
     /** Coerced page param: junk, zero and negatives become page 1. */
