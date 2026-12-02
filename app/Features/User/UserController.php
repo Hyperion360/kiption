@@ -232,7 +232,8 @@ final class UserController
         $title = $prefix . $profile['penname'];
         $head = $this->head()->withTitle($title)
             ->withDescription(\App\Lang::t('user.listing_meta', ['title' => $title, 'site' => (string) $this->app->config('site_name', 'Kiption')]))
-            ->withCanonical($baseUrl);
+            // Each overflow page names itself: the unpaged URL is a redirect.
+            ->withCanonical($baseUrl . '?page=' . $this->page());
         // The cookie-gated idiom: the listing is a public page, so cookieless
         // guests never start a session.
         $me = \App\Viewer::id($this->request, $this->session, $this->db);

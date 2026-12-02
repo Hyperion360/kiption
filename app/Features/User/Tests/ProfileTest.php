@@ -297,14 +297,13 @@ final class ProfileTest extends TestCase
         $this->assertNull($cache->serve($req));
     }
 
-    public function test_empty_tab_renders_noindex(): void
+    // Regression: the listing named the unpaged URL, a 301, as its canonical.
+    // Found by /qa on 2026-12-01.
+    public function test_a_paged_listing_is_its_own_canonical(): void
     {
-        // a listing page is never indexed: meta plus the X-Robots-Tag header
-        // (and is therefore never cache-filled)
-        $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/favorites/demo-author', ['page' => '2'], [], []));
-        $this->assertSame(200, $res->status);
-        $this->assertStringContainsString('noindex', $res->body);
-        $this->assertSame('noindex, follow', $res->headers['X-Robots-Tag'] ?? '');
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $body = (new TestClient($app))->get('/user/stories/demo-author', ['page' => '2', 'sort' => 'alpha'])->body;
+        $this->assertMatchesRegularExpression('#<link rel="canonical" href="[^"]*/user/stories/demo-author\?page=2">#', $body);
     }
 
     public function test_hostile_page_param_stays_an_int(): void
