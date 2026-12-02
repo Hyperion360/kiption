@@ -31,6 +31,11 @@ final class ChapterLabelTest extends TestCase
             ['VOLUME I, CHAPTER VIII', 'Volume I, Chapter VIII', ''],
             ['ACT II, SCENE IV. A Street.', 'Act II, Scene IV', 'A Street'],
             ['Stave One: Marley’s Ghost', 'Stave One', 'Marley’s Ghost'],
+            ['chapter iv. the attic', 'Chapter IV', 'the attic'],
+            ['Chapter 5 - The Ball', 'Chapter 5', 'The Ball'],
+            ['Chapter 1, In Which Pooh Goes Visiting', 'Chapter 1', 'In Which Pooh Goes Visiting'],
+            ['Chapter VIII The Baker Street Irregulars', 'Chapter VIII', 'The Baker Street Irregulars'],
+            ['Scene 3 - ', 'Scene 3', ''],
             // no label: the title is left whole
             ['Through', '', 'Through'],
             ['PREFACE.', '', 'PREFACE.'],
@@ -41,6 +46,13 @@ final class ChapterLabelTest extends TestCase
             ['The Last Chapter', '', 'The Last Chapter'],
             ['Chapter Mix Tape', '', 'Chapter Mix Tape'],
             ['', '', ''],
+            ['   ', '', '   '],
+            // a label word, then words that only look like a number after it
+            ['Part I Am Not Afraid', '', 'Part I Am Not Afraid'],
+            ['Letter I Never Sent', '', 'Letter I Never Sent'],
+            ['Section 8 Housing', '', 'Section 8 Housing'],
+            ['Chapter 1.5', '', 'Chapter 1.5'],
+            ['Chapter 5-The Ball', '', 'Chapter 5-The Ball'],
             // an abbreviation keeps its period
             ['CHAPTER TEN THE P.C. AND P.O.', 'Chapter Ten', 'THE P.C. AND P.O.'],
             ['CHAPTER II. A VISIT TO ST. JOHN ST.', 'Chapter II', 'A VISIT TO ST. JOHN ST.'],
@@ -67,6 +79,22 @@ final class ChapterLabelTest extends TestCase
         $this->assertSame('', ChapterLabel::kicker('CHAPTER XL', 40), 'a bare label is the heading itself');
         $this->assertSame('Chapter II', ChapterLabel::kicker('Through', 2));
         $this->assertSame('Chapter II', ChapterLabel::kicker('', 2));
+    }
+
+    public function test_the_end_line_names_the_chapter_in_the_books_own_words(): void
+    {
+        $this->assertSame('End of Chapter IV · THE LITTLE ATTIC ROOM', ChapterLabel::endLabel('CHAPTER IV. THE LITTLE ATTIC ROOM', 4));
+        $this->assertSame('End of Part Two, Chapter 1', ChapterLabel::endLabel('PART TWO, Chapter 1', 7));
+        $this->assertSame('End of Chapter II · Through', ChapterLabel::endLabel('Through', 2));
+        $this->assertSame('End of Chapter II', ChapterLabel::endLabel('', 2));
+    }
+
+    public function test_the_next_link_leads_with_the_books_label(): void
+    {
+        $this->assertSame(['kicker' => 'Chapter V continues below', 'title' => 'THE GAME'], ChapterLabel::next('CHAPTER V. THE GAME', 5));
+        $this->assertSame(['kicker' => 'Part Two, Chapter 1 continues below', 'title' => ''], ChapterLabel::next('PART TWO, Chapter 1', 7));
+        $this->assertSame(['kicker' => 'Chapter III continues below', 'title' => 'Down'], ChapterLabel::next('Down', 3));
+        $this->assertSame(['kicker' => 'Chapter III continues below', 'title' => 'Chapter 3'], ChapterLabel::next('', 3));
     }
 
     public function test_a_list_row_shows_the_text_and_never_repeats_the_label(): void

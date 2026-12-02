@@ -47,9 +47,12 @@
               $boxSegs = \App\Search\Passage::around((string) $ch['text'], $pq)
                   ?? [['text' => mb_substr((string) $ch['text'], 0, 160, 'UTF-8'), 'hit' => false]];
               $roman = \App\Features\Reader\Roman::numeral((int) $ch['position']);
-              $where = trim((string) ($ch['title'] ?? '')) === ''
+              $chTitle = trim((string) ($ch['title'] ?? ''));
+              $where = $chTitle === ''
                   ? \App\Lang::t('search.where_chapter_bare', ['roman' => $roman])
-                  : \App\Lang::t('search.where_chapter', ['roman' => $roman, 'title' => trim((string) $ch['title'])]);
+                  : (\App\Features\Reader\ChapterLabel::split($chTitle)['label'] !== ''
+                      ? \App\Features\Reader\ChapterLabel::line($chTitle, (int) $ch['position'])
+                      : \App\Lang::t('search.where_chapter', ['roman' => $roman, 'title' => $chTitle]));
           } elseif (($summaryHit = \App\Search\Passage::around((string) $s['summary'], $pq)) === null && ($s['tags'] ?? '') !== '') {
               foreach (explode("\x1f", (string) $s['tags']) as $tagName) {
                   if (($hit = \App\Search\Passage::around($tagName, $pq, 80)) !== null) {

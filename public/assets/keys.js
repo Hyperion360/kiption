@@ -4,7 +4,7 @@
  * destination rides a data attribute the server rendered on .reader - this
  * file invents no URL - and typing in a field or an open dialog never
  * triggers one. The loader appends this file only when the page carries
- * [data-js-module="keys"], and window.Kip exists before any module runs. */
+ * [data-js-module~="keys"], and window.Kip exists before any module runs. */
 'use strict';
 (function (Kip) {
   if (!Kip) { return; }

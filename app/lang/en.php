@@ -406,8 +406,8 @@ return [
 
     // The redesigned chapter reader (C8, frames M2/T1/D1 + focus D2):
     // header, control bar, sheets, and the text-settings vocabulary.
-    // end_of_chapter stays untitled for whole.php's separators; the read
-    // page uses the titled variant when the chapter carries a name.
+    // ChapterLabel::endLabel picks the end line: the book's own label when
+    // the title carries one, the titled variant when the chapter has a name.
     // next_chapter died with the filled button: the comp's kicker is
     // reader.continues over the next chapter's own title.
     'reader.back_to_story' => 'Back to Story',

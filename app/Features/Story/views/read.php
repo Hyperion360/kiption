@@ -18,7 +18,6 @@
          if ($b['position'] !== null && (int) $b['position'] === (int) $position) { $bookmarked = true; break; }
      }
      $barStyle = '--p-start:' . (int) $pct_start . '%;--p-end:' . (int) $pct_end . '%';
-     $roman = \App\Features\Reader\Roman::numeral((int) $position);
      $rawTitle = (string) ($chapter['title'] ?? '');
      // The keys module's wiring (AppJsContractTest): every URL the keyboard
      // shortcuts navigate to is resolved here, never invented client-side.
@@ -151,14 +150,14 @@
         <?php if ($resume !== null): /* M5: the reading position leads the list */ ?>
         <li class="bm-resume">
           <p class="bm-kind"><?= \App\Lang::t('reader.where_left_off') ?></p>
-          <a class="bm-chapter" href="/story/read/<?= $this->e($story['slug']) ?>/<?= $resume ?>"><?= \App\Features\Reader\Roman::numeral($resume) ?> · <?= $this->e(($titles[$resume] ?? '') !== '' ? $titles[$resume] : \App\Lang::t('story.chapter_n', ['n' => $resume])) ?></a><span class="bm-pct"> · <?= (int) ($progress['read_pct'] ?? 0) ?>%</span>
+          <a class="bm-chapter" href="/story/read/<?= $this->e($story['slug']) ?>/<?= $resume ?>"><?= $this->e(\App\Features\Reader\ChapterLabel::line($titles[$resume] ?? '', $resume)) ?></a><span class="bm-pct"> · <?= (int) ($progress['read_pct'] ?? 0) ?>%</span>
         </li>
         <?php endif; ?>
         <?php foreach ($bookmarks as $b): ?>
         <li>
           <p class="bm-kind"><?= \App\Lang::t('reader.bookmark') ?><?php if ($b['at'] !== ''): ?><time class="bm-date" datetime="<?= $this->e($b['at']) ?>"><?= $this->e(\App\Dates::format($b['at'], false)) ?></time><?php endif; ?></p>
           <?php if ($b['position'] !== null): ?>
-          <a class="bm-chapter" href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $b['position'] ?>"><?= \App\Features\Reader\Roman::numeral((int) $b['position']) ?> · <?= $this->e(($titles[(int) $b['position']] ?? '') !== '' ? $titles[(int) $b['position']] : \App\Lang::t('story.chapter_n', ['n' => (int) $b['position']])) ?></a>
+          <a class="bm-chapter" href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $b['position'] ?>"><?= $this->e(\App\Features\Reader\ChapterLabel::line($titles[(int) $b['position']] ?? '', (int) $b['position'])) ?></a>
           <?php endif; ?>
           <?php if ($b['note'] !== ''): ?><p class="bm-note"><?= $this->e($b['note']) ?></p><?php endif; ?>
           <?php if ($b['position'] !== null): ?>

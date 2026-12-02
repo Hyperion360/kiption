@@ -116,6 +116,24 @@ final class SkinsTest extends TestCase
         $this->assertStringContainsString('manuscript-opening', (string) $read->body, 'the chapter view is the skin\'s own');
     }
 
+    /** The manuscript chapter view splits a labelled title the way the
+     *  default one does: its infinite-scroll fragments feed the top bar. */
+    public function test_the_manuscript_chapter_prints_a_labelled_title_once(): void
+    {
+        $this->seed();
+        $sid = (int) $this->db->one("SELECT id FROM stories WHERE slug = 'the-rabbit-hole'")['id'];
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 1', ['CHAPTER IV. THE LITTLE ATTIC ROOM', $sid]);
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 2', ['PART TWO, Chapter 1', $sid]);
+        $body = (string) $this->client(null, ['skin' => 'manuscript'])->get('/story/read/the-rabbit-hole/1')->body;
+        $this->assertStringContainsString('manuscript-opening', $body);
+        $this->assertStringContainsString('<div class="ch-kicker">Chapter IV</div>', $body);
+        $this->assertStringContainsString('<h1 class="p-name">THE LITTLE ATTIC ROOM</h1>', $body);
+        $this->assertStringContainsString('<span class="rt-chapter">Chapter IV · THE LITTLE ATTIC ROOM</span>', $body);
+        $this->assertStringContainsString('aria-label="End of Chapter IV · THE LITTLE ATTIC ROOM"', $body);
+        $this->assertStringContainsString('<span class="ch-kicker">Part Two, Chapter 1 continues below</span>', $body);
+        $this->assertStringNotContainsString('CHAPTER IV.', $body);
+    }
+
     /** The classic skin overrides browse/recent, so every chip the default
      *  view offers must also be reachable under the skin (review finding: the
      *  override carried the old three-chip set after the word-count facets

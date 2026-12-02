@@ -19,7 +19,6 @@
      $readUrl = static fn (int $n): string => '/story/read/' . $story['slug'] . '/' . $n;
      $unitRead = $readUrl((int) $position);
      $bmArgs = ['member' => !empty($member), 'story' => $story, 'position' => $position, 'bookmarked' => !empty($bookmarked), 'csrf' => $csrf];
-     $unitRoman = \App\Features\Reader\Roman::numeral((int) $position);
      $unitRawTitle = (string) ($chapter['title'] ?? '');
      // a title that opens with its own label ("CHAPTER IV. THE LITTLE ATTIC
      // ROOM") gives that label to the kicker and keeps the rest as the heading
@@ -27,13 +26,7 @@
      $unitKicker = \App\Features\Reader\ChapterLabel::kicker($unitRawTitle, (int) $position);
      $unitTitle = \App\Features\Reader\ChapterLabel::name($unitRawTitle, (int) $position);
      $unitLine = \App\Features\Reader\ChapterLabel::line($unitRawTitle, (int) $position);
-     $unitEndLabel = $unitSplit['label'] !== ''
-         ? ($unitSplit['text'] !== ''
-             ? \App\Lang::t('reader.end_of_label_titled', ['label' => $unitSplit['label'], 'title' => $unitSplit['text']])
-             : \App\Lang::t('reader.end_of_label', ['label' => $unitSplit['label']]))
-         : ($unitRawTitle !== ''
-             ? \App\Lang::t('reader.end_of_chapter_titled', ['n' => $unitRoman, 'title' => $unitRawTitle])
-             : \App\Lang::t('reader.end_of_chapter', ['n' => $unitRoman]));
+     $unitEndLabel = \App\Features\Reader\ChapterLabel::endLabel($unitRawTitle, (int) $position);
      $unitNextAttr = $next !== null ? ' data-next-url="' . $this->e('/story/fragment/' . $story['slug'] . '/' . (int) $next) . '"' : ''; ?>
 <div class="chapter-unit" data-read-url="<?= $this->e($unitRead) ?>"<?= $unitNextAttr ?>>
   <article class="h-entry" data-p-start="<?= (int) $pct_start ?>" data-p-end="<?= (int) $pct_end ?>"<?= $unitNextAttr ?>>
@@ -72,12 +65,9 @@
       <a href="/review/chapter/<?= $this->e($story['slug']) ?>/<?= (int) $position ?>"><?= $this->e(\App\Lang::t('reader.comment_on_chapter')) ?></a>
     </div>
     <?php if ($next !== null):
-        $unitNextRaw = (string) ($titles[(int) $next] ?? '');
-        $unitNextSplit = \App\Features\Reader\ChapterLabel::split($unitNextRaw);
-        $unitNextKicker = $unitNextSplit['label'] !== ''
-            ? \App\Lang::t('reader.label_continues', ['label' => $unitNextSplit['label']])
-            : \App\Lang::t('reader.continues', ['roman' => \App\Features\Reader\Roman::numeral((int) $next)]);
-        $unitNextTitle = $unitNextSplit['label'] !== '' ? $unitNextSplit['text'] : \App\Features\Reader\ChapterLabel::name($unitNextRaw, (int) $next); ?>
+        $unitNext = \App\Features\Reader\ChapterLabel::next((string) ($titles[(int) $next] ?? ''), (int) $next);
+        $unitNextKicker = $unitNext['kicker'];
+        $unitNextTitle = $unitNext['title']; ?>
     <div class="next-chapter">
       <a href="<?= $this->e($readUrl((int) $next)) ?>">
         <span class="ch-kicker"><?= $this->e($unitNextKicker) ?></span>

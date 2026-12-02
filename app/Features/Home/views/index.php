@@ -17,7 +17,10 @@
     <h2 class="section-label" id="home-continue"><?= \App\Lang::t('reader.continue') ?></h2>
     <a class="continue-cta home-continue" href="/story/read/<?= $this->e($continue['slug']) ?>/<?= (int) $continue['resume'] ?>">
       <span class="continue-story"><?= $this->e($continue['title']) ?></span>
-      <span class="continue-sub"><?= \App\Lang::t('home.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $continue['resume']), 'pct' => min(100, (int) round(100 * (int) $continue['words_before'] / max(1, (int) $continue['words_total'])))]) ?></span>
+      <?php $contPct = min(100, (int) round(100 * (int) $continue['words_before'] / max(1, (int) $continue['words_total']))); $contTitle = (string) ($continue['summary'] ?? ''); /* the resume chapter's title, see HomeController */ ?>
+      <span class="continue-sub"><?= \App\Features\Reader\ChapterLabel::split($contTitle)['label'] !== ''
+          ? \App\Lang::t('reader.continue_sub_line', ['line' => $this->e(\App\Features\Reader\ChapterLabel::line($contTitle, (int) $continue['resume'])), 'pct' => $contPct])
+          : \App\Lang::t('home.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $continue['resume']), 'pct' => $contPct]) ?></span>
     </a>
   </section>
 <?php endif; ?>
