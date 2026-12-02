@@ -59,7 +59,7 @@
     <?php endforeach; ?>
   </nav>
   <?php endif; ?>
-  <?php if ($loggedIn && \App\Features::on('contact')): ?>
+  <?php if ($loggedIn && \App\Features::on('contact') && (int) $profile['id'] !== $me): ?>
   <p class="chapter-meta"><a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a></p>
   <?php endif; ?>
   <?php if ($loggedIn && \App\Features::on('mute') && (int) $profile['id'] !== $me): ?>
