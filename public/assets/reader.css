@@ -702,8 +702,11 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 .profile-empty { color: var(--muted); font-family: var(--sans); }
 /* The jump links are a finger wide and tall; the negative margin keeps the
    row where the text line sat. */
-.profile-card .tabs a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-inline: -4px; }
+.profile-card .tabs a, .profile-contact a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-inline: -4px; }
 .profile-card .tabs { margin-block: -8px; }
+/* Contact gets the same finger-sized link; the top margin cancels the jump
+   row's -8px so the two tap areas never overlap. */
+.profile-contact { margin-block-start: 8px; }
 /* The listing's way back to the profile: a finger tall, which also clears it off the heading below. */
 .back-link { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width:767px) {
