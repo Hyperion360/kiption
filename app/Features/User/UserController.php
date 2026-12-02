@@ -136,7 +136,7 @@ final class UserController
         $tab = $this->users->storiesTab($slug, $sort, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/stories/');
         if ($tab['stories'] === []) return $this->pastTheEnd($slug, 'stories');
-        return $this->renderTab($slug, $tab, \App\Lang::t('user.stories_by'), '/user/stories/' . $slug);
+        return $this->renderTab($slug, 'stories', $tab, \App\Lang::t('user.stories_by'), '/user/stories/' . $slug);
     }
 
     public function favorites(string $slug): Response|string
@@ -147,7 +147,7 @@ final class UserController
         $tab = $this->users->favoritesTab($slug, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/favorites/');
         if ($tab['stories'] === []) return $this->pastTheEnd($slug, 'favorites');
-        return $this->renderTab($slug, $tab, \App\Lang::t('user.favorites_of'), '/user/favorites/' . $slug);
+        return $this->renderTab($slug, 'favorites', $tab, \App\Lang::t('user.favorites_of'), '/user/favorites/' . $slug);
     }
 
     /** Both verbs share the /user/contact/{slug} action name (the router derives
@@ -236,7 +236,7 @@ final class UserController
      *  past the author page's first page (the unpaged URL 301s to the author
      *  page), so they are never indexed: meta noindex plus the X-Robots-Tag
      *  header, links still followed. */
-    private function renderTab(string $slug, array $tab, string $prefix, string $baseUrl): Response|string
+    private function renderTab(string $slug, string $section, array $tab, string $prefix, string $baseUrl): Response|string
     {
         $profile = $tab['profile'];
         $title = $prefix . $profile['penname'];
@@ -260,6 +260,8 @@ final class UserController
             'hasOlder' => $tab['hasMore'],
             'baseUrl' => $baseUrl,
             'activeSort' => $this->chosenSort(),
+            // Unsorted page one is a 301 to the profile shelf, so Newer links there directly.
+            'firstPageHref' => $this->chosenSort() === '' ? '/user/view/' . $slug . '#' . $section : '',
             // The listing holds only the overflow; the way back is the author's page.
             'backHref' => '/user/view/' . $slug,
             'backLabel' => \App\Lang::t('user.back_to_profile', ['name' => $profile['penname']]),

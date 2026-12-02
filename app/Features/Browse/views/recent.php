@@ -70,7 +70,7 @@
 </ul>
 <?php if ($page > 1 || !empty($hasOlder)): /* no Older link past the last full page */ ?>
 <nav class="pager" aria-label="<?= $this->e(\App\Lang::t('common.pages_aria')) ?>">
-<?php if ($page > 1): ?><a href="<?= $this->e($baseUrl) ?><?= $pagerPrefix ?><?= $page - 1 ?>" rel="prev"><?= \App\Lang::t('common.newer') ?></a><?php endif; ?>
+<?php if ($page > 1): ?><a href="<?= $page === 2 && !empty($firstPageHref) ? $this->e($firstPageHref) : $this->e($baseUrl) . $pagerPrefix . ($page - 1) ?>" rel="prev"><?= \App\Lang::t('common.newer') ?></a><?php endif; ?>
 <?php if (!empty($hasOlder)): ?><a class="pager-next" href="<?= $this->e($baseUrl) ?><?= $pagerPrefix ?><?= $page + 1 ?>" rel="next"><?= \App\Lang::t('common.older') ?></a><?php endif; ?>
 </nav>
 <?php endif; ?>

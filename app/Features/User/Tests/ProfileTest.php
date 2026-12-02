@@ -129,6 +129,19 @@ final class ProfileTest extends TestCase
         $this->assertStringContainsString('Back to Demo Author&#039;s Profile', $page2);
     }
 
+    public function test_newer_on_page_two_goes_straight_to_the_profile_shelf(): void
+    {
+        // Page one with no sort is a 301 to the profile, so the link skips the hop.
+        $fan = $this->client($this->memberId());
+        $fan->postWithToken('/favorites/toggle/the-rabbit-hole', []);
+        $fan->postWithToken('/favorites/toggle/after-hours', []);
+        $app = new App(['items_per_page' => 1] + $this->configFor());
+        $stories = (new TestClient($app))->get('/user/stories/demo-author', ['page' => '2'])->body;
+        $this->assertStringContainsString('href="/user/view/demo-author#stories" rel="prev"', $stories);
+        $favs = (new TestClient($app))->get('/user/favorites/betafriend', ['page' => '2'])->body;
+        $this->assertStringContainsString('href="/user/view/betafriend#favorites" rel="prev"', $favs);
+    }
+
     public function test_unpaged_listings_redirect_to_the_profile(): void
     {
         $stories = $this->client()->get('/user/stories/demo-author');
