@@ -50,7 +50,7 @@
               $chTitle = trim((string) ($ch['title'] ?? ''));
               $where = $chTitle === ''
                   ? \App\Lang::t('search.where_chapter_bare', ['roman' => $roman])
-                  : (\App\Features\Reader\ChapterLabel::split($chTitle)['label'] !== ''
+                  : (\App\Features\Reader\ChapterLabel::hasLabel($chTitle)
                       ? \App\Features\Reader\ChapterLabel::line($chTitle, (int) $ch['position'])
                       : \App\Lang::t('search.where_chapter', ['roman' => $roman, 'title' => $chTitle]));
           } elseif (($summaryHit = \App\Search\Passage::around((string) $s['summary'], $pq)) === null && ($s['tags'] ?? '') !== '') {

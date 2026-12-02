@@ -51,6 +51,12 @@ final class ChapterLabel
         return ['label' => $label, 'text' => $text];
     }
 
+    /** Whether the title opens with its own label ("CHAPTER IV. …"). */
+    public static function hasLabel(string $title): bool
+    {
+        return self::split($title)['label'] !== '';
+    }
+
     /** The small line above the heading: the book's own label when the title
      *  also has words of its own, nothing when the title is only a label (it
      *  becomes the heading), else the position. */

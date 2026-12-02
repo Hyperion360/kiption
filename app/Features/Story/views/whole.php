@@ -34,7 +34,7 @@
   </nav>
   <?php foreach ($chapters as $i => $c): ?>
   <section class="prose" id="ch-<?= (int) $c['position'] ?>">
-    <?php $kick = \App\Features\Reader\ChapterLabel::kicker((string) $c['title'], (int) $c['position']); if ($kick !== '' && ($i > 0 || \App\Features\Reader\ChapterLabel::split((string) $c['title'])['label'] !== '')): /* chapter I's position kicker would repeat the TOC above it; the book's own label never does */ ?><p class="ch-kicker"><?= $this->e($kick) ?></p><?php endif; ?>
+    <?php $kick = \App\Features\Reader\ChapterLabel::kicker((string) $c['title'], (int) $c['position']); if ($kick !== '' && ($i > 0 || \App\Features\Reader\ChapterLabel::hasLabel((string) $c['title']))): /* chapter I's position kicker would repeat the TOC above it; the book's own label never does */ ?><p class="ch-kicker"><?= $this->e($kick) ?></p><?php endif; ?>
     <h2 class="p-name"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?></h2>
     <?= \App\Markdown::render($c['content'], false, \App\Settings::on('chapter_images_on')) /* markdown at rest; raw HTML cannot be stored */ ?>
   </section>

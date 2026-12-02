@@ -22,7 +22,6 @@
      $unitRawTitle = (string) ($chapter['title'] ?? '');
      // a title that opens with its own label ("CHAPTER IV. THE LITTLE ATTIC
      // ROOM") gives that label to the kicker and keeps the rest as the heading
-     $unitSplit = \App\Features\Reader\ChapterLabel::split($unitRawTitle);
      $unitKicker = \App\Features\Reader\ChapterLabel::kicker($unitRawTitle, (int) $position);
      $unitTitle = \App\Features\Reader\ChapterLabel::name($unitRawTitle, (int) $position);
      $unitLine = \App\Features\Reader\ChapterLabel::line($unitRawTitle, (int) $position);
@@ -76,7 +75,7 @@
     </div>
     <?php endif; ?>
   </div>
-  <template class="unit-state" data-position="<?= (int) $position ?>" data-prev="<?= isset($prev) && $prev !== null ? $this->e($readUrl((int) $prev)) : '' ?>" data-next="<?= $next !== null ? $this->e($readUrl((int) $next)) : '' ?>" data-focus-url="<?= $this->e($unitRead . '?focus=1') ?>" data-exit-focus="<?= $this->e($unitRead) ?>" data-text-url="<?= $this->e($unitRead . '#text') ?>" data-pct-focus="<?= $this->e(\App\Lang::t('story.chapter_of_pct', ['n' => (int) $position, 'm' => (int) $total, 'pct' => (int) $pct_start])) ?>" data-status="<?= $this->e(\App\Lang::t('story.chapter_of', ['n' => (int) $position, 'm' => (int) $total]) . ($unitRawTitle !== '' ? ' · ' . ($unitSplit['label'] !== '' ? $unitLine : $unitRawTitle) : '')) ?>"<?= !empty($member) ? ' data-progress-url="/reader/progress/' . $this->e($story['slug']) . '/' . (int) $position . '"' : '' ?>>
+  <template class="unit-state" data-position="<?= (int) $position ?>" data-prev="<?= isset($prev) && $prev !== null ? $this->e($readUrl((int) $prev)) : '' ?>" data-next="<?= $next !== null ? $this->e($readUrl((int) $next)) : '' ?>" data-focus-url="<?= $this->e($unitRead . '?focus=1') ?>" data-exit-focus="<?= $this->e($unitRead) ?>" data-text-url="<?= $this->e($unitRead . '#text') ?>" data-pct-focus="<?= $this->e(\App\Lang::t('story.chapter_of_pct', ['n' => (int) $position, 'm' => (int) $total, 'pct' => (int) $pct_start])) ?>" data-status="<?= $this->e(\App\Lang::t('story.chapter_of', ['n' => (int) $position, 'm' => (int) $total]) . ($unitRawTitle !== '' ? ' · ' . (\App\Features\Reader\ChapterLabel::hasLabel($unitRawTitle) ? $unitLine : $unitRawTitle) : '')) ?>"<?= !empty($member) ? ' data-progress-url="/reader/progress/' . $this->e($story['slug']) . '/' . (int) $position . '"' : '' ?>>
     <div data-slot="label"><span class="rt-chapter"><?= $this->e($unitLine) ?></span></div>
     <span class="bar-count"><?= (int) $position ?> / <?= (int) $total ?></span>
     <div data-slot="rt"><?= $this->render('story/_bookmark_control', ['variant' => 'rt'] + $bmArgs) ?></div>

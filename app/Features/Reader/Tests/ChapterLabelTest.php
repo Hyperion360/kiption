@@ -65,6 +65,14 @@ final class ChapterLabelTest extends TestCase
         $this->assertSame(['label' => $label, 'text' => $text], ChapterLabel::split($title));
     }
 
+    public function test_has_label_tells_a_labelled_title_from_a_plain_one(): void
+    {
+        $this->assertTrue(ChapterLabel::hasLabel('CHAPTER IV. THE LITTLE ATTIC ROOM'));
+        $this->assertTrue(ChapterLabel::hasLabel('PART TWO, Chapter 1'));
+        $this->assertFalse(ChapterLabel::hasLabel('Part I Am Not Afraid'));
+        $this->assertFalse(ChapterLabel::hasLabel(''));
+    }
+
     public function test_the_bar_line_joins_label_and_text_and_falls_back_to_the_position(): void
     {
         $this->assertSame('Chapter IV · THE LITTLE ATTIC ROOM', ChapterLabel::line('CHAPTER IV. THE LITTLE ATTIC ROOM', 4));

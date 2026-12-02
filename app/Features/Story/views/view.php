@@ -45,7 +45,7 @@
       <?php if ($last !== null): ?>
       <a class="continue-cta" href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $last ?>">
         <span class="continue-label"><?= \App\Lang::t('reader.continue') ?></span>
-        <span class="continue-sub"><?= \App\Features\Reader\ChapterLabel::split($hereTitle)['label'] !== ''
+        <span class="continue-sub"><?= \App\Features\Reader\ChapterLabel::hasLabel($hereTitle)
             ? \App\Lang::t('reader.continue_sub_line', ['line' => $this->e(\App\Features\Reader\ChapterLabel::line($hereTitle, (int) $last)), 'pct' => $readPct])
             : \App\Lang::t('reader.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $last), 'title' => $this->e($hereTitle !== '' ? $hereTitle : \App\Lang::t('story.chapter_n', ['n' => (int) $last])), 'pct' => $readPct]) ?></span></a>
       <?php endif; ?>
