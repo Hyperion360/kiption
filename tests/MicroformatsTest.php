@@ -61,9 +61,8 @@ final class MicroformatsTest extends TestCase
         $this->assertStringContainsString('<h1 class="p-name">', $res->body);
         $this->assertStringContainsString('class="avatar u-photo"', $res->body);
         $this->assertStringContainsString('class="prose p-note"', $res->body);
-        // Finding 17: the Profile tab is promoted from a span to the page's
-        // own canonical link carrying u-url (it IS the current page).
-        $this->assertStringContainsString('<a href="/user/view/demo-author" class="u-url">Profile</a>', $res->body);
+        // The profile is one page now with no Profile tab: u-url rides the name link.
+        $this->assertStringContainsString('<h1 class="p-name"><a class="u-url" href="/user/view/demo-author">Demo Author</a></h1>', $res->body);
     }
 
     public function test_chapter_read_carries_an_h_entry(): void

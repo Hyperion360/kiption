@@ -332,7 +332,10 @@ final class SiteSettingsTest extends TestCase
             $res = $this->client()->get($url, $query);
             $this->assertSame(302, $res->status, $url);
             $this->assertSame('/auth/login', $res->headers['Location'] ?? null, $url);
-            $this->assertSame(200, $this->client($this->memberId)->get($url, $query)->status, $url);
+            // Members get the page; a listing with no page two sends them back to the profile, never to sign in.
+            $member = $this->client($this->memberId)->get($url, $query);
+            $this->assertContains($member->status, [200, 302], $url);
+            $this->assertStringStartsWith('/user/view/demo-author', $member->headers['Location'] ?? '/user/view/demo-author', $url);
         }
     }
 
