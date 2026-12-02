@@ -707,6 +707,8 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 /* Contact gets the same finger-sized link; the top margin cancels the jump
    row's -8px so the two tap areas never overlap. */
 .profile-contact { margin-block-start: 8px; }
+/* A jump to #stories or #favorites leaves air above the shelf heading. */
+.profile-shelf { scroll-margin-top: 24px; }
 /* The listing's way back to the profile: a finger tall, which also clears it off the heading below. */
 .back-link { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width:767px) {
