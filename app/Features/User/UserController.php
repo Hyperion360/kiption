@@ -112,6 +112,14 @@ final class UserController
         return Response::redirect('/user/view/' . $current . '#' . $section, 301)->withHeader('Cache-Control', 'public, max-age=86400');
     }
 
+    /** A page past the end (an old link, a shelf that shrank) holds nothing:
+     *  send the reader to the shelf on the profile. A 302, since the page can
+     *  fill again as the shelf grows. */
+    private function pastTheEnd(string $slug, string $section): Response
+    {
+        return Response::redirect('/user/view/' . $slug . '#' . $section, 302);
+    }
+
     /** Page one with no sort choice is the profile shelf itself, whatever
      *  else rides the query string (utm_ tags, junk page values). */
     private function isShelf(): bool
@@ -127,6 +135,7 @@ final class UserController
         $sort = $this->sort();
         $tab = $this->users->storiesTab($slug, $sort, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/stories/');
+        if ($tab['stories'] === []) return $this->pastTheEnd($slug, 'stories');
         return $this->renderTab($slug, $tab, \App\Lang::t('user.stories_by'), '/user/stories/' . $slug);
     }
 
@@ -137,6 +146,7 @@ final class UserController
         [$perPage, $offset] = $this->paginate();
         $tab = $this->users->favoritesTab($slug, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/favorites/');
+        if ($tab['stories'] === []) return $this->pastTheEnd($slug, 'favorites');
         return $this->renderTab($slug, $tab, \App\Lang::t('user.favorites_of'), '/user/favorites/' . $slug);
     }
 

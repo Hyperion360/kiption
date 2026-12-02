@@ -297,6 +297,18 @@ final class ProfileTest extends TestCase
         $this->assertNull($cache->serve($req));
     }
 
+    // Regression: a page past the end said "No stories yet." under an author
+    // with stories, with a pager to the page before it. Found by /qa on 2026-12-01.
+    public function test_a_page_past_the_end_goes_back_to_the_profile_section(): void
+    {
+        foreach (['/user/stories/demo-author' => 'stories', '/user/favorites/demo-author' => 'favorites'] as $path => $section) {
+            $res = $this->app->handle(new \Kip\Http\Request('GET', $path, ['page' => '99'], [], []));
+            // 302: the page can fill again as the shelf grows
+            $this->assertSame(302, $res->status, $path);
+            $this->assertSame('/user/view/demo-author#' . $section, $res->headers['Location'] ?? '');
+        }
+    }
+
     // Regression: the listing named the unpaged URL, a 301, as its canonical.
     // Found by /qa on 2026-12-01.
     public function test_a_paged_listing_is_its_own_canonical(): void
@@ -311,6 +323,6 @@ final class ProfileTest extends TestCase
         // the offset guard keeps the LIMIT/OFFSET binds integral (a float there
         // would TypeError the repository into a 500)
         $res = $this->app->handle(new \Kip\Http\Request('GET', '/user/stories/demo-author', ['page' => '99999999999999999999'], [], []));
-        $this->assertSame(200, $res->status);
+        $this->assertSame(302, $res->status);
     }
 }

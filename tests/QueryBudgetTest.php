@@ -73,6 +73,25 @@ final class QueryBudgetTest extends TestCase
         $this->assertLessThanOrEqual(1, $queries, "{$page} ran {$queries} content queries, budget is 1");
     }
 
+    /** The paged listings hold only the overflow past the profile shelf, so
+     *  they need a second page to render (a page past the end redirects):
+     *  one story or favorite per page, and demo-author holds two of each. */
+    public function test_paged_listings_stay_inside_the_one_query_budget(): void
+    {
+        $db = new Database('sqlite:' . $this->path);
+        $db->query("INSERT INTO favorites (user_id, story_id) SELECT u.id, s.id FROM users u, stories s WHERE u.penname = 'Demo Author' AND s.slug IN ('the-rabbit-hole', 'after-hours')");
+        foreach (['/user/stories/demo-author', '/user/favorites/demo-author'] as $path) {
+            $app = new App(['items_per_page' => 1] + $this->config());
+            $tapped = $app->container->make(Database::class);
+            $queries = 0;
+            \App\Tests\Support\QueryTap::on($tapped, function () use (&$queries): void { $queries++; });
+            $res = $app->handle(new Request('GET', $path, ['page' => '2'], [], []));
+            \App\Tests\Support\QueryTap::off($tapped);
+            $this->assertSame(200, $res->status, $path);
+            $this->assertLessThanOrEqual(1, $queries, "{$path}?page=2 ran {$queries} content queries, budget is 1");
+        }
+    }
+
     /** The member home rides the same UNION ALL fold as the guest render
      *  (the 2026-10-27 review closed the last exception): the shelves, the
      *  Continue card, and the operator-block probe are arms of ONE content
@@ -139,7 +158,7 @@ final class QueryBudgetTest extends TestCase
                 // News surfaces: the seeded Welcome row (id 1 on a fresh DB)
                 // backs the item row.
                 ['/news'], ['/news/view/1'],
-                ['/user/view/demo-author'], ['/user/stories/demo-author?page=2'], ['/user/favorites/demo-author?page=2'],
+                ['/user/view/demo-author'],
                 ['/browse/authors'], ['/browse/authors/b'],
                 // Query-string surfaces stay budget-1 shapes (one query each) but are
                 // cache-ineligible by the queryless rule: the static whitelist matches
