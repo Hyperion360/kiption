@@ -231,7 +231,8 @@ final class UserRepository
                        SELECT {$card} AS card FROM stories s
                        JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
                        WHERE s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
-                         AND (s.author_id = u.id OR EXISTS (SELECT 1 FROM coauthors ca WHERE ca.story_id = s.id AND ca.user_id = u.id))
+                         AND s.id IN (SELECT a.id FROM stories a WHERE a.author_id = u.id
+                                      UNION ALL SELECT ca.story_id FROM coauthors ca WHERE ca.user_id = u.id)
                        ORDER BY {$order} LIMIT {$limit}) x) AS story_list,
                     (SELECT json_group_array(json(x.card)) FROM (
                        SELECT {$card} AS card FROM favorites f

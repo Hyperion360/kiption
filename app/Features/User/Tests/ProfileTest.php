@@ -179,6 +179,15 @@ final class ProfileTest extends TestCase
         $this->assertStringContainsString('href="/user/stories/demo-author?sort=recent&amp;page=1"', $listing, 'the listing pager carries the sort too');
     }
 
+    public function test_a_coauthored_story_sits_on_the_coauthors_profile(): void
+    {
+        $this->db->query("INSERT INTO coauthors (story_id, user_id) VALUES ((SELECT id FROM stories WHERE slug = 'the-rabbit-hole'), ?)", [$this->memberId()]);
+        $body = $this->client()->get('/user/view/betafriend')->body;
+        $this->assertStringContainsString('id="stories"', $body);
+        $this->assertStringContainsString('The Rabbit Hole', $body);
+        $this->assertStringNotContainsString('After Hours', $body, 'only the stories this member wrote or cowrote');
+    }
+
     public function test_profile_shows_favorites_shelf(): void
     {
         $fan = $this->client($this->memberId());
