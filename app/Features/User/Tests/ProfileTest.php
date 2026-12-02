@@ -129,6 +129,13 @@ final class ProfileTest extends TestCase
         $this->assertStringContainsString('Back to Demo Author&#039;s Profile', $page2);
     }
 
+    public function test_contact_shows_on_other_profiles_but_not_your_own(): void
+    {
+        $me = $this->client($this->memberId());
+        $this->assertStringContainsString('href="/user/contact/demo-author"', $me->get('/user/view/demo-author')->body);
+        $this->assertStringNotContainsString('href="/user/contact/betafriend"', $me->get('/user/view/betafriend')->body, 'writing to yourself led to a 404');
+    }
+
     public function test_newer_on_page_two_goes_straight_to_the_profile_shelf(): void
     {
         // Page one with no sort is a 301 to the profile, so the link skips the hop.
