@@ -590,6 +590,9 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 .auth-card .lede { margin: 0 0 20px; }
 .auth-card form :where(input:not([type="checkbox"]):not([type="hidden"]), select) { max-width: none; }
 .auth-card form:not(.inline) > button:last-of-type { width: 100%; }
+/* The contact form's Turnstile box: its height is reserved so the Send
+   button does not jump when Cloudflare's script draws the widget. */
+.cf-turnstile { min-height: 65px; margin: 0 0 18px; }
 .auth-card .auth-links { margin: 18px 0 0; font: 14px var(--sans); color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
 /* Safety net for screens still written as a bare h1 plus content: the
    leading h1 reads as a page head and the screen keeps the readable column,
