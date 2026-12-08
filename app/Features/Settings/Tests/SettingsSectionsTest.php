@@ -203,6 +203,7 @@ final class SettingsSectionsTest extends TestCase
         $this->assertStringContainsString('value="0x4AAAAAAAsite"', $body);
         $this->assertStringNotContainsString('0x4AAAAAAAsecret', $body);
         $this->assertStringContainsString(Lang::t('settings.turnstile_secret_saved'), $body);
+        $this->assertStringContainsString('placeholder="' . Lang::t('settings.turnstile_secret_placeholder') . '"', $body, 'the empty secret box says a key is saved');
         $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => '0x4AAAAAAAsite', 'turnstile_secret' => '']);
         $this->assertSame('0x4AAAAAAAsite', $this->setting('turnstile_site_key'));
         $this->assertSame('0x4AAAAAAAsecret', $this->setting('turnstile_secret'), 'blank keeps the saved secret');
@@ -217,6 +218,7 @@ final class SettingsSectionsTest extends TestCase
         $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => '', 'turnstile_secret' => '']);
         $this->assertSame('', $this->setting('turnstile_site_key'));
         $this->assertSame('', $this->setting('turnstile_secret'));
+        $this->assertStringNotContainsString(Lang::t('settings.turnstile_secret_placeholder'), $c->get('/settings')->body);
     }
 
     public function test_a_site_key_without_a_secret_is_refused(): void
