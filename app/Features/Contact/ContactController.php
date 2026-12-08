@@ -58,11 +58,12 @@ final class ContactController
         if ($turnstile->on()) {
             $verdict = $turnstile->verify($token, $ip);
             // A bad secret or a host that cannot reach Cloudflare closes the
-            // form to everyone without a sound, so the owner must see it.
+            // form to everyone without a sound, so the owner must see it, once
+            // a quarter hour rather than once per visitor.
             if ($verdict === \App\Turnstile::MISCONFIGURED) {
-                \App\ActivityLog::record($this->db, null, 'contact.turnstile', 'Cloudflare rejected the secret key');
+                \App\ActivityLog::recordOnce($this->db, null, 'contact.turnstile', 'Cloudflare rejected the secret key');
             } elseif ($verdict === \App\Turnstile::UNREACHABLE) {
-                \App\ActivityLog::record($this->db, null, 'contact.turnstile', 'Cloudflare could not be reached or gave no usable answer');
+                \App\ActivityLog::recordOnce($this->db, null, 'contact.turnstile', 'Cloudflare could not be reached or gave no usable answer');
             }
             if ($verdict === \App\Turnstile::REJECTED) return $this->form('contact.err_check', 422, $old);
             if ($verdict !== \App\Turnstile::PASSED) return $this->form('contact.err_check_down', 503, $old);

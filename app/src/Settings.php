@@ -113,7 +113,7 @@ final class Settings
                 break;
             case 'key':
                 // An API key the owner pastes in: empty, or up to N letters, digits, dots, dashes, underscores.
-                if ($value !== '' && preg_match('/^[A-Za-z0-9._-]{1,' . (int) $rest . '}$/', $value) !== 1) {
+                if ($value !== '' && preg_match('/^[A-Za-z0-9._-]{1,' . (int) $rest . '}$/D', $value) !== 1) {
                     throw new \InvalidArgumentException("{$key}: letters, digits, dots, dashes only");
                 }
                 break;

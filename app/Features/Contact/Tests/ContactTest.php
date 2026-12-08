@@ -272,6 +272,16 @@ final class ContactTest extends TestCase
         $this->assertSame('', $this->mail());
     }
 
+    public function test_an_oversized_token_is_refused_without_an_outside_call_or_a_throttle_slot(): void
+    {
+        $calls = 0;
+        $res = $this->client($this->turnstileOn('{"success":true}', $calls))
+            ->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => str_repeat('a', 2049)]));
+        $this->assertSame(422, $res->status);
+        $this->assertSame(0, $calls);
+        $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM login_attempts WHERE kind = 'contact'")['c']);
+    }
+
     public function test_the_honeypot_makes_no_outside_call(): void
     {
         $calls = 0;
@@ -301,8 +311,8 @@ final class ContactTest extends TestCase
             $this->assertStringContainsString(\App\Lang::t('contact.err_check_down'), $res->body);
         }
         $this->assertSame('', $this->mail());
-        $this->assertSame(3, (int) $this->db->one("SELECT COUNT(*) c FROM activity_log WHERE action = 'contact.turnstile' AND detail LIKE '%could not be reached%'")['c'],
-            'a host that cannot reach Cloudflare is not a silent failure');
+        $this->assertSame(1, (int) $this->db->one("SELECT COUNT(*) c FROM activity_log WHERE action = 'contact.turnstile' AND detail LIKE '%could not be reached%'")['c'],
+            'a host that cannot reach Cloudflare is not a silent failure, and three failures write one line, not three');
     }
 
     public function test_a_rejected_secret_key_tells_the_owner_in_the_activity_log(): void

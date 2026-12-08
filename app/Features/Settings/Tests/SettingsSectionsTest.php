@@ -203,8 +203,8 @@ final class SettingsSectionsTest extends TestCase
         $this->assertStringContainsString('value="0x4AAAAAAAsite"', $body);
         $this->assertStringNotContainsString('0x4AAAAAAAsecret', $body);
         $this->assertStringContainsString(Lang::t('settings.turnstile_secret_saved'), $body);
-        $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => '0x4AAAAAAAsite2', 'turnstile_secret' => '']);
-        $this->assertSame('0x4AAAAAAAsite2', $this->setting('turnstile_site_key'));
+        $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => '0x4AAAAAAAsite', 'turnstile_secret' => '']);
+        $this->assertSame('0x4AAAAAAAsite', $this->setting('turnstile_site_key'));
         $this->assertSame('0x4AAAAAAAsecret', $this->setting('turnstile_secret'), 'blank keeps the saved secret');
         $log = $this->db->all("SELECT detail FROM activity_log WHERE action = 'settings.save'");
         foreach ($log as $row) $this->assertStringNotContainsString('0x4AAAAAAAsecret', (string) $row['detail']);
@@ -227,10 +227,34 @@ final class SettingsSectionsTest extends TestCase
         $this->assertSame('', $this->setting('turnstile_site_key'));
     }
 
-    public function test_a_key_with_spaces_or_markup_is_refused(): void
+    public function test_a_new_site_key_with_a_blank_secret_is_refused_and_keeps_the_old_pair(): void
     {
-        $res = $this->client($this->adminId)->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => '"><script>', 'turnstile_secret' => 'ok']);
+        $c = $this->client($this->adminId);
+        $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'site', 'turnstile_secret' => 'secret']);
+        $res = $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'site2', 'turnstile_secret' => '']);
         $this->assertSame(422, $res->status);
-        $this->assertSame('', $this->setting('turnstile_site_key'));
+        $this->assertStringContainsString(Lang::t('settings.err_turnstile_rekey'), $res->body);
+        $this->assertSame('site', $this->setting('turnstile_site_key'));
+        $this->assertSame('secret', $this->setting('turnstile_secret'));
+        $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'site2', 'turnstile_secret' => 'secret2']);
+        $this->assertSame('site2', $this->setting('turnstile_site_key'));
+        $this->assertSame('secret2', $this->setting('turnstile_secret'), 'a new pair typed in full saves');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function badKeys(): array
+    {
+        return ['markup' => ['"><script>'], 'a space' => ['a b'], 'too long' => [str_repeat('a', 201)]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('badKeys')]
+    public function test_a_key_with_spaces_markup_or_too_many_characters_is_refused(string $bad): void
+    {
+        $c = $this->client($this->adminId);
+        $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'site', 'turnstile_secret' => 'secret']);
+        $this->assertSame(422, $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => $bad, 'turnstile_secret' => 'ok'])->status);
+        $this->assertSame(422, $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'site', 'turnstile_secret' => $bad])->status);
+        $this->assertSame('site', $this->setting('turnstile_site_key'));
+        $this->assertSame('secret', $this->setting('turnstile_secret'), 'a refused save leaves the saved pair alone');
     }
 }

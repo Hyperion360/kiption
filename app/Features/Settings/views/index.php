@@ -205,7 +205,7 @@ $check = function (string $key, string $label, string $note = '') use ($current)
     <input name="turnstile_site_key" maxlength="200" autocomplete="off" spellcheck="false" value="<?= $this->e($current['turnstile_site_key']) ?>">
   </label>
   <label><?= \App\Lang::t('settings.turnstile_secret') ?>
-    <input name="turnstile_secret" type="password" maxlength="200" autocomplete="off" value="">
+    <input name="turnstile_secret" type="password" maxlength="200" autocomplete="new-password" value="">
   </label>
   <p class="chapter-meta"><?= \App\Lang::t(\App\Settings::get('turnstile_secret') !== '' ? 'settings.turnstile_secret_saved' : 'settings.turnstile_secret_none') ?></p>
   <p class="consequence"><?= \App\Lang::t('settings.turnstile_note') ?></p>

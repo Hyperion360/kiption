@@ -153,9 +153,16 @@ final class SettingsController
         $refuse = fn (string $message): Response => new Response($this->board($typed, $message, $section), 422);
         if ($section === 'contact') {
             // The secret is never shown, so a blank box keeps the saved one;
-            // clearing the site key turns the check off and forgets both.
+            // clearing the site key turns the check off and forgets both. A
+            // new site key never pairs with the old secret: Cloudflare would
+            // refuse every visitor's token and nothing would say why.
             if ($typed['turnstile_site_key'] === '') $typed['turnstile_secret'] = '';
-            elseif ($typed['turnstile_secret'] === '') $typed['turnstile_secret'] = $current['turnstile_secret'];
+            elseif ($typed['turnstile_secret'] === '') {
+                if ($typed['turnstile_site_key'] !== $current['turnstile_site_key'] && $current['turnstile_secret'] !== '') {
+                    return $refuse(\App\Lang::t('settings.err_turnstile_rekey'));
+                }
+                $typed['turnstile_secret'] = $current['turnstile_secret'];
+            }
             if ($typed['turnstile_site_key'] !== '' && $typed['turnstile_secret'] === '') {
                 return $refuse(\App\Lang::t('settings.err_turnstile_pair'));
             }
