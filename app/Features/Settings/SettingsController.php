@@ -101,7 +101,7 @@ final class SettingsController
         foreach (\App\Settings::DEFAULTS as $k => $default) {
             // The Turnstile keys belong to their own section only: a form that
             // never showed them must not wipe a saved secret.
-            if (str_starts_with($k, 'turnstile_')) continue;
+            if (\in_array($k, self::SECTIONS['contact'], true)) continue;
             $off = \App\Settings::KEYS[$k] === 'bool' ? '0' : $default;
             $submitted[$k] = trim((string) ($this->request->post[$k] ?? $off));
         }
