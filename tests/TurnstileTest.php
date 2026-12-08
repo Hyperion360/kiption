@@ -30,6 +30,30 @@ final class TurnstileTest extends TestCase
         $this->assertSame(Turnstile::UNREACHABLE, $t->verify('tok', '203.0.113.9'));
     }
 
+    public function test_cloudflare_internal_error_counts_as_unreachable_not_as_the_visitors_fault(): void
+    {
+        $t = $this->answering(fn (): string => '{"success":false,"error-codes":["internal-error"]}');
+        $this->assertSame(Turnstile::UNREACHABLE, $t->verify('tok', '203.0.113.9'));
+    }
+
+    public function test_an_invalid_secret_counts_as_misconfigured_even_beside_a_token_error(): void
+    {
+        $t = $this->answering(fn (): string => '{"success":false,"error-codes":["invalid-input-secret","invalid-input-response"]}');
+        $this->assertSame(Turnstile::MISCONFIGURED, $t->verify('tok', '203.0.113.9'));
+    }
+
+    public function test_a_garbled_or_missing_answer_counts_as_unreachable(): void
+    {
+        $this->assertSame(Turnstile::UNREACHABLE, $this->answering(fn (): string => '<html>502 Bad Gateway</html>')->verify('tok', '203.0.113.9'));
+        $this->assertSame(Turnstile::UNREACHABLE, $this->answering(fn (): ?string => null)->verify('tok', '203.0.113.9'));
+    }
+
+    public function test_a_failed_token_with_odd_or_no_error_codes_is_still_rejected(): void
+    {
+        $this->assertSame(Turnstile::REJECTED, $this->answering(fn (): string => '{"success":false,"error-codes":"timeout-or-duplicate"}')->verify('tok', '203.0.113.9'));
+        $this->assertSame(Turnstile::REJECTED, $this->answering(fn (): string => '{"success":false}')->verify('tok', '203.0.113.9'));
+    }
+
     public function test_plausible_takes_up_to_2048_characters_and_nothing_empty(): void
     {
         $this->assertFalse(Turnstile::plausible(''));
