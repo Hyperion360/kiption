@@ -12,6 +12,11 @@
   <label><?= \App\Lang::t('contact.name') ?> <input type="text" name="name" required maxlength="100" value="<?= $this->e($old['name'] ?? '') ?>"></label>
   <label><?= \App\Lang::t('contact.email') ?> <input type="email" name="email" required maxlength="254" value="<?= $this->e($old['email'] ?? '') ?>"></label>
   <label><?= \App\Lang::t('contact.message') ?> <textarea name="message" required maxlength="5000" rows="8"><?= $this->e($old['message'] ?? '') ?></textarea></label>
+  <?php if (($turnstileKey ?? '') !== ''): ?>
+  <div class="cf-turnstile" data-sitekey="<?= $this->e($turnstileKey) ?>"></div>
+  <noscript><p class="error"><?= \App\Lang::t('contact.noscript') ?></p></noscript>
+  <script src="<?= \App\Turnstile::SCRIPT ?>" async defer></script>
+  <?php endif; ?>
   <button type="submit"><?= \App\Lang::t('contact.send') ?></button>
 </form>
 <?php endif; ?>

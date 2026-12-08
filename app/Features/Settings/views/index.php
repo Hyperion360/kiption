@@ -194,6 +194,25 @@ $check = function (string $key, string $label, string $note = '') use ($current)
 </form>
 </section>
 
+<section class="settings-section" id="s-contact">
+<form method="post" action="/settings/save#s-contact" class="form-card">
+  <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+  <input type="hidden" name="section" value="contact">
+  <h2><?= \App\Lang::t('settings.group_contact') ?></h2>
+  <p class="chapter-meta"><?= \App\Lang::t('settings.about_contact') ?></p>
+  <?php if (($errorSection ?? '') === 'contact'): ?><p class="error" role="alert"><?= $this->e($error) ?></p><?php endif; ?>
+  <label><?= \App\Lang::t('settings.turnstile_site_key') ?>
+    <input name="turnstile_site_key" maxlength="200" autocomplete="off" spellcheck="false" value="<?= $this->e($current['turnstile_site_key']) ?>">
+  </label>
+  <label><?= \App\Lang::t('settings.turnstile_secret') ?>
+    <input name="turnstile_secret" type="password" maxlength="200" autocomplete="off" value="">
+  </label>
+  <p class="chapter-meta"><?= \App\Lang::t(\App\Settings::get('turnstile_secret') !== '' ? 'settings.turnstile_secret_saved' : 'settings.turnstile_secret_none') ?></p>
+  <p class="consequence"><?= \App\Lang::t('settings.turnstile_note') ?></p>
+  <button type="submit" class="btn-primary"><?= \App\Lang::t('settings.save_section', ['section' => \App\Lang::t('settings.group_contact')]) ?></button>
+</form>
+</section>
+
 <section class="settings-section" id="s-maintenance">
 <form method="post" action="/settings/save#s-maintenance" class="form-card">
   <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">

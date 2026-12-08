@@ -20,7 +20,8 @@ final class Settings
         'coauthors_on' => 'bool', 'series_on' => 'bool',
         'tag_policy' => 'oneof:off,suggest,free',
         'default_sort' => 'oneof:recent,alpha', 'profiles_public' => 'bool', 'uploads_on' => 'bool', 'chapter_images_on' => 'bool',
-        'footer_copyright' => 'label', 'footer_copyright_url' => 'link', 'footer_links' => 'links', 'og_image' => 'link', 'maintenance_on' => 'bool'];
+        'footer_copyright' => 'label', 'footer_copyright_url' => 'link', 'footer_links' => 'links', 'og_image' => 'link', 'maintenance_on' => 'bool',
+        'turnstile_site_key' => 'key:200', 'turnstile_secret' => 'key:200'];
 
     /** What each newer key means when no row exists (they have no config.php
      *  twin). Existing behavior is the default for every one of them. */
@@ -31,6 +32,7 @@ final class Settings
         'coauthors_on' => '1', 'series_on' => '1',
         'tag_policy' => 'off',
         'default_sort' => 'recent', 'profiles_public' => '1', 'uploads_on' => '1', 'chapter_images_on' => '0',
+        'turnstile_site_key' => '', 'turnstile_secret' => '',
     ];
 
     /** A new-style setting's effective value: the stored row, else its default.
@@ -107,6 +109,12 @@ final class Settings
                 // Free text the owner may clear: empty, or up to N characters, no control characters.
                 if (mb_strlen($value) > (int) $rest || preg_match('/[\x00-\x1f\x7f]/', $value)) {
                     throw new \InvalidArgumentException("{$key}: empty, or up to {$rest} characters");
+                }
+                break;
+            case 'key':
+                // An API key the owner pastes in: empty, or up to N letters, digits, dots, dashes, underscores.
+                if ($value !== '' && preg_match('/^[A-Za-z0-9._-]{1,' . (int) $rest . '}$/', $value) !== 1) {
+                    throw new \InvalidArgumentException("{$key}: letters, digits, dots, dashes only");
                 }
                 break;
             case 'label':

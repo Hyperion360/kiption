@@ -5,8 +5,10 @@ use Kip\Routing\Post;
 
 /** The public contact form: a visitor writes to the archive owners. Behind the
  *  `contact` feature flag. Spam defenses are a hidden honeypot (answered with
- *  the normal thank-you so a bot learns nothing) and a per-IP rate limit. The
- *  mail goes to every unlocked admin through the `site_contact` template. */
+ *  the normal thank-you so a bot learns nothing), a per-IP rate limit, and an
+ *  optional Cloudflare Turnstile check (App\Turnstile, off until the owner
+ *  saves its keys). The mail goes to every unlocked admin through the
+ *  `site_contact` template. */
 final class ContactController
 {
     private const MAX_MESSAGE = 5000;
@@ -44,8 +46,26 @@ final class ContactController
         }
         if (mb_strlen($message) > self::MAX_MESSAGE) return $this->form('contact.err_long', 422, $old);
         if (\App\Features\Wordfilter\WordFilter::find($this->db, $name, $message) !== null) return $this->form('contact.err_blocked', 422, $old);
+        // A missing token is refused before the throttle, for free; a present
+        // one is checked only after a throttle slot is spent, so junk tokens
+        // cannot buy unlimited outside calls.
+        $turnstile = $this->turnstile();
+        $token = $this->request->postStr(\App\Turnstile::FIELD);
+        if ($turnstile->on() && !\App\Turnstile::plausible($token)) return $this->form('contact.err_check', 422, $old);
         if (!(new \App\AttemptLimiter($this->db))->claim('contact', $ip, $ip, self::PER_IP, self::PER_IP)) {
             return $this->form('contact.err_throttled', 429, $old);
+        }
+        if ($turnstile->on()) {
+            $verdict = $turnstile->verify($token, $ip);
+            // A bad secret or a host that cannot reach Cloudflare closes the
+            // form to everyone without a sound, so the owner must see it.
+            if ($verdict === \App\Turnstile::MISCONFIGURED) {
+                \App\ActivityLog::record($this->db, null, 'contact.turnstile', 'Cloudflare rejected the secret key');
+            } elseif ($verdict === \App\Turnstile::UNREACHABLE) {
+                \App\ActivityLog::record($this->db, null, 'contact.turnstile', 'Cloudflare could not be reached or gave no usable answer');
+            }
+            if ($verdict === \App\Turnstile::REJECTED) return $this->form('contact.err_check', 422, $old);
+            if ($verdict !== \App\Turnstile::PASSED) return $this->form('contact.err_check_down', 503, $old);
         }
         $admins = $this->db->all("SELECT email FROM users WHERE role = 'admin' AND is_locked = 0 ORDER BY id");
         if ($admins === []) return $this->form('contact.err_nobody', 503, $old);
@@ -74,6 +94,12 @@ final class ContactController
         return Response::redirect('/contact?sent=1');
     }
 
+    /** The owner's Turnstile keys; `turnstile_transport` in config swaps the HTTP call (tests). */
+    private function turnstile(): \App\Turnstile
+    {
+        return \App\Turnstile::fromSettings($this->app->config('turnstile_transport'));
+    }
+
     /** One line only: line breaks in a name or address are how mail headers get forged. */
     private function oneLine(string $v, int $max): string
     {
@@ -83,6 +109,7 @@ final class ContactController
     private function form(?string $error, int $status, array $old, bool $sent = false): Response
     {
         $title = \App\Lang::t('contact.heading');
+        $turnstile = $this->turnstile();
         $html = $this->view->render('contact/form', ['title' => $title,
             'head' => \App\Seo\Head::make(
                 siteName: (string) $this->app->config('site_name', 'Kiption'),
@@ -90,6 +117,7 @@ final class ContactController
                 baseUrl: rtrim((string) $this->app->config('base_url', ''), '/'),
             )->withTitle($title)->withCanonical('/contact'),
             'csrf' => $this->session->csrfToken(), 'error' => $error, 'old' => $old, 'sent' => $sent,
+            'turnstileKey' => $turnstile->on() ? $turnstile->siteKey() : '',
             'navFile' => (string) $this->app->config('nav_file', ''),
             'loggedIn' => \App\Viewer::id($this->request, $this->session, $this->db) !== 0]);
         return new Response($html, $status);

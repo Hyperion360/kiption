@@ -30,6 +30,7 @@ final class SettingsController
         'members' => ['registration_mode', 'profiles_public', 'tag_policy'],
         'look' => ['skin', 'ui_lang', 'date_format', 'time_format', 'powered_by'],
         'footer' => ['footer_copyright', 'footer_copyright_url', 'footer_links', 'og_image'],
+        'contact' => ['turnstile_site_key', 'turnstile_secret'],
         'maintenance' => ['maintenance_on'],
     ];
 
@@ -98,6 +99,9 @@ final class SettingsController
         // The newer keys: a checkbox that did not post is OFF, a text or choice that did not post
         // falls back to its default, so a stale or partial form can never write junk.
         foreach (\App\Settings::DEFAULTS as $k => $default) {
+            // The Turnstile keys belong to their own section only: a form that
+            // never showed them must not wipe a saved secret.
+            if (str_starts_with($k, 'turnstile_')) continue;
             $off = \App\Settings::KEYS[$k] === 'bool' ? '0' : $default;
             $submitted[$k] = trim((string) ($this->request->post[$k] ?? $off));
         }
@@ -147,6 +151,15 @@ final class SettingsController
             $typed[$k] = \App\Settings::KEYS[$k] === 'bool' ? ($v === '1' ? '1' : '0') : trim($v);
         }
         $refuse = fn (string $message): Response => new Response($this->board($typed, $message, $section), 422);
+        if ($section === 'contact') {
+            // The secret is never shown, so a blank box keeps the saved one;
+            // clearing the site key turns the check off and forgets both.
+            if ($typed['turnstile_site_key'] === '') $typed['turnstile_secret'] = '';
+            elseif ($typed['turnstile_secret'] === '') $typed['turnstile_secret'] = $current['turnstile_secret'];
+            if ($typed['turnstile_site_key'] !== '' && $typed['turnstile_secret'] === '') {
+                return $refuse(\App\Lang::t('settings.err_turnstile_pair'));
+            }
+        }
         $submitted = $typed;
         if (isset($typed['footer_links'])) {
             $lines = \App\FooterLegal::fromLines($typed['footer_links']);
