@@ -257,4 +257,15 @@ final class SettingsSectionsTest extends TestCase
         $this->assertSame('site', $this->setting('turnstile_site_key'));
         $this->assertSame('secret', $this->setting('turnstile_secret'), 'a refused save leaves the saved pair alone');
     }
+
+    public function test_a_malformed_site_key_with_a_blank_secret_names_the_bad_key_not_the_missing_secret(): void
+    {
+        $c = $this->client($this->adminId);
+        $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'site', 'turnstile_secret' => 'secret']);
+        $res = $c->postWithToken('/settings/save', ['section' => 'contact', 'turnstile_site_key' => 'a b', 'turnstile_secret' => '']);
+        $this->assertSame(422, $res->status);
+        $this->assertStringContainsString(\App\Lang::t('settings.turnstile_site_key'), explode('</p>', explode('role="alert">', $res->body, 2)[1] ?? '', 2)[0]);
+        $this->assertStringNotContainsString(\App\Lang::t('settings.err_turnstile_rekey'), $res->body);
+        $this->assertSame('secret', $this->setting('turnstile_secret'));
+    }
 }

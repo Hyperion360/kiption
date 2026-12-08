@@ -155,16 +155,18 @@ final class SettingsController
             // The secret is never shown, so a blank box keeps the saved one;
             // clearing the site key turns the check off and forgets both. A
             // new site key never pairs with the old secret: Cloudflare would
-            // refuse every visitor's token and nothing would say why.
-            if ($typed['turnstile_site_key'] === '') $typed['turnstile_secret'] = '';
-            elseif ($typed['turnstile_secret'] === '') {
-                if ($typed['turnstile_site_key'] !== $current['turnstile_site_key'] && $current['turnstile_secret'] !== '') {
-                    return $refuse(\App\Lang::t('settings.err_turnstile_rekey'));
+            // refuse every visitor's token and nothing would say why. A site
+            // key that is not a key at all is named by the field check below.
+            $site = $typed['turnstile_site_key'];
+            if ($site === '') $typed['turnstile_secret'] = '';
+            elseif (\App\Settings::accepts('turnstile_site_key', $site)) {
+                if ($typed['turnstile_secret'] === '') {
+                    if ($site !== $current['turnstile_site_key'] && $current['turnstile_secret'] !== '') {
+                        return $refuse(\App\Lang::t('settings.err_turnstile_rekey'));
+                    }
+                    $typed['turnstile_secret'] = $current['turnstile_secret'];
                 }
-                $typed['turnstile_secret'] = $current['turnstile_secret'];
-            }
-            if ($typed['turnstile_site_key'] !== '' && $typed['turnstile_secret'] === '') {
-                return $refuse(\App\Lang::t('settings.err_turnstile_pair'));
+                if ($typed['turnstile_secret'] === '') return $refuse(\App\Lang::t('settings.err_turnstile_pair'));
             }
         }
         $submitted = $typed;
