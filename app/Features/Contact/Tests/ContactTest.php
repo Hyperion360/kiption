@@ -211,4 +211,126 @@ final class ContactTest extends TestCase
         $this->client()->postWithToken('/contact/send', $this->form());
         $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM activity_log WHERE action = 'contact.refused'")['c']);
     }
+
+    /** Turn the Turnstile check on with the given keys and count the outside calls. */
+    private function turnstileOn(?string $answer, int &$calls, array &$sent = []): array
+    {
+        \App\Features::init($this->db, []);
+        \App\Settings::put('turnstile_site_key', '1x00000000000000000000AA');
+        \App\Settings::put('turnstile_secret', '1x0000000000000000000000000000000AA');
+        return ['turnstile_transport' => function (string $url, string $body) use ($answer, &$calls, &$sent): ?string {
+            $calls++;
+            parse_str($body, $sent);
+            return $answer;
+        }];
+    }
+
+    public function test_with_no_turnstile_keys_the_form_loads_nothing_from_outside(): void
+    {
+        $body = $this->client()->get('/contact')->body;
+        $this->assertStringNotContainsString('challenges.cloudflare.com', $body);
+        $this->assertStringNotContainsString('cf-turnstile', $body);
+        $calls = 0;
+        $res = $this->client(['turnstile_transport' => function () use (&$calls) { $calls++; return null; }])
+            ->postWithToken('/contact/send', $this->form());
+        $this->assertSame(302, $res->status, 'off means no check at all');
+        $this->assertSame(0, $calls);
+    }
+
+    public function test_with_keys_the_form_carries_the_widget_and_a_noscript_note(): void
+    {
+        $calls = 0;
+        $body = $this->client($this->turnstileOn('{"success":true}', $calls))->get('/contact')->body;
+        $this->assertStringContainsString('<div class="cf-turnstile" data-sitekey="1x00000000000000000000AA"></div>', $body);
+        $this->assertStringContainsString('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>', $body);
+        $this->assertStringContainsString(\App\Lang::t('contact.noscript'), $body);
+        $this->assertStringNotContainsString('1x0000000000000000000000000000000AA', $body, 'the secret never reaches the page');
+    }
+
+    public function test_a_passed_check_sends_and_hands_cloudflare_the_token_and_ip(): void
+    {
+        $calls = 0;
+        $sent = [];
+        $res = $this->client($this->turnstileOn('{"success":true}', $calls, $sent))
+            ->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => 'XXXX.DUMMY.TOKEN.XXXX']));
+        $this->assertSame(302, $res->status, $res->body);
+        $this->assertSame(1, $calls, 'a token is single use: one call');
+        $this->assertSame('XXXX.DUMMY.TOKEN.XXXX', $sent['response'] ?? '');
+        $this->assertSame('1x0000000000000000000000000000000AA', $sent['secret'] ?? '');
+        $this->assertArrayHasKey('remoteip', $sent);
+        $this->assertStringContainsString('Pat Reader', $this->mail());
+    }
+
+    public function test_a_missing_token_is_refused_without_an_outside_call_or_a_throttle_slot(): void
+    {
+        $calls = 0;
+        $res = $this->client($this->turnstileOn('{"success":true}', $calls))->postWithToken('/contact/send', $this->form());
+        $this->assertSame(422, $res->status);
+        $this->assertStringContainsString('a question about the archive', $res->body, 'the visitor keeps what they typed');
+        $this->assertSame(0, $calls);
+        $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM login_attempts WHERE kind = 'contact'")['c']);
+        $this->assertSame('', $this->mail());
+    }
+
+    public function test_an_oversized_token_is_refused_without_an_outside_call_or_a_throttle_slot(): void
+    {
+        $calls = 0;
+        $res = $this->client($this->turnstileOn('{"success":true}', $calls))
+            ->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => str_repeat('a', 2049)]));
+        $this->assertSame(422, $res->status);
+        $this->assertSame(0, $calls);
+        $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM login_attempts WHERE kind = 'contact'")['c']);
+    }
+
+    public function test_the_honeypot_makes_no_outside_call(): void
+    {
+        $calls = 0;
+        $this->client($this->turnstileOn('{"success":true}', $calls))
+            ->postWithToken('/contact/send', $this->form(['website' => 'http://spam.example', 'cf-turnstile-response' => 'tok']));
+        $this->assertSame(0, $calls);
+    }
+
+    public function test_a_rejected_token_is_refused_and_sends_nothing(): void
+    {
+        $calls = 0;
+        $res = $this->client($this->turnstileOn('{"success":false,"error-codes":["invalid-input-response"]}', $calls))
+            ->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => 'bad']));
+        $this->assertSame(422, $res->status);
+        $this->assertStringContainsString(\App\Lang::t('contact.err_check'), $res->body);
+        $this->assertSame('', $this->mail());
+        $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM activity_log WHERE action = 'contact.turnstile'")['c']);
+    }
+
+    public function test_cloudflare_unreachable_fails_closed_with_its_own_message(): void
+    {
+        $calls = 0;
+        foreach ([null, 'not json', '{"success":false,"error-codes":["internal-error"]}'] as $answer) {
+            $res = $this->client($this->turnstileOn($answer, $calls))
+                ->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => 'tok', 'message' => 'Try ' . $calls]));
+            $this->assertSame(503, $res->status, var_export($answer, true));
+            $this->assertStringContainsString(\App\Lang::t('contact.err_check_down'), $res->body);
+        }
+        $this->assertSame('', $this->mail());
+        $this->assertSame(1, (int) $this->db->one("SELECT COUNT(*) c FROM activity_log WHERE action = 'contact.turnstile' AND detail LIKE '%could not be reached%'")['c'],
+            'a host that cannot reach Cloudflare is not a silent failure, and three failures write one line, not three');
+    }
+
+    public function test_a_rejected_secret_key_tells_the_owner_in_the_activity_log(): void
+    {
+        $calls = 0;
+        $res = $this->client($this->turnstileOn('{"success":false,"error-codes":["invalid-input-secret"]}', $calls))
+            ->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => 'tok']));
+        $this->assertSame(503, $res->status);
+        $rows = $this->db->all("SELECT detail FROM activity_log WHERE action = 'contact.turnstile'");
+        $this->assertCount(1, $rows);
+        $this->assertStringNotContainsString('1x0000000000000000000000000000000AA', $rows[0]['detail'], 'the secret never rides the log');
+    }
+
+    public function test_a_flood_of_junk_tokens_buys_at_most_three_outside_calls(): void
+    {
+        $calls = 0;
+        $c = $this->client($this->turnstileOn('{"success":false,"error-codes":["invalid-input-response"]}', $calls));
+        for ($i = 0; $i < 6; $i++) $c->postWithToken('/contact/send', $this->form(['cf-turnstile-response' => 'junk' . $i]));
+        $this->assertSame(3, $calls);
+    }
 }
