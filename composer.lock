@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2ab230503fd0b2792b8fc0bf4c59bb6f",
+    "content-hash": "12eae426406ba0a8dc718bd10e975e4a",
     "packages": [
         {
             "name": "kip/framework",
-            "version": "v0.7.0",
+            "version": "v0.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Hyperion360/kip.git",
-                "reference": "e510b299947714b1ddffdae575c45cdaa2ac6935"
+                "reference": "e3a21053e7b933687468326b3039e02501ffe4e3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Hyperion360/kip/zipball/e510b299947714b1ddffdae575c45cdaa2ac6935",
-                "reference": "e510b299947714b1ddffdae575c45cdaa2ac6935",
+                "url": "https://api.github.com/repos/Hyperion360/kip/zipball/e3a21053e7b933687468326b3039e02501ffe4e3",
+                "reference": "e3a21053e7b933687468326b3039e02501ffe4e3",
                 "shasum": ""
             },
             "require": {
@@ -74,7 +74,7 @@
                 "issues": "https://github.com/Hyperion360/kip/issues",
                 "source": "https://github.com/Hyperion360/kip"
             },
-            "time": "2026-11-24T02:23:35+00:00"
+            "time": "2026-12-07T16:51:31+00:00"
         }
     ],
     "packages-dev": [

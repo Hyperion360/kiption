@@ -7,7 +7,7 @@
         "ext-dom": "*",
         "ext-xmlreader": "*",
         "ext-zlib": "*",
-        "kip/framework": "^0.7.0"
+        "kip/framework": "^0.8.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^11"
