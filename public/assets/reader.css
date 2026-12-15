@@ -2079,6 +2079,11 @@ html:has(.admin-tabs) { scroll-padding-block-end: calc(72px + env(safe-area-inse
 .rating-pips input:checked + label { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .rating-pips input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rating-pips label:hover { border-color: var(--accent); color: var(--ink); }
+/* The site form rules outrank the two above: they indented the legend 6px
+   off the pips' edge, gave every pip the 18px field gap (22px between
+   wrapped rows against 4px across), and left "None" no side room. */
+.site-main .rating-pips legend { padding-inline: 0; }
+.site-main .rating-pips label { margin: 0; padding-inline: 4px; }
 /* The pips ride the file's established touch pass (1023px, the same block
    that grows chips and the follow button), not a narrower one: on 768-1023px
    touch devices they were the smallest target on the page. */
