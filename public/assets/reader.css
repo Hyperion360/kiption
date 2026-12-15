@@ -697,6 +697,8 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
   .site-main .filter-form .tag-pick { flex: 1 1 calc(50% - 8px); }
 }
 .profile-card { border: 1px solid var(--line); background: var(--surface); padding: 1.5rem; margin-block-end: 2rem; }
+/* The bio sat 4px under the meta line; give it the card's 16px rhythm. */
+.profile-card .p-note { margin-block-start: 16px; }
 @media (max-width:767px) {
   .site-main table { display: block; overflow-x: auto; }
   .auth-card { margin: 0; padding: 24px 20px; border-inline: 0; }
