@@ -1344,6 +1344,9 @@ body.focus .site-head { display: none; }
   display: flex; justify-content: space-between; align-items: baseline;
   font: 12px/1.5 var(--sans); text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
 }
+/* .site-main fieldset legend outranks the rule above and would inset each
+   label and value 6px from the controls' edges. */
+.site-main .text-settings legend { padding-inline: 0; }
 .text-settings legend + * { clear: both; }
 .text-settings legend .val { color: var(--ink); text-transform: none; letter-spacing: 0; }
 /* Text size slider (M4): a native range between the small/large A marks,
