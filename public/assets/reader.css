@@ -648,6 +648,9 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
    where the touch rule sets that floor. */
 .letter-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); }
 @media (max-width:1023px) { .letter-nav { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); } }
+/* The name and its Beta Reader badge were 4px apart (one space). The margin
+   sits on the name so a badge that wraps stays flush with the name's edge. */
+td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .site-main td.num, .site-main th.num { text-align: end; }
 .site-main td.mono { font: 13px var(--mono); color: var(--ink-2); white-space: nowrap; }
 .cell-strong { font-weight: 600; color: var(--ink); }
