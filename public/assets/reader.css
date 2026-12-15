@@ -1338,13 +1338,15 @@ body.focus .site-head { display: none; }
 .bm-chapter:hover { color: var(--accent); }
 .bm-pct { font: 14px/1.6 var(--sans); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bm-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 20px; margin-block-start: 4px; }
-.bm-note-edit summary, .link-btn {
+/* Scoped to the bookmark row: bare, this restyled every .link-btn on the
+   site (Account, Notifications, Languages, logout) as muted 13px. */
+.bm-note-edit summary, .bm-actions .link-btn {
   display: inline-flex; align-items: center; min-height: 40px; padding: 0;
   background: none; border: 0; cursor: pointer; list-style: none;
   font: 13px var(--sans); color: var(--muted);
 }
 .bm-note-edit summary::-webkit-details-marker { display: none; }
-.bm-note-edit summary:hover, .link-btn:hover { background: none; color: var(--ink); }
+.bm-note-edit summary:hover, .bm-actions .link-btn:hover { background: none; color: var(--ink); }
 .bm-note-edit[open] { flex-basis: 100%; }
 .bm-note-edit form { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .bm-note-edit label { width: 100%; margin: 0; }
