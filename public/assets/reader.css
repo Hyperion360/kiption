@@ -586,6 +586,9 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 /* Plain (unclassed) lists only: every component list owns its own box. */
 .site-main :where(ol, ul):not([class]) { padding-inline-start: 1.4em; }
 .site-main :where(ol, ul):not([class]) > li { margin-block: 4px; }
+/* 1.4em left a two-digit marker ("10. ", 24.5px at 16px) hanging 2.5px past
+   the heading edge on Top Lists; 1.6em keeps it inside for lists up to 99. */
+.site-main ol:not([class]) { padding-inline-start: 1.6em; }
 /* Auth (S5): one centered card holding the heading, a one-line lede, the
    form and its full-width primary button. */
 .auth-card {
