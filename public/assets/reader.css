@@ -692,6 +692,10 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 .site-main .filter-form .tag-pick:has(input:checked) { border-color: var(--accent); }
 .site-main .filter-form .tag-pick input { flex: none; }
 .filter-form .refine-grid { margin-block: 14px 8px; }
+/* The site form rule stacks this label above its input, but .live-filter
+   label still centres it for the row layout, so the text sat centred over
+   the field. Start-align it like the other fields in this form. */
+.site-main .filter-form .live-filter label { align-items: flex-start; }
 /* Categories take the full row. In one 266px column the eight checkboxes
    stacked 490px tall, and Status and Language sat bottom-aligned beside it
    under 420px of empty space. */
