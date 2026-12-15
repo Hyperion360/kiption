@@ -341,7 +341,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .site-main form:where(:not(.inline):not(.text-settings)) textarea { width: 100%; font: 400 17px/1.6 var(--serif); }
 /* A file picker never pushes its card wider than a phone screen. */
 input[type="file"] { max-width: 100%; }
-.site-main fieldset:not(.text-settings fieldset):not(.rating-pips) { border: 1px solid var(--line); padding: 16px 18px 4px; margin: 0 0 18px; }
+.site-main fieldset:not(.text-settings fieldset):not(.rating-pips):not(.delete-choices) { border: 1px solid var(--line); padding: 16px 18px 4px; margin: 0 0 18px; }
 .site-main fieldset legend { padding-inline: 6px; font: 600 12px/1.5 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 /* A checkbox or radio label reads as one row: control, then its text. */
 .site-main form:not(.text-settings) label:has(> input:is([type="checkbox"], [type="radio"])) {
@@ -2538,6 +2538,11 @@ html[data-theme="paper"] .page-search { --mark-bg: #d9e6de; }
 .delete-meta { margin: 0 0 18px; color: var(--muted); font: 13.5px/1.5 var(--sans); overflow-wrap: anywhere; }
 .delete-choices { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; border: 0; }
 .delete-choices legend { padding: 0 0 10px; font: 600 15px/1.4 var(--sans); }
+/* .site-main fieldset legend outranks the rule above: it inset the question
+   6px off the cards' edge and shrank it to a 12px uppercase caption. The
+   fieldset itself is excluded from the site box rule, which drew a border
+   and 18px inset around the choice cards. */
+.site-main .delete-choices legend { padding: 0 0 10px; font: 600 15px/1.4 var(--sans); letter-spacing: normal; text-transform: none; color: var(--ink); }
 .delete-card { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line-strong); }
 .delete-card:has(input[type="radio"]:checked) { border: 2px solid var(--accent); padding: 13px 15px; }
 .member-delete-panel .delete-choice { display: flex; align-items: center; gap: 12px; min-height: 44px; font: 15px/1.4 var(--sans); }
