@@ -721,6 +721,10 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 @media (max-width:767px) {
   .filter-form .refine-grid { grid-template-columns: 1fr; }
   .site-main .filter-form .tag-pick { flex: 1 1 calc(50% - 8px); }
+  /* One column here, so the tag type-in spans it like the fields below
+     instead of stopping at min(280px, 60vw) (225 against 335 at 375). */
+  .site-main .filter-form .live-filter label { flex: 1 1 100%; }
+  .site-main .filter-form .live-filter input { min-width: 0; max-width: none; }
 }
 .profile-card { border: 1px solid var(--line); background: var(--surface); padding: 1.5rem; margin-block-end: 2rem; }
 /* The bio sat 4px under the meta line; give it the card's 16px rhythm. */
