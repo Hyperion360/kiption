@@ -747,7 +747,7 @@ final class Demo
             'There were twelve tickets punched in his book, and one of them had no name on it.',
             'Mrs Albery ordered tea for two and drank both cups, looking at the empty seat across from her.',
             'The dining car smelled of coal smoke, wet wool, and a very good beef stew.',
-            'Inspector Hale, on holiday and furious about it, put down her book with great reluctance.',
+            'Inspector Fenwick, on holiday and furious about it, put down her book with great reluctance.',
             'Outside, the drifts climbed the windows until the carriage felt like the inside of an egg.',
             'Someone had written ELLERY in the frost on the window of compartment seven, from the outside.',
             'The guard swore the luggage van had been locked since Carlow, and the guard was lying.',
