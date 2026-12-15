@@ -61,7 +61,10 @@ final class HomeController
             $memberArms = "
              UNION ALL
              SELECT * FROM (SELECT 'continue' AS kind, s.slug, s.title,
-                        NULL AS summary, 0 AS completed, 0 AS word_count, NULL AS updated_at,
+                        -- the summary slot carries the resume chapter's title, so the
+                        -- line under it can use the book's own label (ChapterLabel)
+                        (SELECT c5.title FROM chapters c5 WHERE c5.story_id = s.id AND c5.validated = 1 AND c5.position <= rh.last_position ORDER BY c5.position DESC LIMIT 1) AS summary,
+                        0 AS completed, 0 AS word_count, NULL AS updated_at,
                         NULL AS penname, NULL AS profile_slug, NULL AS rating_label, NULL AS cats_blob,
                         (SELECT MAX(c.position) FROM chapters c WHERE c.story_id = s.id AND c.validated = 1 AND c.position <= rh.last_position) AS resume,
                         (SELECT COALESCE(SUM(c2.word_count), 0) FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rh.last_position) AS words_before,

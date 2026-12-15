@@ -40,9 +40,14 @@
     };
     showCurrent();
     window.addEventListener('hashchange', function () { if (window.location.hash === '#contents') { showCurrent(); } });
-    /* infinite scroll moves .is-current as the next chapter comes up */
+    /* infinite scroll moves .is-current as the next chapter comes up; other
+       class changes in the list (hover, read state) never scroll it */
     if (contents && window.MutationObserver) {
-      new MutationObserver(showCurrent).observe(contents, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      var shown = Kip.$('li.is-current', contents);
+      new MutationObserver(function () {
+        var row = Kip.$('li.is-current', contents);
+        if (row && row !== shown) { shown = row; showCurrent(); }
+      }).observe(contents, { subtree: true, attributes: true, attributeFilter: ['class'] });
     }
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }

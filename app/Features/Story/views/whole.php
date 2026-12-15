@@ -28,19 +28,20 @@
     <h2><?= \App\Lang::t('story.whole_toc') ?></h2>
     <ol class="chapter-list">
       <?php foreach ($chapters as $c): ?>
-      <li><a href="#ch-<?= (int) $c['position'] ?>"><span class="ch-num"><?= $roman($c) ?></span><span class="ch-title"><?= $this->e($c['title'] !== '' ? $c['title'] : \App\Lang::t('story.chapter_n', ['n' => (int) $c['position']])) ?></span><span class="ch-meta"><?= number_format((int) ($c['word_count'] ?? 0)) ?></span></a></li>
+      <li><a href="#ch-<?= (int) $c['position'] ?>"><span class="ch-num"><?= $roman($c) ?></span><span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?></span><span class="ch-meta"><?= number_format((int) ($c['word_count'] ?? 0)) ?></span></a></li>
       <?php endforeach; ?>
     </ol>
   </nav>
   <?php foreach ($chapters as $i => $c): ?>
   <section class="prose" id="ch-<?= (int) $c['position'] ?>">
-    <?php if ($i > 0): ?><p class="ch-kicker"><?= \App\Lang::t('story.chapter_n', ['n' => $roman($c)]) ?></p><?php endif; ?>
-    <h2 class="p-name"><?= $this->e($c['title'] !== '' ? $c['title'] : \App\Lang::t('story.chapter_n', ['n' => (int) $c['position']])) ?></h2>
+    <?php $kick = \App\Features\Reader\ChapterLabel::kicker((string) $c['title'], (int) $c['position']); if ($kick !== '' && ($i > 0 || \App\Features\Reader\ChapterLabel::hasLabel((string) $c['title']))): /* chapter I's position kicker would repeat the TOC above it; the book's own label never does */ ?><p class="ch-kicker"><?= $this->e($kick) ?></p><?php endif; ?>
+    <h2 class="p-name"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?></h2>
     <?= \App\Markdown::render($c['content'], false, \App\Settings::on('chapter_images_on')) /* markdown at rest; raw HTML cannot be stored */ ?>
   </section>
-  <div class="chapter-end" role="group" aria-label="<?= $this->e(\App\Lang::t('reader.end_of_chapter', ['n' => $roman($c)])) ?>">
+  <?php $endLabel = \App\Features\Reader\ChapterLabel::endLabel((string) $c['title'], (int) $c['position']); ?>
+  <div class="chapter-end" role="group" aria-label="<?= $this->e($endLabel) ?>">
     <span class="dots" aria-hidden="true"></span>
-    <p><?= \App\Lang::t('reader.end_of_chapter', ['n' => $roman($c)]) ?></p>
+    <p><?= $this->e($endLabel) ?></p>
     <div class="chapter-end-actions">
       <form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
         <?php if (!empty($csrf)): ?><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><?php endif; ?>

@@ -134,6 +134,23 @@ final class HomeTest extends TestCase
         $this->assertStringNotContainsString('id="home-continue"', $noHistory, 'a reader with no history sees no card');
     }
 
+    /** A resume chapter whose title carries its own label names it in the
+     *  book's words, as the reader does, not by position. */
+    public function test_the_continue_card_uses_the_chapters_own_label(): void
+    {
+        $db = new Database('sqlite::memory:');
+        (new Migrator($db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        \App\Seeder::run($db);
+        $reader = (int) $db->one("SELECT id FROM users WHERE penname = 'betafriend'")['id'];
+        $storyId = (int) $db->one("SELECT id FROM stories WHERE slug = 'the-rabbit-hole'")['id'];
+        $db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 2', ['CHAPTER IV. THE LITTLE ATTIC ROOM', $storyId]);
+        $db->query('INSERT INTO reading_history (user_id, story_id, last_position, marked_at, updated_at) VALUES (?, ?, 2, NULL, ?)',
+            [$reader, $storyId, '2026-10-21T10:00:00Z']);
+        $member = $this->appOver($db)->handle(new Request('GET', '/', [], [], ['kip_session' => 'x']), $this->memberSession($db, $reader))->body;
+        $this->assertStringContainsString('<span class="continue-sub">Chapter IV · THE LITTLE ATTIC ROOM · 50%</span>', $member);
+        $this->assertStringNotContainsString('Chapter II · 50%', $member);
+    }
+
     /** The Continue card's negative branches (the qa-full /review pins): a
      *  resume position below every validated chapter clamps to no card, a
      *  muted author's story is not promoted first, and a history row on an

@@ -153,7 +153,15 @@ final class StoryController
         $bookmarks = $this->bookmarksOf($story);
         $chapterTitle = $story['ch_title'] !== '' && $story['ch_title'] !== null ? $story['ch_title'] : \App\Lang::t('story.chapter_n', ['n' => $position]);
         [$pctStart, $pctEnd] = $this->chapterSpan($chapters, $position, (int) $story['word_count']);
-        $readTitle = \App\Lang::t('story.chapter_page_title', ['n' => $position, 'chapter' => $chapterTitle, 'story' => $story['title']]);
+        // a title carrying its own label ("CHAPTER XXX. JIMMY TAKES THE HELM")
+        // names the page once: "Chapter XXX: JIMMY TAKES THE HELM - Pollyanna"
+        $own = \App\Features\Reader\ChapterLabel::split((string) ($story['ch_title'] ?? ''));
+        if ($own['label'] !== '') {
+            $chapterTitle = $own['label'] . ($own['text'] !== '' ? ': ' . $own['text'] : '');
+            $readTitle = \App\Lang::t('story.chapter_page_title_own', ['chapter' => $chapterTitle, 'story' => $story['title']]);
+        } else {
+            $readTitle = \App\Lang::t('story.chapter_page_title', ['n' => $position, 'chapter' => $chapterTitle, 'story' => $story['title']]);
+        }
         $head = $this->head()
             ->withTitle($readTitle)
             ->withDescription($story['meta_description'] ?? $story['summary'])

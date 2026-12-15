@@ -1666,6 +1666,23 @@ body.focus .site-head { display: none; }
   .reader.reader-focus .sheet:target .sheet-handle, .reader.reader-focus .sheet:target .sheet-done { display: inline-flex; }
   .reader-focus .reader-main { max-width: none; padding-block: 3rem; }
 }
+/* One numeral column per list (subgrid): every row takes the width of the
+   list's widest numeral, so War and Peace's CCCLXXXVIII never runs into its
+   title and a short book keeps the narrow column. The fixed widths above
+   stay as the floor, and as the fallback where subgrid is missing. */
+@supports (grid-template-columns: subgrid) {
+  .chapter-list { display: grid; grid-template-columns: minmax(34px, max-content) minmax(0, 1fr) auto; }
+  .chapter-list > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .chapter-list > li > a { grid-column: 1 / -1; grid-template-columns: subgrid; }
+  @media (min-width:768px) {
+    .chapter-list { grid-template-columns: minmax(44px, max-content) minmax(0, 1fr) auto; }
+  }
+  @media (min-width:1024px) {
+    .chapter-list { grid-template-columns: minmax(48px, max-content) minmax(0, 1fr) 120px; }
+    .reader .chapter-list { display: grid; grid-template-columns: minmax(32px, max-content) minmax(0, 1fr); row-gap: 2px; }
+    .reader .chapter-list > li > a { grid-template-columns: subgrid; }
+  }
+}
 @media (max-width:1023px) {
   /* Below the desktop pane: annotations hide, word counts return, the
      desktop-only chrome never renders, and the sheets keep :target. The
@@ -1678,8 +1695,13 @@ body.focus .site-head { display: none; }
      end and Reset sits beside the title. */
   .reader .sheet:target { position: fixed; }
   .reader #contents.sheet:target { top: 92px; max-height: none; }
-  .reader .sheet-done { position: absolute; inset-block-start: 20px; inset-inline-end: 16px; }
-  .reader .panel-head { display: flex; align-items: baseline; gap: 16px; margin: 8px 0 4px; padding-inline-end: 72px; }
+  /* Every sheet's header is one 44px row right under the handle (8px
+     padding + the 16px handle): the Contents heading, the member tabs, and
+     the Text heading with Reset. Done is pinned to that same row, so their
+     centers line up instead of Done riding 8 to 12px high. */
+  .reader .sheet-done { position: absolute; inset-block-start: 24px; inset-inline-end: 16px; }
+  .reader #contents .pane-contents > .sheet-title { display: flex; align-items: center; min-height: 44px; margin-block-start: 0; padding-inline-end: 72px; }
+  .reader .panel-head { display: flex; align-items: baseline; gap: 16px; margin: 0 0 4px; padding-inline-end: 72px; }
   .reader .panel-head .sheet-title { margin: 0; font-size: 22px; }
   .reset-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer; font: 13px var(--sans); color: var(--accent); text-decoration: underline; }
   /* M2/T1: the reader chrome is full bleed; the column keeps 24px gutters. */

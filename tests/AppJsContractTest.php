@@ -194,7 +194,9 @@ final class AppJsContractTest extends TestCase
         $this->assertStringContainsString("['panes']", (string) file_get_contents($root . 'app.js'), 'the loader lists the module');
         // The reader box carries two modules now, so each must find it by word,
         // not by the whole attribute: an exact match switched keys.js off.
-        $this->assertStringContainsString('[data-js-module~="keys"]', (string) file_get_contents($root . 'keys.js'));
+        $keys = (string) file_get_contents($root . 'keys.js');
+        $this->assertStringContainsString('[data-js-module~="keys"]', $keys);
+        $this->assertStringContainsString("reader.classList.contains('no-text')", $keys, 'T reopens a collapsed Text panel before it focuses it');
         $js = (string) file_get_contents($root . 'panes.js');
         $this->assertStringContainsString("'aria-expanded'", $js);
         $this->assertStringContainsString("'sheet-close'", $js, 'a second tap on an open overlay sheet closes it');

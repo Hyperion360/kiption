@@ -74,6 +74,35 @@ final class ReadShellTest extends TestCase
         $this->assertStringContainsString('style="--p-start:0%;--p-end:17%"', $first);
     }
 
+    /** A chapter title that opens with its own label printed it twice (the
+     *  pollyanna report: "CHAPTER IV" over "CHAPTER IV. THE LITTLE ATTIC
+     *  ROOM"). The book's label takes the kicker and the bar, the heading
+     *  and the contents row keep the words, the page title names it once,
+     *  and a bare label ("PART TWO, Chapter 1") becomes the heading itself. */
+    public function test_a_title_carrying_its_own_label_prints_it_once(): void
+    {
+        $sid = (int) $this->db->one("SELECT id FROM stories WHERE slug = 'the-rabbit-hole'")['id'];
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 2', ['CHAPTER IV. THE LITTLE ATTIC ROOM', $sid]);
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 3', ['PART TWO, Chapter 1', $sid]);
+        $body = $this->client()->get('/story/read/the-rabbit-hole/2')->body;
+        $this->assertStringContainsString('<div class="ch-kicker">Chapter IV</div>', $body);
+        $this->assertStringContainsString('<h1 class="p-name">THE LITTLE ATTIC ROOM</h1>', $body);
+        $this->assertStringNotContainsString('CHAPTER IV.', $body);
+        $this->assertStringContainsString('<span class="rt-chapter">Chapter IV · THE LITTLE ATTIC ROOM</span>', $body);
+        $this->assertStringContainsString('<title>Chapter IV: THE LITTLE ATTIC ROOM - The Rabbit Hole', $body);
+        $this->assertStringContainsString('End of Chapter IV · THE LITTLE ATTIC ROOM', $body);
+        $this->assertStringContainsString('<span class="ch-title">THE LITTLE ATTIC ROOM</span>', $body);
+        // the next chapter's own label leads its teaser; a bare label has no title line
+        $this->assertStringContainsString('<span class="ch-kicker">Part Two, Chapter 1 continues below</span>', $body);
+        $this->assertStringNotContainsString('Chapter III continues below', $body);
+        $bare = $this->client()->get('/story/read/the-rabbit-hole/3')->body;
+        $this->assertStringContainsString('<h1 class="p-name">Part Two, Chapter 1</h1>', $bare);
+        $this->assertStringNotContainsString('<div class="ch-kicker">', $bare);
+        // a title without a label keeps the position kicker
+        $first = $this->client()->get('/story/read/the-rabbit-hole/1')->body;
+        $this->assertStringContainsString('<div class="ch-kicker">Chapter I</div>', $first);
+    }
+
     public function test_bottom_control_bar_renders_contents_stepper_text_and_bookmark(): void
     {
         $body = $this->client($this->memberId)->get('/story/read/the-rabbit-hole/2')->body;
@@ -107,6 +136,57 @@ final class ReadShellTest extends TestCase
     /** M5: each bookmark row carries an Add note disclosure whose form
      *  posts the note to the existing upsert, the saved note pre-fills the
      *  field (escaped), and the member's reading position leads the list. */
+    /** Every other surface that names a chapter uses the same split: the
+     *  bare label's page title and end line, the bookmark rows, the story
+     *  page's continue line, and the whole-work page, where chapter I keeps
+     *  the book's own label even though its position kicker is dropped. */
+    public function test_every_chapter_surface_names_a_labelled_title_once(): void
+    {
+        $sid = (int) $this->db->one("SELECT id FROM stories WHERE slug = 'the-rabbit-hole'")['id'];
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 1', ['CHAPTER I. DOWN', $sid]);
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 2', ['CHAPTER IV. THE LITTLE ATTIC ROOM', $sid]);
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position = 3', ['PART TWO, Chapter 1', $sid]);
+        $bare = $this->client()->get('/story/read/the-rabbit-hole/3')->body;
+        $this->assertStringContainsString('<title>Part Two, Chapter 1 - The Rabbit Hole', $bare);
+        $this->assertStringContainsString('aria-label="End of Part Two, Chapter 1"', $bare);
+        // bookmark rows: the book's label and words, never "II · CHAPTER IV."
+        $this->client($this->memberId)->get('/story/read/the-rabbit-hole/3'); // saves the reading position
+        $this->client($this->memberId)->postWithToken('/reader/bookmarkadd/the-rabbit-hole/2', []);
+        $marked = $this->client($this->memberId)->get('/story/read/the-rabbit-hole/3')->body;
+        $this->assertStringContainsString('/story/read/the-rabbit-hole/2">Chapter IV · THE LITTLE ATTIC ROOM</a>', $marked);
+        $this->assertStringContainsString('/story/read/the-rabbit-hole/3">Part Two, Chapter 1</a>', $marked, 'the reading position leads the list');
+        $this->assertStringNotContainsString('CHAPTER IV.', $marked);
+        // the story page's continue line: the book's label, not "Chapter 3"
+        $view = $this->client($this->memberId)->get('/story/view/the-rabbit-hole')->body;
+        $this->assertMatchesRegularExpression('#<span class="continue-sub">Part Two, Chapter 1 · \d+%</span>#', $view);
+        // the whole work: kicker over words, the book's end line, chapter I labelled
+        $whole = $this->client()->get('/story/whole/the-rabbit-hole')->body;
+        $this->assertStringContainsString('<p class="ch-kicker">Chapter I</p>', $whole, 'chapter I keeps its own label');
+        $this->assertStringContainsString('<h2 class="p-name">DOWN</h2>', $whole);
+        $this->assertStringContainsString('<p class="ch-kicker">Chapter IV</p>', $whole);
+        $this->assertStringContainsString('<h2 class="p-name">THE LITTLE ATTIC ROOM</h2>', $whole);
+        $this->assertStringContainsString('aria-label="End of Chapter IV · THE LITTLE ATTIC ROOM"', $whole);
+        $this->assertStringContainsString('<p>End of Part Two, Chapter 1</p>', $whole);
+        $this->assertStringNotContainsString('CHAPTER IV.', $whole);
+    }
+
+    /** A chapter title is author text. Split into label and words, it
+     *  still reaches every surface escaped: the kicker, heading, bar line,
+     *  end line, next link, bookmark row, continue line and whole page. */
+    public function test_a_labelled_title_is_escaped_on_every_surface(): void
+    {
+        $sid = (int) $this->db->one("SELECT id FROM stories WHERE slug = 'the-rabbit-hole'")['id'];
+        $this->db->query('UPDATE chapters SET title = ? WHERE story_id = ? AND position IN (2, 3)', ['CHAPTER IV. <img src=x onerror=alert(1)>', $sid]);
+        $member = $this->client($this->memberId);
+        $member->get('/story/read/the-rabbit-hole/3');
+        $member->postWithToken('/reader/bookmarkadd/the-rabbit-hole/2', []);
+        foreach (['/story/read/the-rabbit-hole/2', '/story/read/the-rabbit-hole/3', '/story/view/the-rabbit-hole', '/story/whole/the-rabbit-hole'] as $url) {
+            $body = $member->get($url)->body;
+            $this->assertStringNotContainsString('<img src=x', $body, $url);
+            $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $body, $url);
+        }
+    }
+
     public function test_bookmarks_pane_wires_notes_and_where_you_left_off(): void
     {
         $this->client($this->memberId)->postWithToken('/reader/bookmarkadd/the-rabbit-hole/1', []);
@@ -220,8 +300,12 @@ final class ReadShellTest extends TestCase
         // the comp's next-chapter block: "continues below" kicker over the
         // next chapter's own title, the block itself the link
         $this->assertStringContainsString('<div class="next-chapter">', $body);
-        $this->assertStringContainsString('<span class="ch-kicker">Chapter III continues below</span>', $body);
+        // the spoken pause sits inside the kicker: a hidden ". " after the
+        // kicker's line break was read as "continues below . Up"
+        $this->assertStringContainsString('<span class="ch-kicker">Chapter III continues below<span class="visually-hidden">.</span></span>', $body,
+            'a spoken pause, so the link is not read as one run-on phrase');
         $this->assertStringContainsString('<span class="next-title">Up</span>', $body);
+        $this->assertStringNotContainsString('<span class="visually-hidden">. </span>', $body);
         $this->assertStringContainsString('<a href="/story/read/the-rabbit-hole/3">', $body);
         // the last chapter closes without a next block
         $last = $this->client()->get('/story/read/the-rabbit-hole/3')->body;

@@ -45,7 +45,9 @@
       <?php if ($last !== null): ?>
       <a class="continue-cta" href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $last ?>">
         <span class="continue-label"><?= \App\Lang::t('reader.continue') ?></span>
-        <span class="continue-sub"><?= \App\Lang::t('reader.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $last), 'title' => $this->e($hereTitle !== '' ? $hereTitle : \App\Lang::t('story.chapter_n', ['n' => (int) $last])), 'pct' => $readPct]) ?></span></a>
+        <span class="continue-sub"><?= \App\Features\Reader\ChapterLabel::hasLabel($hereTitle)
+            ? \App\Lang::t('reader.continue_sub_line', ['line' => $this->e(\App\Features\Reader\ChapterLabel::line($hereTitle, (int) $last)), 'pct' => $readPct])
+            : \App\Lang::t('reader.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $last), 'title' => $this->e($hereTitle !== '' ? $hereTitle : \App\Lang::t('story.chapter_n', ['n' => (int) $last])), 'pct' => $readPct]) ?></span></a>
       <?php endif; ?>
       <?php /* The comp's three action cells (D3): kudos, favorite, later.
            Guests get the kudos form (guest kudos are keyed by IP) and login
@@ -199,7 +201,7 @@
       <li class="<?= $cur ? 'is-current' : ($isRead ? 'is-read' : '') ?>">
         <a href="/story/read/<?= $this->e($story['slug']) ?>/<?= $pos ?>"<?= $cur ? ' aria-current="page"' : '' ?>>
           <span class="ch-num"><?= \App\Features\Reader\Roman::numeral($pos) ?></span>
-          <span class="ch-title"><?= $this->e($c['title']) ?><?php if ($cur): ?><span class="ch-here"><?= \App\Lang::t('story.you_are_here', ['pct' => $readPct]) ?></span><?php endif; ?></span>
+          <span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?><?php if ($cur): ?><span class="ch-here"><?= \App\Lang::t('story.you_are_here', ['pct' => $readPct]) ?></span><?php endif; ?></span>
           <span class="ch-meta"><?php if ($isRead): ?><?= \App\Lang::t('story.read_label') ?><?php else: ?><?= number_format((int) $c['word_count']) ?><?php endif; ?></span>
         </a></li>
       <?php endforeach; ?>
