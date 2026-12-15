@@ -82,7 +82,7 @@ final class FavoritesTest extends TestCase
         $res = $client->get('/favorites');
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('The Rabbit Hole', $res->body);
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
     }
 
     public function test_favorites_shelf_plan_is_sort_index_backed(): void

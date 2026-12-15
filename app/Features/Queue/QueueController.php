@@ -165,7 +165,7 @@ final class QueueController
         return !(Adminness::requireModerator($this->db, $this->session) instanceof Response);
     }
 
-    private function purge(string $slug, array $cats, array $seriesSlugs = [], string $authorSlug = '', array $challengeSlugs = []): void
+    private function purge(string $slug, array $cats, array $seriesSlugs = [], string|array $authorSlug = '', array $challengeSlugs = []): void
     {
         // The list rider (finding 4): approve flips validated (a story joins
         // every public list's guest render), remove soft-deletes (it leaves).

@@ -50,14 +50,13 @@ final class AdminstoriesController
         // authors directory (its counts and letter pages moved too).
         $repo = new AuthoringRepository($this->db);
         $cats = $repo->categorySlugs($storyId);
-        [$seriesSlugs, $newSlug] = $repo->purgeData($storyId, $newId);
+        [$seriesSlugs, $profileSlugs] = $repo->purgeData($storyId, $newId);
         $oldSlug = (string) ($this->db->one('SELECT profile_slug FROM users WHERE id = ?', [$oldId])['profile_slug'] ?? '');
         $cache = \App\StaticCache\Cache::configured($this->app);
         // The list rider (finding 4) rides the reassignment too: the belt-and-
         // braces set for every derived surface the story feeds.
-        $cache->purgeStory($slug, $cats, $seriesSlugs, $newSlug, (new \App\Repositories\ListsRepository($this->db))->publicListSlugsForStory($storyId));
+        $cache->purgeStory($slug, $cats, $seriesSlugs, $profileSlugs, (new \App\Repositories\ListsRepository($this->db))->publicListSlugsForStory($storyId));
         if ($oldSlug !== '') $cache->purgeUser($oldSlug);
-        if ($newSlug !== '') $cache->purgeUser($newSlug); // belt-and-braces with purgeStory's pass
         \App\ActivityLog::by($this->db, $this->session, 'adminstories.reassign', $slug . ' to member ' . $newId);
         $cache->purgeAuthors();
         return Response::redirect('/story/view/' . $slug);

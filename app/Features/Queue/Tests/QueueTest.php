@@ -120,7 +120,7 @@ final class QueueTest extends TestCase
         $res = $this->clientAs(1)->get('/queue');
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('Pending Work', $res->body);
-        $this->assertStringContainsString('name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('name="robots" content="noindex, follow"', $res->body);
     }
 
     public function test_approving_story_validates_it_and_its_chapters(): void

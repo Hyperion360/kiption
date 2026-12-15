@@ -39,7 +39,7 @@ final class Cache
         if (!preg_match('#^/(?:[a-z0-9_-]+(?:/[a-z0-9_-]+)*)?$#', $path)) return null;
         $marketing = implode('|', array_map(
             static fn(string $p): string => preg_quote($p, '#'), \App\Marketing\TopPaths::MAP));
-        if (!preg_match('#^(?:/|/browse|/browse/recent|/browse/authors|/browse/authors/[a-z0-9]|/browse/category/[a-z0-9-]+|/story/view/[a-z0-9-]+|/story/read/[a-z0-9-]+(?:/[1-9][0-9]{0,8})?|/series|/series/view/[a-z0-9-]+|/lists/view/[a-z0-9-]+|/challenges|/challenges/view/[a-z0-9-]+|/user/view/[a-z0-9_-]+|/user/stories/[a-z0-9_-]+|/user/favorites/[a-z0-9_-]+|/page/view/[a-z0-9-]+|/news|/news/view/[1-9][0-9]{0,8}|/top|' . $marketing . ')$#', $path)) return null;
+        if (!preg_match('#^(?:/|/browse|/browse/recent|/browse/authors|/browse/authors/[a-z0-9]|/browse/category/[a-z0-9-]+|/story/view/[a-z0-9-]+|/story/read/[a-z0-9-]+(?:/[1-9][0-9]{0,8})?|/series|/series/view/[a-z0-9-]+|/lists/view/[a-z0-9-]+|/challenges|/challenges/view/[a-z0-9-]+|/user/view/[a-z0-9_-]+|/page/view/[a-z0-9-]+|/news|/news/view/[1-9][0-9]{0,8}|/top|' . $marketing . ')$#', $path)) return null;
         $prefix = $path === '/' ? '' : $path;   // '/' must not become '//'
         return $this->dir . $prefix . '/index.html';
     }
@@ -250,14 +250,15 @@ final class Cache
     /** Purge a story's pages plus the collection pages its updates affect.
      *  $categorySlugs are the story's categories (caller reads them from the
      *  DB before deleting/changing the row). $seriesSlugs are the confirmed
-     *  series containing it and $authorProfileSlug the author's profile key:
+     *  series containing it and $authorProfileSlug the author's profile key (or a list: the author and
+     *  every coauthor):
      *  a member story changing refreshes its series pages and the author's
      *  profile pages (the master plan's invalidation contract). $listSlugs
      *  are the PUBLIC reading lists containing the story (finding 4's rider:
      *  the caller looks them up before the write lands here, Cache stays
      *  DB-free): a listed story flipping restricted or deleting must not
      *  leave a stale guest-cached list (the restricted lesson). */
-    public function purgeStory(string $slug, array $categorySlugs, array $seriesSlugs = [], string $authorProfileSlug = '', array $listSlugs = [], array $challengeSlugs = []): void
+    public function purgeStory(string $slug, array $categorySlugs, array $seriesSlugs = [], string|array $authorProfileSlug = '', array $listSlugs = [], array $challengeSlugs = []): void
     {
         foreach (['/story/view/' . $slug, '/browse', '/browse/recent', '/series', '/'] as $p) {
             // /series rides the list (the /browse/recent rider's twin): the
@@ -272,7 +273,7 @@ final class Cache
             if ($f !== null && is_file($f)) @unlink($f);
         }
         foreach ($seriesSlugs as $ss) $this->purgeSeries($ss);
-        if ($authorProfileSlug !== '') $this->purgeUser($authorProfileSlug);
+        foreach ((array) $authorProfileSlug as $profile) if ($profile !== '') $this->purgeUser((string) $profile);
         foreach ($listSlugs as $ls) $this->purgeList($ls);
         foreach ($challengeSlugs as $cs) $this->purgeChallenge($cs);
         // The toplists hub aggregates every story's engagement, so any story's
@@ -337,9 +338,12 @@ final class Cache
 
     public function purgeUser(string $profileSlug): void
     {
+        if (!preg_match('#^[a-z0-9_-]+$#', $profileSlug)) return;
+        // stories and favorites are no longer cached, but an older release may
+        // have left their files behind
         foreach (['view', 'stories', 'favorites'] as $tab) {
-            $f = $this->fileFor('/user/' . $tab . '/' . $profileSlug);
-            if ($f !== null && is_file($f)) @unlink($f);
+            $f = $this->dir . '/user/' . $tab . '/' . $profileSlug . '/index.html';
+            if (is_file($f)) @unlink($f);
         }
     }
 

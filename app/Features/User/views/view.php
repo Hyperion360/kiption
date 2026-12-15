@@ -7,13 +7,18 @@
   <?php if (!empty($profile['avatar_path'])): ?>
     <img class="avatar u-photo" src="<?= $this->e($profile['avatar_path']) ?>" alt="<?= $this->e(\App\Lang::t('user.avatar_of', ['name' => $profile['penname']])) ?>">
   <?php endif; ?>
-  <h1 class="p-name"><?= $this->e($profile['penname']) ?></h1>
+  <h1 class="p-name"><a class="u-url" href="/user/view/<?= $this->e($slug) ?>"><?= $this->e($profile['penname']) ?></a></h1>
+  <?php /* The badges sit apart from the facts, so a member with no badge
+       gets no separator in front of the first fact. */
+  $facts = [\App\Lang::t('user.member_since', ['date' => $this->e(\App\Dates::format((string) $profile['created_at']))])];
+  // A count of zero says nothing: it stays off the card.
+  if ((int) $profile['story_count'] > 0) $facts[] = \App\Lang::t('common.works_count', ['n' => number_format((int) $profile['story_count'])]);
+  if ((int) $profile['series_count'] > 0) $facts[] = \App\Lang::t('user.series_count', ['n' => number_format((int) $profile['series_count'])]); ?>
   <p class="chapter-meta">
     <?php if (in_array($profile['role'], ['validated_author', 'moderator', 'admin'], true)): ?><span class="badge"><?= \App\Lang::t('user.author_badge') ?></span><?php endif; ?>
     <?php if ((int) $profile['is_beta'] === 1): ?><span class="badge"><?= \App\Lang::t('user.beta_reader') ?></span><?php endif; ?>
-    | <?= \App\Lang::t('user.member_since', ['date' => $this->e(\App\Dates::format((string) $profile['created_at']))]) ?>
-    | <?= \App\Lang::t('common.works_count', ['n' => number_format((int) $profile['story_count'])]) ?>
-    | <?= \App\Lang::t('user.series_count', ['n' => number_format((int) $profile['series_count'])]) ?>
+    <?php /* The same middle dot the story cards below use. It rides inside the fact before it, which never wraps, so a line cannot start with a dot. */ ?>
+    <span class="fact"><?= implode(' ·</span> <span class="fact">', $facts) ?></span>
   </p>
   <?php if (($profile['bio'] ?? '') !== ''): ?>
     <div class="prose p-note"><?= \App\Markdown::render((string) $profile['bio']) /* markdown at rest; raw HTML cannot be stored */ ?></div>
@@ -42,14 +47,21 @@
     </ul>
   </section>
   <?php endif; ?>
+  <?php /* The jump row only earns its place with two sections to jump between. */
+  $jumps = array_values(array_filter([
+      $stories !== [] ? ['stories', 'user.stories_tab'] : null,
+      $favorites !== [] ? ['favorites', 'user.favorites_tab'] : null,
+  ])); ?>
+  <?php if (count($jumps) >= 2): ?>
   <nav class="tabs chapter-meta" aria-label="<?= $this->e(\App\Lang::t('user.tabs_aria')) ?>">
-    <a href="/user/view/<?= $this->e($slug) ?>" class="u-url"><?= \App\Lang::t('user.profile_tab') ?></a> |
-    <a href="/user/stories/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.stories_tab') ?></a> |
-    <a href="/user/favorites/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.favorites_tab') ?></a>
-    <?php if ($loggedIn && \App\Features::on('contact')): ?> |
-    <a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a>
-    <?php endif; ?>
+    <?php foreach ($jumps as $i => [$id, $label]): ?>
+    <span class="fact"><a href="#<?= $id ?>"><?= \App\Lang::t($label) ?></a><?= $i < count($jumps) - 1 ? ' ·' : '' ?></span>
+    <?php endforeach; ?>
   </nav>
+  <?php endif; ?>
+  <?php if ($loggedIn && \App\Features::on('contact') && (int) $profile['id'] !== $me): ?>
+  <p class="chapter-meta profile-contact"><a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a></p>
+  <?php endif; ?>
   <?php if ($loggedIn && \App\Features::on('mute') && (int) $profile['id'] !== $me): ?>
   <form method="post" action="/mute/add/<?= $this->e($slug) ?>" class="inline">
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
@@ -57,3 +69,22 @@
   </form>
   <?php endif; ?>
 </section>
+<?php /* The author's stories and favorites on the same page (one indexable
+     URL per author). Each section renders only when it has cards; past the
+     first page the listing's page two takes over. */ ?>
+<?php if ($stories === [] && $favorites === []): ?>
+<p class="profile-empty"><?= \App\Lang::t('user.empty') ?></p>
+<?php endif; ?>
+<?php foreach ([['stories', $stories, $moreStories, 'user.stories_tab', '/user/stories/'], ['favorites', $favorites, $moreFavorites, 'user.favorites_tab', '/user/favorites/']] as [$id, $cards, $more, $label, $base]): ?>
+<?php if ($cards !== []): ?>
+<section class="profile-shelf" id="<?= $id ?>" aria-labelledby="<?= $id ?>-h">
+  <h2 id="<?= $id ?>-h"><?= \App\Lang::t($label) ?></h2>
+  <ul class="story-list">
+<?= $this->render('browse/_story_cards', ['stories' => $cards, 'fresh' => $loggedIn]) ?>
+  </ul>
+  <?php if ($more): ?>
+  <nav class="pager" aria-label="<?= $this->e(\App\Lang::t('common.pages_aria')) ?>"><a class="pager-next" href="<?= $base . $this->e($slug) ?>?page=2<?= $id === 'stories' ? $sortQuery : '' ?>" rel="next"><?= \App\Lang::t('common.older') ?></a></nav>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
+<?php endforeach; ?>

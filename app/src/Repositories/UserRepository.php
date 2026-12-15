@@ -208,30 +208,91 @@ final class UserRepository
         return $to === '' ? null : $to;
     }
 
-    /** The profile card: any unlocked member with a penname is linkable by
-     *  direct URL; the directory (Task 6) lists only approved+verified members
-     *  and counts authored works only. The gating difference is intentional
-     *  (plan review finding 17). The member's recommendations ride the SAME
-     *  statement as a correlated SCALAR subquery (never a second LEFT JOIN:
-     *  a second one-to-many join onto an already-aggregating query fans out
-     *  rows and cross-corrupts the existing pivots), '~~'-joined
-     *  id|title|slug|note rows decoded by UserController::view. */
+    /** The profile card alone (contact, messages, mute); profileSql has the gates. */
     public function findByProfileSlug(string $slug): ?array
     {
         if (!preg_match('#^[a-z0-9_-]+$#', $slug)) return null;
-        return $this->db->one(
-            'SELECT u.id, u.penname, u.bio, u.avatar_path, u.support_url, u.is_beta, u.role, u.created_at, u.email,
+        return $this->db->one($this->profileSql(''), [$slug]);
+    }
+
+    /** The whole author page in ONE statement: the profile card above, plus
+     *  the first page of the member's stories and of their favorites shelf,
+     *  each a correlated json_group_array subselect over a paged derived table
+     *  (the field_list shape: the inner ORDER BY carries the order into the
+     *  aggregate). Both lists use the tab gates (validated, not deleted, not
+     *  restricted; stories include coauthored works) and fetch perPage + 1 rows
+     *  so the view knows whether to link the listing's second page. $sort is
+     *  'recent' or 'alpha', whitelisted by the controller; anything else is
+     *  'recent'. Decode with decodeShelf(). */
+    public function profilePage(string $slug, string $sort, int $perPage): ?array
+    {
+        if (!preg_match('#^[a-z0-9_-]+$#', $slug)) return null;
+        $order = $sort === 'alpha' ? 's.title COLLATE NOCASE ASC, s.id DESC' : 's.updated_at DESC, s.id DESC';
+        $card = "json_object('slug', s.slug, 'title', s.title, 'summary', s.summary, 'completed', s.completed,
+                             'word_count', s.word_count, 'updated_at', s.updated_at, 'penname', u2.penname, 'rating_label', r.label)";
+        $limit = max(1, $perPage) + 1;
+        $extra = ",
+                    (SELECT json_group_array(json(x.card)) FROM (
+                       SELECT {$card} AS card FROM stories s
+                       JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
+                       WHERE s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
+                         AND s.id IN (" . self::WRITTEN_BY_U . ")
+                       ORDER BY {$order} LIMIT {$limit}) x) AS story_list,
+                    (SELECT json_group_array(json(x.card)) FROM (
+                       SELECT {$card} AS card FROM favorites f
+                       JOIN stories s ON s.id = f.story_id
+                       JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
+                       WHERE f.user_id = u.id AND f.story_id IS NOT NULL
+                         AND s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
+                       ORDER BY f.created_at DESC, f.story_id DESC LIMIT {$limit}) x) AS favorite_list";
+        return $this->db->one($this->profileSql($extra), [$slug]);
+    }
+
+    /** One folded list from profilePage, as story cards for browse/_story_cards
+     *  plus whether a second page exists.
+     *  @return array{0: list<array<string,mixed>>, 1: bool} */
+    public static function decodeShelf(?string $json, int $perPage): array
+    {
+        $rows = [];
+        foreach ((array) json_decode((string) ($json ?? '[]'), true) as $c) {
+            if (!\is_array($c) || !isset($c['slug'], $c['title'])) continue;
+            $rows[] = ['slug' => (string) $c['slug'], 'title' => (string) $c['title'], 'summary' => (string) ($c['summary'] ?? ''),
+                'completed' => (int) ($c['completed'] ?? 0), 'word_count' => (int) ($c['word_count'] ?? 0),
+                'updated_at' => (string) ($c['updated_at'] ?? ''), 'penname' => (string) ($c['penname'] ?? ''),
+                'rating_label' => $c['rating_label'] ?? null];
+        }
+        $perPage = max(1, $perPage);
+        return [array_slice($rows, 0, $perPage), count($rows) > $perPage];
+    }
+
+    /** Ids of the stories profile member u wrote or cowrote. An id list,
+     *  not "author_id = u.id OR EXISTS coauthor": the OR made SQLite walk
+     *  every validated story (20ms at 50,000 stories); the list reads the
+     *  author index (0.04ms). */
+    private const WRITTEN_BY_U = 'SELECT a.id FROM stories a WHERE a.author_id = u.id
+                                  UNION ALL SELECT ca.story_id FROM coauthors ca WHERE ca.user_id = u.id';
+
+    /** The profile card statement both lookups share; $extra appends more
+     *  correlated columns (profilePage's shelves). The member's
+     *  recommendations ride as a correlated SCALAR subquery (never a second
+     *  LEFT JOIN: a second one-to-many join onto an already-aggregating query
+     *  fans out rows and cross-corrupts the existing pivots), '~~'-joined
+     *  id|title|slug|note rows decoded by UserController::view. Any unlocked
+     *  member with a penname is linkable by direct URL; the directory lists
+     *  only approved+verified members (plan review finding 17). */
+    private function profileSql(string $extra): string
+    {
+        return 'SELECT u.id, u.penname, u.bio, u.avatar_path, u.support_url, u.is_beta, u.role, u.created_at, u.email,
                     (SELECT COUNT(*) FROM stories st WHERE st.deleted_at IS NULL AND st.validated = 1
-                       AND (st.author_id = u.id OR EXISTS (SELECT 1 FROM coauthors ca WHERE ca.story_id = st.id AND ca.user_id = u.id))) story_count,
+                       AND st.id IN (' . self::WRITTEN_BY_U . ')) story_count,
                     (SELECT COUNT(*) FROM series ser WHERE ser.owner_id = u.id) series_count,
                     (SELECT GROUP_CONCAT(s.id || \'|\' || s.title || \'|\' || s.slug || \'|\' || r.note, \'~~\')
                      FROM recommendations r JOIN stories s ON s.id = r.story_id
                      WHERE r.user_id = u.id) AS rec_list,
                     (SELECT json_group_array(json_object(\'label\', x.label, \'type\', x.type, \'value\', x.value))
                      FROM (SELECT f.label, f.type, v.value FROM profile_field_values v JOIN profile_fields f ON f.id = v.field_id
-                           WHERE v.user_id = u.id AND v.value != \'\' ORDER BY f.position, f.id) x) AS field_list
-             FROM users u WHERE u.profile_slug = ? AND u.is_locked = 0 AND u.penname IS NOT NULL', [$slug]
-        );
+                           WHERE v.user_id = u.id AND v.value != \'\' ORDER BY f.position, f.id) x) AS field_list' . $extra . '
+             FROM users u WHERE u.profile_slug = ? AND u.is_locked = 0 AND u.penname IS NOT NULL';
     }
 
     /** The per-author Atom feed as ONE anchor-row query: the member row is the
@@ -344,9 +405,9 @@ final class UserRepository
                     CAST(st.is_restricted AS TEXT) i, ROW_NUMBER() OVER (ORDER BY {$outer}) j
              FROM (SELECT s.* FROM stories s
                    WHERE s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
-                     AND (s.author_id = (SELECT id FROM users WHERE profile_slug = ?)
-                          OR EXISTS (SELECT 1 FROM coauthors ca WHERE ca.story_id = s.id
-                                     AND ca.user_id = (SELECT id FROM users WHERE profile_slug = ?)))
+                     AND s.id IN (SELECT a.id FROM stories a WHERE a.author_id = (SELECT id FROM users WHERE profile_slug = ?)
+                                  UNION ALL SELECT ca.story_id FROM coauthors ca
+                                  WHERE ca.user_id = (SELECT id FROM users WHERE profile_slug = ?))
                    ORDER BY {$inner} LIMIT ? OFFSET ?) st
              JOIN users u2 ON u2.id = st.author_id
              JOIN ratings r ON r.id = st.rating_id

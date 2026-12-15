@@ -143,7 +143,7 @@ final class Head
             $tags[] = ['name' => 'rating', 'content' => $rating];
         }
         if ($this->noindex) {
-            $tags[] = ['name' => 'robots', 'content' => 'noindex'];
+            $tags[] = ['name' => 'robots', 'content' => 'noindex, follow'];
         }
         return $tags;
     }

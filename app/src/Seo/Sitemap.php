@@ -88,10 +88,11 @@ final class Sitemap
             $segments[] = ['sitemap-stories-' . ($i + 1) . '.xml', $chunk];
         }
         // Authors: the directory gate (approvable members with a penname).
-        // Members-only profiles are not advertised to crawlers.
+        // Members-only profiles are not advertised to crawlers, and neither
+        // is a profile without about text (it serves noindex, follow).
         if (\App\Settings::on('profiles_public')) $segments[] = ['sitemap-authors.xml', array_map(static fn(array $u): array
             => [$baseUrl . '/user/view/' . rawurlencode((string) $u['profile_slug']), $u['created_at']],
-            $db->all('SELECT profile_slug, created_at FROM users WHERE penname IS NOT NULL AND is_locked = 0 AND approved_at IS NOT NULL AND email_verified_at IS NOT NULL'))];
+            $db->all('SELECT profile_slug, created_at FROM users WHERE penname IS NOT NULL AND is_locked = 0 AND approved_at IS NOT NULL AND email_verified_at IS NOT NULL AND TRIM(COALESCE(bio, \'\'), \' \' || char(9, 10, 13)) <> \'\''))];
         // Categories carry no timestamp columns: loc only.
         $segments[] = ['sitemap-categories.xml', array_map(static fn(array $c): array
             => [$baseUrl . '/browse/category/' . rawurlencode((string) $c['slug']), null],

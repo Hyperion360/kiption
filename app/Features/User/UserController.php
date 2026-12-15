@@ -20,8 +20,16 @@ final class UserController
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
         $me = \App\Viewer::id($this->request, $this->session, $this->db);
-        $profile = $this->users->findByProfileSlug($slug);
+        [$perPage] = $this->paginate();
+        $sort = $this->sort();
+        $profile = $this->users->profilePage($slug, $sort, $perPage);
         if ($profile === null) return $this->movedOrMissing($slug, '/user/view/');
+        // The author's stories and favorites live on this page (one indexable
+        // URL per author); the listing pages hold only page two onward.
+        [$stories, $moreStories] = UserRepository::decodeShelf($profile['story_list'] ?? null, $perPage);
+        [$favorites, $moreFavorites] = UserRepository::decodeShelf($profile['favorite_list'] ?? null, $perPage);
+        unset($profile['story_list'], $profile['favorite_list']);
+        $hasBio = trim((string) ($profile['bio'] ?? '')) !== '';
         // The recommendation fold arrives as '~~'-joined id|title|slug|note
         // rows (the same statement as the profile row; zero extra queries).
         // The slug is the regex anchor (pipe-free, [a-z0-9-]); id anchors the
@@ -45,8 +53,11 @@ final class UserController
         unset($profile['field_list']);
         $site = (string) $this->app->config('site_name', 'Kiption');
         $head = $this->head()->withTitle($profile['penname'])
-            ->withDescription(($profile['bio'] ?? '') !== '' ? (string) $profile['bio'] : \App\Lang::t('user.meta_stories_by', ['name' => $profile['penname'], 'site' => $site]))
+            ->withDescription($hasBio ? trim((string) $profile['bio']) : \App\Lang::t('user.meta_stories_by', ['name' => $profile['penname'], 'site' => $site]))
             ->withCanonical('/user/view/' . $slug);
+        // No about text means no unique content of the page's own: keep it out
+        // of the index but let crawlers follow its story links.
+        if (!$hasBio) $head = $head->withNoindex();
         // Person JSON-LD url is absolute: Head.php's own rule, the series ruling
         $head = $head->withJsonLd(['@context' => 'https://schema.org', '@type' => 'Person',
             'name' => $profile['penname'], 'url' => $head->url('/user/view/' . $slug)]);
@@ -54,6 +65,9 @@ final class UserController
             // og:image needs an absolute URL; url() is Head's own absolutizer
             $head = $head->withOgImage($head->url((string) $profile['avatar_path']));
         }
+        $chosen = $this->chosenSort();
+        // The meta robots tag alone carries the noindex: an X-Robots-Tag
+        // header would keep every bio-less profile out of the static cache.
         return $this->view->render('user/view', [
             'title' => $profile['penname'],
             'head' => $head,
@@ -65,6 +79,11 @@ final class UserController
             'profile' => $profile,
             'recs' => $recs,
             'fields' => $fields,
+            'stories' => $stories,
+            'moreStories' => $moreStories,
+            'favorites' => $favorites,
+            'moreFavorites' => $moreFavorites,
+            'sortQuery' => $chosen === '' ? '' : '&amp;sort=' . $chosen,
             'me' => $me,
             // The mute button needs a token, but a cookieless render must not
             // grow one (the cacheable-path rule): the ChallengesController idiom.
@@ -83,26 +102,52 @@ final class UserController
         return new Response(\App\Lang::t('error.not_found'), 404);
     }
 
+    /** An unpaged listing lives on the profile now: one 301 to the section
+     *  under the member's current name, or the 404 a missing profile gets. */
+    private function toSection(string $slug, string $section): Response
+    {
+        $current = $this->users->findByProfileSlug($slug) !== null ? $slug : $this->users->movedProfileSlug($slug);
+        if ($current === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        // A 301 is cached by browsers; the max-age lets a later change reach them.
+        return Response::redirect('/user/view/' . $current . '#' . $section, 301)->withHeader('Cache-Control', 'public, max-age=86400');
+    }
+
+    /** A page past the end (an old link, a shelf that shrank) holds nothing:
+     *  send the reader to the shelf on the profile. A 302, since the page can
+     *  fill again as the shelf grows. */
+    private function pastTheEnd(string $slug, string $section): Response
+    {
+        return Response::redirect('/user/view/' . $slug . '#' . $section, 302);
+    }
+
+    /** Page one with no sort choice is the profile shelf itself, whatever
+     *  else rides the query string (utm_ tags, junk page values). */
+    private function isShelf(): bool
+    {
+        return $this->page() === 1 && !isset($this->request->get['sort']);
+    }
+
     public function stories(string $slug): Response|string
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
+        if ($this->isShelf()) return $this->toSection($slug, 'stories');
         [$perPage, $offset] = $this->paginate();
-        // ?sort= is whitelisted in PHP before the repository interpolates it;
-        // junk coerces to 'recent' (the BrowseController page-param philosophy)
-        $asked = (string) ($this->request->get['sort'] ?? '');
-        $sort = ($asked === '' ? \App\Settings::get('default_sort') : $asked) === 'alpha' ? 'alpha' : 'recent';
+        $sort = $this->sort();
         $tab = $this->users->storiesTab($slug, $sort, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/stories/');
-        return $this->renderTab($slug, $tab, \App\Lang::t('user.stories_by'), '/user/stories/' . $slug);
+        if ($tab['stories'] === []) return $this->pastTheEnd($slug, 'stories');
+        return $this->renderTab($slug, 'stories', $tab, \App\Lang::t('user.stories_by'), '/user/stories/' . $slug);
     }
 
     public function favorites(string $slug): Response|string
     {
         if ($this->profilesHidden()) return Response::redirect('/auth/login');
+        if ($this->isShelf()) return $this->toSection($slug, 'favorites');
         [$perPage, $offset] = $this->paginate();
         $tab = $this->users->favoritesTab($slug, $perPage, $offset);
         if ($tab === null) return $this->movedOrMissing($slug, '/user/favorites/');
-        return $this->renderTab($slug, $tab, \App\Lang::t('user.favorites_of'), '/user/favorites/' . $slug);
+        if ($tab['stories'] === []) return $this->pastTheEnd($slug, 'favorites');
+        return $this->renderTab($slug, 'favorites', $tab, \App\Lang::t('user.favorites_of'), '/user/favorites/' . $slug);
     }
 
     /** Both verbs share the /user/contact/{slug} action name (the router derives
@@ -187,21 +232,24 @@ final class UserController
         ]);
     }
 
-    /** Both tabs reuse browse/recent.php verbatim; an empty tab is the
-     *  empty-category precedent: meta noindex plus the X-Robots-Tag header. */
-    private function renderTab(string $slug, array $tab, string $prefix, string $baseUrl): Response|string
+    /** Both listings reuse browse/recent.php verbatim. They hold the overflow
+     *  past the author page's first page (the unpaged URL 301s to the author
+     *  page), so they are never indexed: meta noindex plus the X-Robots-Tag
+     *  header, links still followed. */
+    private function renderTab(string $slug, string $section, array $tab, string $prefix, string $baseUrl): Response|string
     {
         $profile = $tab['profile'];
         $title = $prefix . $profile['penname'];
         $head = $this->head()->withTitle($title)
             ->withDescription(\App\Lang::t('user.listing_meta', ['title' => $title, 'site' => (string) $this->app->config('site_name', 'Kiption')]))
-            ->withCanonical($baseUrl);
+            // Each overflow page names itself: the unpaged URL is a redirect.
+            ->withCanonical($baseUrl . '?page=' . $this->page());
         // The cookie-gated idiom: the listing is a public page, so cookieless
         // guests never start a session.
         $me = \App\Viewer::id($this->request, $this->session, $this->db);
         $data = [
             'title' => $title,
-            'head' => $tab['stories'] === [] ? $head->withNoindex() : $head,
+            'head' => $head->withNoindex(),
             'theme' => \App\Theme::current($this->request),
             'request' => $this->request,
             'loggedIn' => $me !== 0,
@@ -209,11 +257,16 @@ final class UserController
             'path' => $this->request->path,
             'stories' => $tab['stories'],
             'page' => $this->page(),
+            'hasOlder' => $tab['hasMore'],
             'baseUrl' => $baseUrl,
+            'activeSort' => $this->chosenSort(),
+            // Unsorted page one is a 301 to the profile shelf, so Newer links there directly.
+            'firstPageHref' => $this->chosenSort() === '' ? '/user/view/' . $slug . '#' . $section : '',
+            // The listing holds only the overflow; the way back is the author's page.
+            'backHref' => '/user/view/' . $slug,
+            'backLabel' => \App\Lang::t('user.back_to_profile', ['name' => $profile['penname']]),
         ];
-        return $tab['stories'] === []
-            ? (new Response($this->view->render('browse/recent', $data), 200))->withHeader('X-Robots-Tag', 'noindex')
-            : $this->view->render('browse/recent', $data);
+        return (new Response($this->view->render('browse/recent', $data), 200))->withHeader('X-Robots-Tag', 'noindex, follow');
     }
 
     /** The owner switched public profiles off: visitors are sent to sign in. Members see profiles as usual. */
@@ -230,6 +283,27 @@ final class UserController
             ogImage: (string) $this->app->config('og_image', ''),
             baseUrl: rtrim((string) $this->app->config('base_url', ''), '/'),
         );
+    }
+
+    /** ?sort= is whitelisted in PHP before the repository interpolates it;
+     *  junk coerces to 'recent' (the BrowseController page-param philosophy). */
+    private function sort(): string
+    {
+        $asked = (string) ($this->request->get['sort'] ?? '');
+        return $asked === '' ? $this->defaultSort() : ($asked === 'alpha' ? 'alpha' : 'recent');
+    }
+
+    private function defaultSort(): string
+    {
+        return \App\Settings::get('default_sort') === 'alpha' ? 'alpha' : 'recent';
+    }
+
+    /** The visitor's sort when it differs from the site default, so a link
+     *  carries it; '' when the default already gives the same order. */
+    private function chosenSort(): string
+    {
+        $sort = $this->sort();
+        return $sort === $this->defaultSort() ? '' : $sort;
     }
 
     /** Coerced page param: junk, zero and negatives become page 1. */

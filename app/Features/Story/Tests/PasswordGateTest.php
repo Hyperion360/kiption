@@ -106,7 +106,7 @@ final class PasswordGateTest extends TestCase
         $this->lockStory();
         $res = $this->client()->get('/story/read/the-rabbit-hole/1');
         $this->assertSame(200, $res->status);
-        $this->assertStringContainsString('<meta name="robots" content="noindex"', $res->body);
+        $this->assertStringContainsString('<meta name="robots" content="noindex, follow"', $res->body);
     }
 
     public function test_unlock_then_read_serves_the_chapter_list(): void

@@ -17,6 +17,7 @@
      $keep = [];
      if ($activeCat !== '') $keep[] = 'cat=' . rawurlencode($activeCat);
      if ($activeFilter !== '') $keep[] = 'filter=' . rawurlencode($activeFilter);
+     if (($activeSort ?? '') !== '') $keep[] = 'sort=' . rawurlencode($activeSort);
      $pagerPrefix = $keep === [] ? '?page=' : '?' . implode('&amp;', $keep) . '&amp;page=';
      $allHref = $this->e($baseUrl);
      $allActive = $activeCat === '' && $activeFilter === '';
@@ -37,6 +38,9 @@
         ['10kto50k', 'browse.filter_10kto50k'], ['over50k', 'browse.filter_over50k']]; ?>
 <?php if (!empty($feedHref)): ?>
 <link rel="alternate" type="application/atom+xml" title="<?= $this->e($title ?? \App\Lang::t('common.feed_title')) ?>" href="<?= $this->e($feedHref) ?>">
+<?php endif; ?>
+<?php if (!empty($backHref)): ?>
+<p class="chapter-meta"><a class="back-link" href="<?= $this->e($backHref) ?>"><?= $this->e($backLabel) ?></a></p>
 <?php endif; ?>
 <h1><?= $this->e($title ?? \App\Lang::t('browse.recent_heading')) ?></h1>
 <?php if (!empty($chips)): ?>
@@ -66,7 +70,7 @@
 </ul>
 <?php if ($page > 1 || !empty($hasOlder)): /* no Older link past the last full page */ ?>
 <nav class="pager" aria-label="<?= $this->e(\App\Lang::t('common.pages_aria')) ?>">
-<?php if ($page > 1): ?><a href="<?= $this->e($baseUrl) ?><?= $pagerPrefix ?><?= $page - 1 ?>" rel="prev"><?= \App\Lang::t('common.newer') ?></a><?php endif; ?>
+<?php if ($page > 1): ?><a href="<?= $page === 2 && !empty($firstPageHref) ? $this->e($firstPageHref) : $this->e($baseUrl) . $pagerPrefix . ($page - 1) ?>" rel="prev"><?= \App\Lang::t('common.newer') ?></a><?php endif; ?>
 <?php if (!empty($hasOlder)): ?><a class="pager-next" href="<?= $this->e($baseUrl) ?><?= $pagerPrefix ?><?= $page + 1 ?>" rel="next"><?= \App\Lang::t('common.older') ?></a><?php endif; ?>
 </nav>
 <?php endif; ?>

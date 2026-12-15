@@ -168,7 +168,7 @@ final class AuthoringRepository
     }
 
     /** @return array{0: int, 1: string, 2: array, 3: array, 4: string, 5: array, 6: array} id,
-     *  slug, category slugs, series slugs, author profile slug, challenge slugs
+     *  slug, category slugs, series slugs, author and coauthor profile slugs, challenge slugs
      *  (purge coordinates), the suggest outcome (empty when nothing was
      *  suggested). $accessHash arrives pre-hashed (the controller
      *  hashes the form's raw input; a NULL means open). */
@@ -221,7 +221,7 @@ final class AuthoringRepository
      *  (hidden, not in the queue); a live one is validated; a held one waits
      *  in the story queue.
      *  @return array{0: int, 1: string, 2: array, 3: array, 4: string, 5: array, 6: array, 7: int} id, slug,
-     *  category slugs, series slugs, author profile slug, challenge slugs, the suggest outcome, chapter position */
+     *  category slugs, series slugs, author and coauthor profile slugs, challenge slugs, the suggest outcome, chapter position */
     public function createStoryWithChapter(int $userId, array $s, bool $auto, array $chapter, ?callable $hook = null): array
     {
         $slug = \App\Slug::unique(fn(string $x): bool => $this->slugTaken($x), \App\Slug::make($s['title']));
@@ -308,7 +308,7 @@ final class AuthoringRepository
     }
 
     /** @return array{0: string, 1: array, 2: array, 3: string, 4: array}|null slug,
-     *  category slugs, series slugs, author profile slug, challenge slugs
+     *  category slugs, series slugs, author and coauthor profile slugs, challenge slugs
      *  (purge coordinates) */
     public function deleteStory(string $slug, int $userId): ?array
     {
@@ -501,14 +501,23 @@ final class AuthoringRepository
     }
 
     /** Purge coordinates shared by every write return (plan review finding 18):
-     *  the confirmed series slugs containing the story plus the author's
-     *  profile slug. Cache::purgeStory consumes both, so a member story
+     *  the confirmed series slugs containing the story plus the profile slugs
+     *  of the author and every coauthor. Cache::purgeStory consumes both, so a member story
      *  changing refreshes its series pages and the author's profile pages. */
     public function purgeData(int $storyId, int $authorId): array
     {
         return [
             (new SeriesRepository($this->db))->seriesSlugsForStory($storyId),
-            (string) ($this->db->one('SELECT profile_slug FROM users WHERE id = ?', [$authorId])['profile_slug'] ?? ''),
+            // The author first, then every coauthor: a coauthored story sits on
+            // each coauthor's profile shelf too, so their pages go stale with it.
+            // So does every favorite shelf that holds it.
+            array_values(array_unique(array_filter(array_column($this->db->all(
+                'SELECT profile_slug FROM users WHERE id = ?
+                 UNION ALL
+                 SELECT u.profile_slug FROM coauthors ca JOIN users u ON u.id = ca.user_id WHERE ca.story_id = ?
+                 UNION ALL
+                 SELECT u.profile_slug FROM favorites f JOIN users u ON u.id = f.user_id WHERE f.story_id = ?',
+                [$authorId, $storyId, $storyId]), 'profile_slug'), fn ($s) => (string) $s !== ''))),
             (new \App\Repositories\ChallengesRepository($this->db))->slugsForStory($storyId),
         ];
     }

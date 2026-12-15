@@ -728,8 +728,24 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
   .site-main .filter-form .live-filter input { min-width: 0; max-width: none; }
 }
 .profile-card { border: 1px solid var(--line); background: var(--surface); padding: 1.5rem; margin-block-end: 2rem; }
-/* The bio sat 4px under the meta line; give it the card's 16px rhythm. */
-.profile-card .p-note { margin-block-start: 16px; }
+.profile-card .fact { white-space: nowrap; }
+/* The name is the h-card's own link, so it reads as a heading, not a link. */
+.profile-card .p-name a { color: inherit; text-decoration: none; }
+/* A short about text breaks into even lines on a phone, never one stray word.
+   The bio sat 4px under the meta line; give it the card's 16px rhythm. */
+.profile-card .p-note { margin-block-start: 16px; max-width: 65ch; text-wrap: pretty; }
+.profile-empty { color: var(--muted); font-family: var(--sans); }
+/* The jump links are a finger wide and tall; the negative margin keeps the
+   row where the text line sat. */
+.profile-card .tabs a, .profile-contact a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-inline: -4px; }
+.profile-card .tabs { margin-block: -8px; }
+/* Contact gets the same finger-sized link; the top margin cancels the jump
+   row's -8px so the two tap areas never overlap. */
+.profile-contact { margin-block-start: 8px; }
+/* A jump to #stories or #favorites leaves air above the shelf heading. */
+.profile-shelf { scroll-margin-top: 24px; }
+/* The listing's way back to the profile: a finger tall, which also clears it off the heading below. */
+.back-link { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width:767px) {
   .site-main table { display: block; overflow-x: auto; }
   .auth-card { margin: 0; padding: 24px 20px; border-inline: 0; }
@@ -854,7 +870,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 /* Chapters (M1 rows; T2/D3 widen the numeral column and the title). */
 .chapters { display: flex; flex-direction: column; gap: 8px; }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
-.section-head h2 { margin: 0; font-size: 24px; }
+.section-head h2, .profile-shelf > h2 { margin: 0; font-size: 24px; }
 .section-links { display: flex; flex-wrap: wrap; gap: 6px 20px; font: 13px/1.6 var(--sans); }
 .chapter-list { list-style: none; margin: 0; padding: 0; }
 .chapter-list li { border-block-start: 1px solid var(--line); }
@@ -906,7 +922,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
   .continue-cta { min-height: 58px; padding: 0 22px; }
   .story-actions .engagement-bar { flex: 1 1 320px; }
   .action-row { min-height: 58px; }
-  .section-head h2, .story-reviews > h2 { font-size: 28px; }
+  .section-head h2, .story-reviews > h2, .profile-shelf > h2 { font-size: 28px; }
   .section-links { font-size: 14px; }
   .chapter-list a { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; min-height: 56px; padding-block: 0; }
   .ch-num { font-size: 15px; padding-inline-start: 0; }
