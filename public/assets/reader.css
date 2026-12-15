@@ -1687,15 +1687,18 @@ body.focus .site-head { display: none; }
    title and a short book keeps the narrow column. The fixed widths above
    stay as the floor, and as the fallback where subgrid is missing. */
 @supports (grid-template-columns: subgrid) {
-  .chapter-list { display: grid; grid-template-columns: minmax(34px, max-content) minmax(0, 1fr) auto; }
+  /* the column gap lives on the list: a subgrid row's own gap and padding
+     come out of the shared tracks, which shrank the numeral below its floor */
+  .chapter-list { display: grid; grid-template-columns: minmax(34px, max-content) minmax(0, 1fr) auto; column-gap: 8px; }
   .chapter-list > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
   .chapter-list > li > a { grid-column: 1 / -1; grid-template-columns: subgrid; }
   @media (min-width:768px) {
-    .chapter-list { grid-template-columns: minmax(44px, max-content) minmax(0, 1fr) auto; }
+    .chapter-list { grid-template-columns: minmax(44px, max-content) minmax(0, 1fr) auto; column-gap: 10px; }
   }
   @media (min-width:1024px) {
     .chapter-list { grid-template-columns: minmax(48px, max-content) minmax(0, 1fr) 120px; }
-    .reader .chapter-list { display: grid; grid-template-columns: minmax(32px, max-content) minmax(0, 1fr); row-gap: 2px; }
+    /* 46px = the 32px numeral floor + the row's 12px padding and 2px rule */
+    .reader .chapter-list { display: grid; grid-template-columns: minmax(46px, max-content) minmax(0, 1fr); gap: 2px 6px; }
     .reader .chapter-list > li > a { grid-template-columns: subgrid; }
   }
 }
