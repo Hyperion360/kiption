@@ -562,6 +562,9 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 .section-more { margin: 16px 0 0; font: 14px var(--sans); }
 .section-more a::after { content: "\00a0\2192"; }
 .section-label + .story-list > li:first-child { border-block-start: 0; }
+/* Same after the page head's ink rule: the first item's hairline drew a
+   second line 8px to 16px under it on News, Series and a series page. */
+.page-head + :is(.story-list, .series-items) > li:first-child { border-block-start: 0; }
 .empty-state { margin: 20px 0; padding: 24px 0; color: var(--muted); font: 15px/1.6 var(--sans); }
 .site-main table {
   width: 100%; border-collapse: collapse; margin-block: 16px 24px;
