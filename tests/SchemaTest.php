@@ -275,6 +275,24 @@ final class SchemaTest extends TestCase
         }
     }
 
+    /** A member's written-or-cowritten story list (the profile card count and
+     *  shelf) looks coauthor rows up by user: a seek through migration 077's
+     *  index, not a scan of every coauthor row on each profile render. */
+    public function test_coauthor_lookup_by_member_is_a_seek(): void
+    {
+        $db = $this->db();
+        $this->migrate($db);
+        $plan = implode("\n", array_column($db->all('EXPLAIN QUERY PLAN SELECT ca.story_id FROM coauthors ca WHERE ca.user_id = 1'), 'detail'));
+        $this->assertStringContainsString('idx_coauthors_user', $plan);
+        $this->assertStringNotContainsString('SCAN ca', $plan);
+        $m = require dirname(__DIR__) . '/app/migrations/077_coauthors_user_index.php';
+        $count = fn (): int => (int) $db->one("SELECT COUNT(*) c FROM sqlite_master WHERE type = 'index' AND name = 'idx_coauthors_user'")['c'];
+        $m->down($db);
+        $this->assertSame(0, $count(), 'gone after down()');
+        $m->up($db);
+        $this->assertSame(1, $count(), 'back after up()');
+    }
+
     /** Deleting a story cascades into bookmarks (030's foreign key): the
      *  cascade's lookup by story_id must be a seek, not a scan of every
      *  member's bookmarks under the write lock (migration 032). */

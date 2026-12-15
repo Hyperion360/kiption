@@ -687,6 +687,7 @@ CREATE TABLE coauthors (
 | Name | Definition |
 | ---- | ---------- |
 | sqlite_autoindex_coauthors_1 | PRIMARY KEY (story_id, user_id) |
+| idx_coauthors_user | CREATE INDEX idx_coauthors_user ON coauthors (user_id, story_id) |
 
 ## Relations
 
