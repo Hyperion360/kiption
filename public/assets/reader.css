@@ -813,6 +813,9 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 .action-aux a, .action-aux summary { color: var(--muted); }
 .action-aux a:hover, .action-aux summary:hover { color: var(--ink); }
 .action-aux button { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+/* The recommendation count reuses the kudos cell's .action-label; in this row
+   its 8px side and 6px top padding pushed it off the row's gap and baseline. */
+.action-aux .action-label { padding: 0; font: inherit; }
 .report-disclosure summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .report-disclosure[open] { flex-basis: 100%; }
 .report-disclosure form { margin-block-start: 8px; flex-wrap: wrap; }
