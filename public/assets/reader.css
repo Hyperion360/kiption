@@ -728,6 +728,8 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
   .site-main .filter-form .live-filter input { min-width: 0; max-width: none; }
 }
 .profile-card { border: 1px solid var(--line); background: var(--surface); padding: 1.5rem; margin-block-end: 2rem; }
+/* whichever block ends the card (jump links, a support link) leaves the inset even */
+.profile-card > :last-child { margin-block-end: 0; }
 .profile-card .fact { white-space: nowrap; }
 /* The name is the h-card's own link, so it reads as a heading, not a link. */
 .profile-card .p-name a { color: inherit; text-decoration: none; }
