@@ -2284,7 +2284,9 @@ html[data-theme="paper"] .page-search { --mark-bg: #d9e6de; }
 }
 /* Active filters and the start page's chips. */
 .chip-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px 0 12px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface); font: 400 13.5px var(--sans); color: var(--ink); }
+/* Scoped to the chip list so the Browse filter chips (bare .chip, above)
+   keep their own padding and height; :where() holds specificity at 0,1,0. */
+:where(.chip-list) .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 6px 0 12px; border: 1px solid var(--line-strong); border-radius: 0; background: var(--surface); font: 400 13.5px var(--sans); color: var(--ink); }
 .chip-exclude { border-style: dashed; }
 .chip-kind { color: var(--muted); }
 .chip a { color: var(--ink); }
@@ -2294,7 +2296,7 @@ html[data-theme="paper"] .page-search { --mark-bg: #d9e6de; }
 .active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block: 0 4px; }
 .active-filters .chip-list { margin: 0; }
 .chip-clear { display: flex; align-items: center; min-height: 32px; padding-inline: 6px; font: 400 13.5px var(--sans); }
-@media (max-width: 859px) { .chip { min-height: 44px; } .chip-x { min-inline-size: 44px; min-block-size: 44px; } .chip-clear { min-height: 44px; } }
+@media (max-width: 859px) { :where(.chip-list) .chip { min-height: 44px; } .chip-x { min-inline-size: 44px; min-block-size: 44px; } .chip-clear { min-height: 44px; } }
 .search-start .section-label { margin: 24px 0 12px; font: 400 22px/1.2 var(--serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .search-start .section-label:first-child { margin-block-start: 0; }
 .search-start .chip-list { margin: 0; }
