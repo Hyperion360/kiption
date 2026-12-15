@@ -12,7 +12,7 @@
 <?php if (empty($member) && $variant === 'rt'): ?>
 <a class="rt-ctl" href="/auth/login"><span class="ctl-ribbon" aria-hidden="true"></span><?= \App\Lang::t('reader.bookmark') ?></a>
 <?php elseif (empty($member)): ?>
-    <a href="/auth/login" aria-label="<?= $this->e(\App\Lang::t('reader.bookmark')) ?>">
+    <a class="bar-item" href="/auth/login" aria-label="<?= $this->e(\App\Lang::t('reader.bookmark')) ?>">
       <?= $bmIcon, "\n" ?>
       <span class="bar-caption"><?= \App\Lang::t('reader.bookmark') ?></span>
     </a>

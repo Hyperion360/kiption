@@ -9,7 +9,7 @@
 (function (Kip) {
   if (!Kip) { return; }
   Kip.init(function () {
-    var reader = Kip.$('[data-js-module="keys"]');
+    var reader = Kip.$('[data-js-module~="keys"]');
     if (!reader) { return; }
     var bar = Kip.$('.hint-keys', reader);
     if (bar) { bar.hidden = false; } /* the module runs: the caps are real now */
@@ -49,6 +49,9 @@
         else if (key === 'k' || (key === 'arrowleft' && arrows)) { go(reader.dataset.prev); handled = true; }
         else if (key === 't') {
           var panel = document.getElementById('text');
+          /* a collapsed desktop panel reopens through its own control */
+          var ctl = Kip.$('.rt-ctl[href="#text"]');
+          if (panel && ctl && reader.classList.contains('no-text')) { ctl.click(); }
           if (panel) {
             var cs = window.getComputedStyle(panel);
             /* The sheet spell: hidden or fixed-overlay text settings open

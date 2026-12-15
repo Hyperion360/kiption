@@ -177,6 +177,32 @@ final class AppJsContractTest extends TestCase
         return $m[0];
     }
 
+    /* ---- panes module: the desktop Contents and Text controls ---- */
+
+    /** The desktop top bar's Contents and Text controls collapse and restore
+     *  their side panels. The bytes stay script-free (both panels open, both
+     *  controls pressed); the panes module adds the toggle, and the CSS
+     *  folds a closed panel's grid track so the text re-centers. */
+    public function test_the_desktop_panel_controls_are_wired_to_the_panes_module(): void
+    {
+        $body = $this->client()->get('/story/read/the-rabbit-hole/2')->body;
+        $this->assertSame(1, preg_match('/<div class="reader"[^>]*>/', $body, $m), 'the reader box renders');
+        $this->assertMatchesRegularExpression('/data-js-module="[^"]*\bpanes\b/', $m[0], 'the loader keys off this marker');
+        $this->assertStringContainsString('<a class="rt-ctl is-open" href="#contents"', $body, 'both panels start open without script');
+        $this->assertStringContainsString('<a class="rt-ctl is-open" href="#text"', $body);
+        $root = dirname(__DIR__) . '/public/assets/';
+        $this->assertStringContainsString("['panes']", (string) file_get_contents($root . 'app.js'), 'the loader lists the module');
+        // The reader box carries two modules now, so each must find it by word,
+        // not by the whole attribute: an exact match switched keys.js off.
+        $this->assertStringContainsString('[data-js-module~="keys"]', (string) file_get_contents($root . 'keys.js'));
+        $js = (string) file_get_contents($root . 'panes.js');
+        $this->assertStringContainsString("'aria-expanded'", $js);
+        $this->assertStringContainsString("'sheet-close'", $js, 'a second tap on an open overlay sheet closes it');
+        $css = (string) file_get_contents($root . 'reader.css');
+        $this->assertStringContainsString('.reader.no-contents { --contents-w: 0px; }', $css, 'a closed panel gives its column back');
+        $this->assertStringContainsString('.reader.no-text { --text-w: 0px; }', $css);
+    }
+
     /* ---- position module (merged from wave/position's contract file) ---- */
 
     public function test_progress_bar_carries_the_position_module_and_server_span(): void

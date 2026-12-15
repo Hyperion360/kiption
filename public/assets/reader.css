@@ -180,7 +180,7 @@ body:has(.reader) .site-foot { display: none; }
   padding: 8px 24px 24px;
   box-shadow: 0 -12px 40px -12px var(--scrim);
 }
-.sheet-handle { display: block; width: 36px; height: 4px; margin: 4px auto 8px; background: var(--line-strong); }
+.sheet-handle { display: block; flex: none; width: 36px; height: 4px; margin: 4px auto 8px; background: var(--line-strong); }
 .sheet-done {
   margin-inline-start: auto;
   display: inline-flex; align-items: center; min-height: 44px;
@@ -267,6 +267,7 @@ html .prose:not(.e-content, section) p + p { text-indent: 0; margin-block-start:
   display: flex; justify-content: space-between; gap: 1rem;
   max-width: var(--read-width); margin-inline: auto; margin-block: 2.5rem;
 }
+.chapter-nav a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* Listings and cards. */
 .story-list { list-style: none; margin: 0; padding: 0; }
@@ -977,7 +978,8 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .rt-story, .rt-chapter {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rt-story { font: 400 15px/1.3 var(--serif); color: var(--ink); }
+.rt-story { font: 400 15px/1.3 var(--serif); color: var(--ink); text-decoration: none; }
+a.rt-story:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .rt-chapter { font: 12px/1.4 var(--sans); color: var(--muted); }
 .reader-pct {
   grid-column: 3; text-align: center;
@@ -1289,6 +1291,18 @@ body.focus .site-head { display: none; }
 }
 .js .hint-keys:not([hidden]) kbd { color: var(--ink); }
 .js body.focus .hint-keys:not([hidden]) { bottom: 56px; }
+/* Desktop with the panels: the row printed over the chapter list and ran
+   into the text. It becomes the Contents panel's opaque footer, as wide as
+   the panel, and leaves with the panel when Contents collapses. */
+@media (min-width:1024px) {
+  .js .reader:not(.reader-focus) .hint-keys:not([hidden]) {
+    inset-inline-start: 0; bottom: 0; box-sizing: border-box; width: var(--contents-w);
+    padding: 10px 30px 12px; background: var(--bg);
+    border-block-start: 1px solid var(--line); border-inline-end: 1px solid var(--line);
+  }
+  .js .reader:not(.reader-focus) #contents { padding-block-end: 96px; }
+  .js .reader.no-contents .hint-keys:not([hidden]) { display: none; }
+}
 /* Below the desktop floor the reader bar owns the bottom edge, and the
    hint row collided with it on tablets (design review, run 3). An earlier
    copy of this rule sat above the .js reveal and lost the cascade; the rule
@@ -1381,11 +1395,11 @@ body.focus .site-head { display: none; }
   display: flex; justify-content: space-between; align-items: baseline;
   font: 12px/1.5 var(--sans); text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
 }
-/* .site-main fieldset legend outranks the rule above and would inset each
-   label and value 6px from the controls' edges. */
+/* .site-main fieldset legend outranks the rule above and would pad each
+   label 6px from the controls' edges. */
 /* It also set its own 600 weight and .08em tracking over the panel's
    12px/400 .1em labels (the comp draws them at 400). */
-.site-main .text-settings legend { padding-inline: 0; font: 12px/1.5 var(--sans); letter-spacing: .1em; }
+.site-main .text-settings legend { padding: 0; font: 12px/1.5 var(--sans); letter-spacing: .1em; }
 .text-settings legend + * { clear: both; }
 .text-settings legend .val { color: var(--ink); text-transform: none; letter-spacing: 0; }
 /* Text size slider (M4): a native range between the small/large A marks,
@@ -1403,16 +1417,16 @@ body.focus .site-head { display: none; }
 .size-a { font-family: var(--serif); font-size: 15px; line-height: 1; color: var(--ink); }
 .size-a-lg { font-size: 24px; }
 .size-row input[type="range"] {
-  margin-inline: 14px; min-width: 0; min-height: 0; height: 24px; padding: 0;
+  margin-inline: 14px; min-width: 0; min-height: 0; height: 44px; padding: 0;
   appearance: none; -webkit-appearance: none;
   background: none; border: 0;
 }
-.size-row input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--line); }
+.size-row input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--muted); }
 .size-row input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 14px; height: 14px; margin-block-start: -6px;
   background: var(--accent); border: 0; border-radius: 0; cursor: pointer;
 }
-.size-row input[type="range"]::-moz-range-track { height: 2px; background: var(--line); }
+.size-row input[type="range"]::-moz-range-track { height: 2px; background: var(--muted); }
 .size-row input[type="range"]::-moz-range-progress { height: 2px; background: var(--accent); }
 .size-row input[type="range"]::-moz-range-thumb {
   width: 14px; height: 14px; background: var(--accent); border: 0; border-radius: 0; cursor: pointer;
@@ -1489,8 +1503,11 @@ body.focus .site-head { display: none; }
   .reader-head .rt-by { display: inline; }
   .reader-head .rt-ctls { display: inline-flex; }
   .reader {
+    --contents-w: 300px; --text-w: 320px;
+    /* the sticky top bar: a 60px row, the 2px progress track, a 1px rule */
+    --reader-head-h: 63px;
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr) 320px;
+    grid-template-columns: var(--contents-w) minmax(0, 1fr) var(--text-w);
     grid-template-rows: auto 1fr;
     grid-template-areas:
       "head head head"
@@ -1524,10 +1541,10 @@ body.focus .site-head { display: none; }
   }
   .rt-by { display: inline; font: 14px/1.4 var(--sans); color: var(--muted); white-space: nowrap; }
   .rt-ctls { display: inline-flex; align-items: center; gap: 4px; justify-self: end; }
-  /* D1 controls: Contents and Text read pressed (their panels are open),
+  /* D1 controls: Contents and Text read pressed while their panels are open,
      Bookmark is a ghost control with the outline ribbon. */
   .rt-ctl {
-    display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px;
+    display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 12px;
     background: transparent; color: var(--ink);
     font: 500 14px/1 var(--sans); text-decoration: none; border: 0; cursor: pointer;
   }
@@ -1558,26 +1575,44 @@ body.focus .site-head { display: none; }
   #contents.sheet { padding: 28px 16px; }
   #contents {
     grid-area: contents;
-    position: sticky; top: 0; align-self: start;
-    max-height: 100vh; overflow-y: auto;
+    /* the panels stick below the top bar, not under it, so their headings
+       and Reset stay reachable once the chapter scrolls */
+    position: sticky; top: var(--reader-head-h); align-self: start;
+    max-height: calc(100vh - var(--reader-head-h)); overflow-y: auto;
+    /* full height, so the divider runs down to the key-hint footer */
+    box-sizing: border-box; min-height: calc(100vh - var(--reader-head-h));
     border-inline-end: 1px solid var(--line);
   }
   #text {
     grid-area: text;
-    position: sticky; top: 0; align-self: start;
-    max-height: 100vh; overflow-y: auto;
+    position: sticky; top: var(--reader-head-h); align-self: start;
+    max-height: calc(100vh - var(--reader-head-h)); overflow-y: auto;
     border-inline-start: 1px solid var(--line);
   }
   .reader .sheet-handle, .reader .sheet-done { display: none; }
+  /* The top bar's Contents and Text controls collapse a panel (panes.js):
+     its column folds to nothing and the centered text takes the room. */
+  .reader.no-contents { --contents-w: 0px; }
+  .reader.no-text { --text-w: 0px; }
+  .reader.no-contents #contents, .reader.no-text #text { display: none; }
+  /* Under 1360px two full panels left a 308px column at 1024 (about 30
+     characters a line): the panels and gutters slim down, and either
+     control gives the text the rest of the room. */
+  @media (max-width: 1359px) {
+    .reader { --contents-w: 248px; --text-w: 280px; }
+    .reader:not(.reader-focus) .reader-main { padding-inline: 32px; }
+    .reader:not(.reader-focus) .reader-main .p-name { font-size: 36px; }
+  }
   /* Targeting a pane that is already on screen must not raise the scrim:
      the pane has no Done link here, so nothing could dismiss it. */
   body:has(.reader:not(.reader-focus) :is(#contents, #text):target) .scrim { display: none; }
   .panel-head {
     display: flex; align-items: baseline; justify-content: space-between;
-    margin-block-end: 1rem;
+    margin-block-end: 4px; /* Reset's 44px target already pads the row */
   }
   .reset-link {
-    background: none; border: 0; padding: 0; min-height: 0; cursor: pointer;
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; margin-inline-end: -8px;
+    background: none; border: 0; cursor: pointer;
     font: 13px var(--sans); color: var(--accent); text-decoration: underline;
   }
   #text .sheet-title { font-size: 22px; margin: 0; }
@@ -1637,6 +1672,8 @@ body.focus .site-head { display: none; }
      inline Search hides too (the search link beside Menu is the
      sub-desktop affordance; the desktop swaps that link for the form). */
   .ch-note, .rt-brand, .rt-by, .rt-ctls, .rt-divider { display: none; }
+  /* the sheet's rows have room for the unit at every width: "1,383 words", not a bare number */
+  .reader .chapter-list li:not(.is-read) .ch-meta::after { content: var(--words-unit, ""); }
   /* M4: the sheet's title row is "Text ... Done"; Done pins to the row's
      end and Reset sits beside the title. */
   .reader .sheet:target { position: fixed; }
@@ -1644,7 +1681,7 @@ body.focus .site-head { display: none; }
   .reader .sheet-done { position: absolute; inset-block-start: 20px; inset-inline-end: 16px; }
   .reader .panel-head { display: flex; align-items: baseline; gap: 16px; margin: 8px 0 4px; padding-inline-end: 72px; }
   .reader .panel-head .sheet-title { margin: 0; font-size: 22px; }
-  .reset-link { background: none; border: 0; padding: 0; min-height: 0; cursor: pointer; font: 13px var(--sans); color: var(--accent); text-decoration: underline; }
+  .reset-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer; font: 13px var(--sans); color: var(--accent); text-decoration: underline; }
   /* M2/T1: the reader chrome is full bleed; the column keeps 24px gutters. */
   body:has(.reader) .site-main { padding: 0; }
   .reader-main { padding: 26px 24px 0; }

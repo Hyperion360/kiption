@@ -57,7 +57,7 @@ final class ReadShellTest extends TestCase
         $body = $this->client()->get('/story/read/the-rabbit-hole/2')->body;
         $this->assertStringContainsString('<header class="reader-head">', $body);
         $this->assertStringContainsString('<a class="reader-back" href="/story/view/the-rabbit-hole" aria-label="Back to Story">←</a>', $body);
-        $this->assertStringContainsString('<span class="rt-story">The Rabbit Hole</span>', $body);
+        $this->assertStringContainsString('<a class="rt-story" href="/story/view/the-rabbit-hole">The Rabbit Hole</a>', $body);
         // line 2: "ROMAN · title" when the chapter carries a title
         $this->assertStringContainsString('<span class="rt-chapter">II · Through</span>', $body);
         // the wiring attribute is the position module's marker (AppJsContractTest)
@@ -158,7 +158,7 @@ final class ReadShellTest extends TestCase
     public function test_guest_bar_bookmark_is_a_login_link_not_a_form(): void
     {
         $body = $this->client()->get('/story/read/the-rabbit-hole/2')->body;
-        $this->assertStringContainsString('<a href="/auth/login" aria-label="Bookmark">', $body);
+        $this->assertStringContainsString('<a class="bar-item" href="/auth/login" aria-label="Bookmark">', $body);
         $this->assertStringContainsString('<span class="bar-caption">Bookmark</span>', $body);
         $this->assertStringNotContainsString('bookmarkadd', $body);
         $this->assertStringNotContainsString('bookmarkremove', $body);

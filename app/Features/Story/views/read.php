@@ -27,7 +27,7 @@
      // the infinite module's initial fetch target (the next chapter's
      // FRAGMENT endpoint; data-next stays the keys module's read URL).
      $baseUrl = '/story/read/' . $story['slug'] . '/' . (int) $position; ?>
-<div class="reader<?= $focus ? ' reader-focus' : '' ?>" data-js-module="keys"
+<div class="reader<?= $focus ? ' reader-focus' : '' ?>" data-js-module="keys panes"
      data-prev="<?= $this->e($prev !== null ? '/story/read/' . $story['slug'] . '/' . (int) $prev : '') ?>"
      data-next="<?= $this->e($next !== null ? '/story/read/' . $story['slug'] . '/' . (int) $next : '') ?>"
      data-focus-url="<?= $this->e($baseUrl . '?focus=1') ?>"
@@ -47,12 +47,12 @@
     <a class="rt-brand" href="/"><?= $this->e(\App\SiteName::get()) ?></a>
     <span class="rt-divider" aria-hidden="true"></span>
     <a class="reader-back" href="/story/view/<?= $this->e($story['slug']) ?>" aria-label="<?= $this->e(\App\Lang::t('reader.back_to_story')) ?>">←</a>
-    <div class="reader-titles"><span class="rt-story"><?= $this->e($story['title']) ?></span>
+    <div class="reader-titles"><a class="rt-story" href="/story/view/<?= $this->e($story['slug']) ?>"><?= $this->e($story['title']) ?></a>
       <span class="rt-chapter"><?= $this->e($rawTitle !== '' ? $roman . ' · ' . $rawTitle : \App\Lang::t('story.chapter_n', ['n' => $roman])) ?></span></div>
     <span class="rt-by"><?= \App\Lang::t('story.by') ?> <?= $this->e($story['penname']) ?></span>
     <span class="reader-pct" data-js="reader-pct"><?= (int) $pct_end ?>%</span>
     <nav class="rt-ctls" aria-label="<?= $this->e(\App\Lang::t('reader.bar_aria')) ?>">
-      <?php /* D1: both panels are open on desktop, so their toggles read pressed (filled); Bookmark is the ghost control */ ?>
+      <?php /* D1: both panels start open on desktop, so their toggles start pressed (filled); the panes module makes each one collapse and restore its panel. Bookmark is the ghost control. */ ?>
       <a class="rt-ctl is-open" href="#contents"><span class="ctl-bars" aria-hidden="true"><span></span><span></span><span></span></span><?= \App\Lang::t('reader.contents') ?></a>
       <a class="rt-ctl is-open" href="#text"><span class="ctl-aa" aria-hidden="true">A<span>a</span></span><?= \App\Lang::t('reader.text') ?></a>
 <?= $this->render('story/_bookmark_control', ['variant' => 'rt', 'member' => $member, 'story' => $story, 'position' => $position, 'bookmarked' => $bookmarked, 'csrf' => $csrf]) ?>
@@ -97,7 +97,7 @@
   </div>
   <nav class="reader-bar" aria-label="<?= $this->e(\App\Lang::t('reader.bar_aria')) ?>">
     <?php /* icon-over-caption items: a 20px glyph slot above a 12px caption; prev/next ride the chapter-nav block above the bar */ ?>
-    <a href="#contents" aria-label="<?= $this->e(\App\Lang::t('reader.contents')) ?>">
+    <a class="bar-item" href="#contents" aria-label="<?= $this->e(\App\Lang::t('reader.contents')) ?>">
       <span class="bar-top"><svg class="bar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span>
       <span class="bar-caption"><?= \App\Lang::t('reader.contents') ?></span>
     </a>
@@ -105,7 +105,7 @@
       <span class="bar-top"><span class="bar-count"><?= (int) $position ?> / <?= (int) $total ?></span></span>
       <span class="bar-caption"><?= \App\Lang::t('reader.chapter') ?></span>
     </span>
-    <a href="#text" aria-label="<?= $this->e(\App\Lang::t('reader.text')) ?>">
+    <a class="bar-item" href="#text" aria-label="<?= $this->e(\App\Lang::t('reader.text')) ?>">
       <span class="bar-top"><span class="bar-glyph" aria-hidden="true">Aa</span></span>
       <span class="bar-caption"><?= \App\Lang::t('reader.text') ?></span>
     </a>
@@ -126,7 +126,7 @@
       <h2 class="sheet-title"><?= \App\Lang::t('reader.contents') ?></h2>
       <?php /* member annotations (D1): the current chapter carries its minutes-left,
              chapters with bookmarks carry their count; word counts stay for mobile */ ?>
-      <ol class="chapter-list">
+      <ol class="chapter-list" style="--words-unit:'<?= $this->e(str_replace(["'", '\\'], '', ' ' . \App\Lang::t('story.words'))) ?>'">
         <?php
         $bmCount = [];
         foreach ($bookmarks as $b) { if ($b['position'] !== null) { $p2 = (int) $b['position']; $bmCount[$p2] = ($bmCount[$p2] ?? 0) + 1; } }
@@ -230,8 +230,8 @@
   <?php if ($focus): ?>
   <div class="focus-hint" aria-hidden="false"><span><?= \App\Lang::t('reader.focus_mode') ?></span> · <a href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $position ?>"><?= \App\Lang::t('reader.exit_focus') ?></a></div>
   <nav class="reader-dock" aria-label="<?= $this->e(\App\Lang::t('reader.focus_aria')) ?>">
-    <a href="#contents" aria-label="<?= $this->e(\App\Lang::t('reader.contents')) ?>">≡</a>
-    <a href="#text" aria-label="<?= $this->e(\App\Lang::t('reader.text')) ?>">Aa</a>
+    <a class="dock-item" href="#contents" aria-label="<?= $this->e(\App\Lang::t('reader.contents')) ?>">≡</a>
+    <a class="dock-item" href="#text" aria-label="<?= $this->e(\App\Lang::t('reader.text')) ?>">Aa</a>
     <a href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $position ?>" aria-label="<?= $this->e(\App\Lang::t('reader.exit_focus')) ?>">×</a>
   </nav>
   <?php endif; ?>

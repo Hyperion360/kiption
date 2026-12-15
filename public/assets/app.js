@@ -121,7 +121,7 @@
     script.async = false;
     document.head.appendChild(script);
   }
-  [['prefs'], ['position'], ['keys'], ['infinite'], ['toggle'], ['sitehead'], ['chips'], ['confirm'], ['adminnav'], ['saved'], ['listfilter'], ['queue-keys'], ['adminforms'], ['heir-lookup'], ['look'],
+  [['prefs'], ['position'], ['keys'], ['panes'], ['infinite'], ['toggle'], ['sitehead'], ['chips'], ['confirm'], ['adminnav'], ['saved'], ['listfilter'], ['queue-keys'], ['adminforms'], ['heir-lookup'], ['look'],
    ['search'], ['tagchips'], ['paste'], ['editor', ['subset', 'text-edit', 'smart']], ['writer-status', ['wordcount']], ['draft-form', ['draft-store']], ['writer-comfort'], ['ed-conflict'],
    ['rich-editor', ['subset', 'source-document', 'rich-projection', 'rich-active', 'text-edit', 'smart', 'paste', 'editor']], ['epigraph-boot', ['paste', 'epigraph']]].forEach(function (entry) {
     var m = entry[0];
