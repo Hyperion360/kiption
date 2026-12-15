@@ -1383,7 +1383,9 @@ body.focus .site-head { display: none; }
 }
 /* .site-main fieldset legend outranks the rule above and would inset each
    label and value 6px from the controls' edges. */
-.site-main .text-settings legend { padding-inline: 0; }
+/* It also set its own 600 weight and .08em tracking over the panel's
+   12px/400 .1em labels (the comp draws them at 400). */
+.site-main .text-settings legend { padding-inline: 0; font: 12px/1.5 var(--sans); letter-spacing: .1em; }
 .text-settings legend + * { clear: both; }
 .text-settings legend .val { color: var(--ink); text-transform: none; letter-spacing: 0; }
 /* Text size slider (M4): a native range between the small/large A marks,
@@ -2122,7 +2124,9 @@ html:has(.admin-tabs) { scroll-padding-block-end: calc(72px + env(safe-area-inse
 /* The site form rules outrank the two above: they indented the legend 6px
    off the pips' edge, gave every pip the 18px field gap (22px between
    wrapped rows against 4px across), and left "None" no side room. */
-.site-main .rating-pips legend { padding-inline: 0; }
+/* It also turned the legend into a 600 uppercase caption; the pips keep
+   their own 13px/400 sentence-case prompt. */
+.site-main .rating-pips legend { padding-inline: 0; font: 13px/1.5 var(--sans); letter-spacing: normal; text-transform: none; color: var(--ink-2); }
 .site-main .rating-pips label { margin: 0; padding-inline: 4px; }
 /* The pips ride the file's established touch pass (1023px, the same block
    that grows chips and the follow button), not a narrower one: on 768-1023px
