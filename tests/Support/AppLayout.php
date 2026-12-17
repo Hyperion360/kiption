@@ -20,4 +20,27 @@ final class AppLayout
         }
         return $dirs;
     }
+
+    /** A scratch directory holding copies of every migration (app and feature
+     *  folders) numbered <= $max, so a test can build the schema as it stood at
+     *  that migration. Caller owns the directory (see removeDir()).
+     *  @return string */
+    public static function migrationsUpTo(int $max): string
+    {
+        $dir = sys_get_temp_dir() . '/kiption-mig-' . bin2hex(random_bytes(6));
+        mkdir($dir, 0777, true);
+        foreach (self::migrations() as $src) {
+            foreach (scandir($src) ?: [] as $f) {
+                if ($f[0] === '.' || !preg_match('/^(\d+)_/', $f, $m) || (int) $m[1] > $max) continue;
+                copy($src . '/' . $f, $dir . '/' . $f);
+            }
+        }
+        return $dir;
+    }
+
+    public static function removeDir(string $dir): void
+    {
+        foreach (glob($dir . '/*') ?: [] as $f) @unlink($f);
+        @rmdir($dir);
+    }
 }
