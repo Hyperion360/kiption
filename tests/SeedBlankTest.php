@@ -54,24 +54,20 @@ final class SeedBlankTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    /** The launch content-policy clause ships in the blank-install seed
-     *  (Seeder::bootstrap), so a fresh archive opens with its stance on the
-     *  page instead of an empty room. The clause separates romance (welcome,
-     *  mature included behind the gate) from gratification-focused erotica
-     *  (out of scope, removed through the validation queue and reports). */
+    /** A blank install opens with the content-policy page. Migration 077 puts
+     *  it there (036 inserts, 077 upgrades the untouched text); Seeder::bootstrap
+     *  no longer carries a second copy. */
     public function test_blank_seeds_the_content_policy_page(): void
     {
         $this->kip('migrate');
         $this->kip('db:blank');
-        $clause = "This archive hosts original fiction and fanfiction for a general readership.\n\n"
-            . 'No works whose primary purpose is sexual gratification. Romance is welcome, '
-            . 'including mature romance behind the content gate, but material written to arouse '
-            . 'is out of scope for this archive and will be removed through the validation queue and reports.';
-        // markdown at rest: the stored body is the plain clause, never pre-rendered HTML
+        // markdown at rest: the stored body is plain text, never pre-rendered HTML
         $pdo = new \PDO('sqlite:' . $this->db, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
         $row = $pdo->query("SELECT title, body FROM pages WHERE slug = 'content-policy'")->fetch(\PDO::FETCH_ASSOC);
         self::assertNotFalse($row, 'the blank seed carries the content-policy page');
-        self::assertSame($clause, $row['body'], 'the clause verbatim, markdown at rest');
+        self::assertSame('Content policy', $row['title']);
+        self::assertStringContainsString('under 18', $row['body']);
+        self::assertStringNotContainsString('will be removed', $row['body']);
         // and it renders on the page route
         $app = new \Kip\App([
             'app_dir' => dirname(__DIR__) . '/app',

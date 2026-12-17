@@ -15,17 +15,22 @@ final class ContentPolicyBackfillTest extends TestCase
 {
     private string $path = '';
     private Database $db;
+    private string $upTo036 = '';
 
     protected function setUp(): void
     {
         $this->path = tempnam(sys_get_temp_dir(), 'kiption-cpb-') . '.sqlite';
         $this->db = new Database('sqlite:' . $this->path);
-        (new Migrator($this->db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        // The schema as of 036: later migrations (077 rewrites this page) must
+        // not leak into what 036 itself is tested against.
+        $this->upTo036 = \App\Tests\Support\AppLayout::migrationsUpTo(36);
+        (new Migrator($this->db, $this->upTo036))->migrate();
     }
 
     protected function tearDown(): void
     {
         @unlink($this->path); @unlink($this->path . '-wal'); @unlink($this->path . '-shm');
+        \App\Tests\Support\AppLayout::removeDir($this->upTo036);
     }
 
     private function page(): ?array
@@ -45,10 +50,10 @@ final class ContentPolicyBackfillTest extends TestCase
     public function test_an_operator_authored_page_survives_the_backfill(): void
     {
         // Simulate a pre-036 install whose operator already wrote the page:
-        // drop the backfilled row, insert theirs, re-run the migration.
+        // drop the backfilled row, insert theirs, re-run 036's up().
         $this->db->query("DELETE FROM pages WHERE slug = 'content-policy'");
         $this->db->query("INSERT INTO pages (slug, title, body) VALUES ('content-policy', 'House rules', 'Be kind.')");
-        (new Migrator($this->db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        (require dirname(__DIR__) . '/app/migrations/036_content_policy_page.php')->up($this->db);
         $row = $this->page();
         $this->assertSame('House rules', $row['title'], 'OR IGNORE never overwrites an operator page');
         $this->assertSame('Be kind.', $row['body']);
@@ -59,5 +64,21 @@ final class ContentPolicyBackfillTest extends TestCase
         $migration = require dirname(__DIR__) . '/app/migrations/036_content_policy_page.php';
         $migration->down($this->db);
         $this->assertNull($this->page(), 'the backfilled row is lifted with the migration');
+    }
+
+    public function test_the_full_chain_ends_on_the_generic_policy(): void
+    {
+        // Migration 077 upgrades the untouched 036 text; a fresh install lands on it.
+        $path = tempnam(sys_get_temp_dir(), 'kiption-cpb-full-') . '.sqlite';
+        try {
+            $db = new Database('sqlite:' . $path);
+            (new Migrator($db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+            $row = $db->one("SELECT title, body FROM pages WHERE slug = 'content-policy'");
+            $this->assertSame('Content policy', $row['title']);
+            $this->assertStringContainsString('under 18', $row['body']);
+            $this->assertStringNotContainsString('will be removed', $row['body']);
+        } finally {
+            @unlink($path); @unlink($path . '-wal'); @unlink($path . '-shm');
+        }
     }
 }
