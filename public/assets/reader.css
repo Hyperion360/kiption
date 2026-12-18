@@ -2600,6 +2600,12 @@ html[data-theme="paper"] .page-search { --mark-bg: #d9e6de; }
 .queue-stats dt { color: var(--muted); font: 12px var(--sans); }
 .queue-stats dd { margin: 0; font: 600 14px var(--sans); overflow-wrap: anywhere; }
 .queue-stats dd.ctx-warn { color: var(--danger); }
+/* A takedown's two facts (requester with email, signature) stack on a
+   phone; three narrow columns broke the email address mid-word. */
+@media (max-width:767px) {
+  .queue-stats:not(:has(> :nth-child(3))) { grid-template-columns: minmax(0, 1fr); }
+  .queue-stats:not(:has(> :nth-child(3))) > div + div { border-inline-start: 0; border-block-start: 1px solid var(--line); }
+}
 
 /* Admin redesign, members: filters with counts, a role select, one status word and a row menu. */
 .member-filters { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-block: 14px 4px; border-block-end: 1px solid var(--line); }
