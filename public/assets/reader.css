@@ -600,6 +600,8 @@ a.btn:hover { background: var(--hover); color: var(--ink); }
 .auth-card .lede { margin: 0 0 20px; }
 .auth-card form :where(input:not([type="checkbox"]):not([type="hidden"]), select) { max-width: none; }
 .auth-card form:not(.inline) > button:last-of-type { width: 100%; }
+/* A statement that wraps keeps its box on the first line, not the middle. */
+.site-main .auth-card form:not(.inline) label.check { align-items: flex-start; }
 /* The contact form's Turnstile box: its height is reserved so the Send
    button does not jump when Cloudflare's script draws the widget. */
 .cf-turnstile { min-height: 65px; margin: 0 0 18px; line-height: 0; }
