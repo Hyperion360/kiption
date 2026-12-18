@@ -135,7 +135,7 @@
       <?php elseif ($r['k'] === '1takedown'): ?>
       <p class="queue-what"><?= \App\Lang::t('queue.takedown_intro') ?></p>
       <h3><?= \App\Lang::t('queue.takedown_image') ?></h3>
-      <p><img src="/queue/image/<?= (int) $r['a'] ?>" alt="" loading="lazy" style="max-width: 100%; max-height: 24rem"></p>
+      <p><img src="/queue/image/<?= (int) $r['a'] ?>" alt="<?= $this->e(\App\Lang::t('queue.takedown_image')) ?>" loading="lazy" style="max-width: 100%; max-height: 24rem"></p>
       <dl class="queue-stats">
         <div><dt><?= \App\Lang::t('queue.takedown_from') ?></dt><dd><?= $this->e((string) $r['c']) ?> (<?= $this->e((string) $r['d']) ?>)</dd></div>
         <div><dt><?= \App\Lang::t('queue.takedown_signature') ?></dt><dd><?= $this->e((string) $r['f']) ?></dd></div>
