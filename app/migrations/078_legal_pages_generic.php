@@ -1,4 +1,4 @@
-<?php // app/migrations/077_legal_pages_generic.php
+<?php // app/migrations/078_legal_pages_generic.php
 return new class extends Kip\Migrations\Migration {
     // The exact text migrations 037 and 036 seeded. A page is upgraded only
     // when its body still equals one of these, so operator edits (even one

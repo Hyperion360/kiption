@@ -6,7 +6,7 @@ use Kip\Database;
 use Kip\Migrations\Migrator;
 use PHPUnit\Framework\TestCase;
 
-/** Migration 077 upgrades the seeded dmca and content-policy pages to generic
+/** Migration 078 upgrades the seeded dmca and content-policy pages to generic
  *  text with operator placeholders, and only when the page still holds the
  *  exact text 036/037 seeded. */
 final class LegalPagesMigrationTest extends TestCase
@@ -28,9 +28,9 @@ final class LegalPagesMigrationTest extends TestCase
         foreach ($this->scratch as $d) AppLayout::removeDir($d);
     }
 
-    private function m077(): object
+    private function m078(): object
     {
-        return require dirname(__DIR__) . '/app/migrations/077_legal_pages_generic.php';
+        return require dirname(__DIR__) . '/app/migrations/078_legal_pages_generic.php';
     }
 
     private function body(Database $db, string $slug): string
@@ -38,10 +38,10 @@ final class LegalPagesMigrationTest extends TestCase
         return (string) ($db->one('SELECT body FROM pages WHERE slug = ?', [$slug])['body'] ?? '');
     }
 
-    /** The schema as of migration 076: pages hold the 036/037 text, 077 has not run. */
-    private function dbBefore077(): Database
+    /** The schema as of migration 077: pages hold the 036/037 text, 078 has not run. */
+    private function dbBefore078(): Database
     {
-        $dir = AppLayout::migrationsUpTo(76);
+        $dir = AppLayout::migrationsUpTo(77);
         $this->scratch[] = $dir;
         $db = new Database('sqlite:' . $this->path);
         (new Migrator($db, $dir))->migrate();
@@ -57,10 +57,10 @@ final class LegalPagesMigrationTest extends TestCase
 
     public function testUntouchedSeededPagesUpgradeToGenericText(): void
     {
-        $db = $this->dbBefore077();
-        $this->assertSame($this->m077()::OLD_DMCA, $this->body($db, 'dmca'));
-        $this->assertSame($this->m077()::OLD_POLICY, $this->body($db, 'content-policy'));
-        $this->m077()->up($db);
+        $db = $this->dbBefore078();
+        $this->assertSame($this->m078()::OLD_DMCA, $this->body($db, 'dmca'));
+        $this->assertSame($this->m078()::OLD_POLICY, $this->body($db, 'content-policy'));
+        $this->m078()->up($db);
         $dmca = $this->body($db, 'dmca');
         $this->assertStringContainsString('17 U.S.C. 512', $dmca);
         $this->assertStringContainsString('[DESIGNATED AGENT NAME]', $dmca);
@@ -82,40 +82,40 @@ final class LegalPagesMigrationTest extends TestCase
 
     public function testAnOperatorsOwnPagesAreNeverTouched(): void
     {
-        $db = $this->dbBefore077();
+        $db = $this->dbBefore078();
         $db->query("UPDATE pages SET body = 'my own dmca page' WHERE slug = 'dmca'");
         $db->query("UPDATE pages SET body = 'my own policy' WHERE slug = 'content-policy'");
-        $this->m077()->up($db);
+        $this->m078()->up($db);
         $this->assertSame('my own dmca page', $this->body($db, 'dmca'));
         $this->assertSame('my own policy', $this->body($db, 'content-policy'));
     }
 
     public function testEditingOnePageStillUpgradesTheOther(): void
     {
-        $db = $this->dbBefore077();
+        $db = $this->dbBefore078();
         $db->query("UPDATE pages SET body = 'my own policy' WHERE slug = 'content-policy'");
-        $this->m077()->up($db);
+        $this->m078()->up($db);
         $this->assertSame('my own policy', $this->body($db, 'content-policy'));
         $this->assertStringContainsString('Take It Down', $this->body($db, 'dmca'));
     }
 
     public function testAHalfEditedDmcaPageIsNotOverwritten(): void
     {
-        $db = $this->dbBefore077();
+        $db = $this->dbBefore078();
         $edited = str_replace('This archive respects copyright.', 'We respect copyright.', $this->body($db, 'dmca'));
-        $this->assertNotSame($this->m077()::OLD_DMCA, $edited);
+        $this->assertNotSame($this->m078()::OLD_DMCA, $edited);
         $db->query("UPDATE pages SET body = ? WHERE slug = 'dmca'", [$edited]);
-        $this->m077()->up($db);
+        $this->m078()->up($db);
         $this->assertSame($edited, $this->body($db, 'dmca'));
     }
 
     public function testRunningTwiceChangesNothingTheSecondTime(): void
     {
-        $db = $this->dbBefore077();
-        $this->m077()->up($db);
+        $db = $this->dbBefore078();
+        $this->m078()->up($db);
         $dmca = $this->body($db, 'dmca');
         $policy = $this->body($db, 'content-policy');
-        $this->m077()->up($db);
+        $this->m078()->up($db);
         $this->assertSame($dmca, $this->body($db, 'dmca'));
         $this->assertSame($policy, $this->body($db, 'content-policy'));
     }
@@ -126,15 +126,15 @@ final class LegalPagesMigrationTest extends TestCase
         $db->query("DELETE FROM pages WHERE slug IN ('dmca','content-policy')");
         (require dirname(__DIR__) . '/app/migrations/036_content_policy_page.php')->up($db);
         (require dirname(__DIR__) . '/app/migrations/037_dmca_page.php')->up($db);
-        $this->assertSame($this->m077()::OLD_DMCA, $this->body($db, 'dmca'));
-        $this->assertSame($this->m077()::OLD_POLICY, $this->body($db, 'content-policy'));
+        $this->assertSame($this->m078()::OLD_DMCA, $this->body($db, 'dmca'));
+        $this->assertSame($this->m078()::OLD_POLICY, $this->body($db, 'content-policy'));
     }
 
     public function testDownIsANoOp(): void
     {
         $db = $this->fullChain();
         $dmca = $this->body($db, 'dmca');
-        $this->m077()->down($db);
+        $this->m078()->down($db);
         $this->assertSame($dmca, $this->body($db, 'dmca'));
     }
 
@@ -175,7 +175,7 @@ final class LegalPagesMigrationTest extends TestCase
 
     public function testNoKiptionSpecificFactsAreCommitted(): void
     {
-        $src = (string) file_get_contents(dirname(__DIR__) . '/app/migrations/077_legal_pages_generic.php');
+        $src = (string) file_get_contents(dirname(__DIR__) . '/app/migrations/078_legal_pages_generic.php');
         foreach (['Hyperion360', '786', 'NE 191', 'kiption.com', 'Miami'] as $needle) {
             $this->assertStringNotContainsString($needle, $src, "private fact leaked: {$needle}");
         }
