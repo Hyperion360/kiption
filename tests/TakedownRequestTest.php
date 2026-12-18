@@ -185,6 +185,8 @@ final class TakedownRequestTest extends TestCase
         $this->assertSame(200, $queue->status);
         $this->assertStringContainsString('aaaa000000000003.png', $queue->body);
         $this->assertSame(1, substr_count($queue->body, '/queue/takedown/' . $row['id'] . '/restore'));
+        // the moderator sees what the complainant signed
+        $this->assertStringContainsString('<dd>Pat Complainant</dd>', $queue->body);
         // the log has it, and the complainant's receipt names no uploader
         $this->assertSame(1, (int) $this->db->one("SELECT COUNT(*) c FROM activity_log WHERE action = 'takedown.suspend'")['c']);
         $this->assertStringNotContainsString('demo@example.test', $res->body);

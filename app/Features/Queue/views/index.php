@@ -138,7 +138,7 @@
       <p><img src="/queue/image/<?= (int) $r['a'] ?>" alt="" loading="lazy" style="max-width: 100%; max-height: 24rem"></p>
       <dl class="queue-stats">
         <div><dt><?= \App\Lang::t('queue.takedown_from') ?></dt><dd><?= $this->e((string) $r['c']) ?> (<?= $this->e((string) $r['d']) ?>)</dd></div>
-        <div><dt><?= \App\Lang::t('queue.takedown_signature') ?></dt><dd><?= $this->e((string) $r['g']) ?></dd></div>
+        <div><dt><?= \App\Lang::t('queue.takedown_signature') ?></dt><dd><?= $this->e((string) $r['f']) ?></dd></div>
       </dl>
       <div class="queue-actions">
         <form method="post" action="/queue/takedown/<?= (int) $r['a'] ?>/restore" class="inline">
