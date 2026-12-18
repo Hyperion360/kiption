@@ -13,6 +13,8 @@ return new class extends Kip\Migrations\Migration {
         if (version_compare((string) ($db->one('SELECT sqlite_version() AS v')['v'] ?? '0'), '3.35', '<')) {
             throw new \RuntimeException('DROP COLUMN needs SQLite >= 3.35, drop series.cover_path manually on this host');
         }
+        // 078 indexes the column for the takedown lookup; SQLite refuses to drop an indexed column.
+        $db->query('DROP INDEX IF EXISTS idx_series_cover_path');
         $db->query('ALTER TABLE series DROP COLUMN cover_path');
     }
 };

@@ -860,6 +860,9 @@ final class AuthoringRepository
              SELECT 'report', rp.id, rp.reason, COALESCE(st.slug, ''), (SELECT body FROM reviews rb WHERE rb.id = rp.review_id), rp.created_at, NULL, NULL, NULL, " . self::NO_PANE . "
              FROM reports rp LEFT JOIN stories st ON st.id = rp.story_id
              WHERE rp.resolved_at IS NULL
+             UNION ALL
+             SELECT '1takedown', td.id, td.path, td.complainant_name, td.email, td.created_at, td.signature, NULL, NULL, " . self::NO_PANE . "
+             FROM takedown_requests td WHERE td.status = 'suspended'
              ORDER BY k, e LIMIT 151", [$userId]);
     }
 

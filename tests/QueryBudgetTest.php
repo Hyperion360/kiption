@@ -198,7 +198,7 @@ final class QueryBudgetTest extends TestCase
                 // The contact form targets the OTHER seeded member: the shared login
                 // here is demo-author, and self-contact 404s on GET (Task 8 ruling).
                 ['/user/contact/betafriend'],
-                ['/queue'], ['/notifications'], ['/favorites'],
+                ['/queue'], ['/takedown'], ['/notifications'], ['/favorites'],
                 // The PM surfaces (Task 3): the inbox's pair fold and the
                 // thread's anchor-row fold, each one statement; the send path
                 // is a POST and never budget-bound. betafriend is the partner
