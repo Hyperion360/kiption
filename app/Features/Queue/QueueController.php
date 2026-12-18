@@ -124,6 +124,49 @@ final class QueueController
         return \App\Saved::to($to, $op === 'approve' ? 'approved' : 'rejected');
     }
 
+    /** Decide a takedown request: restore the suspended image, or uphold the
+     *  request and delete the image for good. Both are logged. A request that
+     *  is no longer waiting is ignored, so a double click changes nothing. */
+    #[AuthAttr] #[Post]
+    public function takedown(string $id, string $op): Response
+    {
+        if (!$this->moderator()) return new Response(\App\Lang::t('error.forbidden'), 403);
+        if ($op !== 'restore' && $op !== 'uphold') return new Response(\App\Lang::t('error.not_found'), 404);
+        if ($op === 'uphold' && !\App\Confirm::given($this->request)) return $this->ask('queue.confirm_uphold', 'queue.takedown_uphold');
+        $by = (int) $this->session->get('user_id');
+        $take = \App\Features\Takedown\ImageTakedown::forApp($this->db, $this->app);
+        $name = basename((string) ($take->waiting((int) $id)['path'] ?? ''));
+        if ($op === 'restore') {
+            $done = $take->restore((int) $id, $by);
+        } else {
+            $bytes = $take->uphold((int) $id, $by);
+            $done = $bytes !== null;
+            if ($done) \App\StorageQuota::forApp($this->app)->release($bytes);
+        }
+        if ($done) {
+            (\App\StaticCache\Cache::configured($this->app))->purgeAll(); // a restored avatar or cover shows again
+            \App\CachePurge::run($this->app, $this->db);
+            \App\ActivityLog::by($this->db, $this->session, 'takedown.' . $op, 'request ' . (int) $id . ': ' . $name);
+        }
+        return \App\Saved::to('/queue?tab=takedowns', $op === 'restore' ? 'restored' : 'removed');
+    }
+
+    /** The suspended image itself, for the moderator deciding on it. It lives
+     *  outside the public uploads folder, so this is the only way to see it. */
+    #[AuthAttr]
+    public function image(string $id): Response
+    {
+        if (!$this->moderator()) return new Response(\App\Lang::t('error.forbidden'), 403);
+        $file = \App\Features\Takedown\ImageTakedown::forApp($this->db, $this->app)->quarantined((int) $id);
+        if ($file === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        $type = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'][strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? null;
+        if ($type === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        return new Response((string) file_get_contents($file), 200, [
+            'Content-Type' => $type, 'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store', 'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
     /** The moderator's typed reason, or a polite default when left empty. */
     private function reason(string $defaultKey, bool $member = false): string
     {

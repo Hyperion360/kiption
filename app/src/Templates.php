@@ -22,6 +22,7 @@ final class Templates
         'we_moved' => [],
         'password_reset' => ['{url}' => 'the password reset link'],
         'signin_link' => ['{url}' => 'the one-time sign-in link'],
+        'image_suspended' => ['{url}' => 'the link to the DMCA page, where the uploader can reply'],
         'site_contact' => [
             '{name}' => 'the sender\'s name', '{email}' => 'the sender\'s email address', '{message}' => 'the message text',
         ],
@@ -86,6 +87,8 @@ final class Templates
         'site_contact' => ['New message from the contact form',
             "{name} ({email}) wrote through the contact form:\n\n{message}\n\n"
             . "Reply to this person at {email}. They are not signed in."],
+        'image_suspended' => ['An image of yours is hidden while it is reviewed',
+            "The archive received a takedown request for an image you uploaded. The image is hidden from the public while a moderator reviews it. If it is restored you do not need to do anything.\n\nYour rights and how to reply are on this page:\n{url}"],
         'email_change_confirm' => ['Confirm your new email address',
             "Someone asked to use this address for an account on the archive. To confirm it is yours, open this link:\n\n{url}\n\n"
             . "The link works once and expires in 24 hours. If this wasn't you, ignore this email and nothing will change."],

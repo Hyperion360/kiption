@@ -65,6 +65,8 @@ final class LegalPagesMigrationTest extends TestCase
         $this->assertStringContainsString('17 U.S.C. 512', $dmca);
         $this->assertStringContainsString('[DESIGNATED AGENT NAME]', $dmca);
         $this->assertStringContainsString('Take It Down', $dmca);
+        $this->assertStringContainsString('](/takedown)', $dmca, 'the Take It Down paragraph points to the takedown form');
+        $this->assertStringContainsString('email [DMCA EMAIL] with the subject "Take It Down"', $dmca, 'the email fallback stays');
         $this->assertStringNotContainsString('OPERATOR CONTACT: [fill in', $dmca);
         $policy = $this->body($db, 'content-policy');
         $this->assertStringContainsString('under 18', $policy);

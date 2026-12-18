@@ -52,7 +52,7 @@ final class ChapterImages
         // One statement for the whole save, however many images it adds: how many of the distinct
         // sources sit in this author's library, against how many were asked for.
         $wanted = array_values(array_unique(array_column($added, 'src')));
-        $owned = (int) ($db->one('SELECT COUNT(DISTINCT path) AS n FROM author_images WHERE owner_id = ? AND path IN (SELECT value FROM json_each(?))',
+        $owned = (int) ($db->one('SELECT COUNT(DISTINCT path) AS n FROM author_images WHERE owner_id = ? AND path IN (SELECT value FROM json_each(?)) AND path NOT IN (SELECT path FROM takedown_requests WHERE status = \'suspended\')',
             [$userId, json_encode($wanted, JSON_THROW_ON_ERROR)])['n'] ?? 0);
         return $owned === count($wanted) ? null : 'chapter.err_image_library';
     }

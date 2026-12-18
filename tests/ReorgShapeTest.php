@@ -99,8 +99,9 @@ final class ReorgShapeTest extends TestCase
         // 41 since the invite-code surface, 40 since recommendations;
         // 60 since the colors and layout editor (Look);
         // 61 since Tagqueue joined (the owner's tag suggestion queue);
-        // 62 since Authorimages joined (author image uploads for chapters).
-        $this->assertCount(62, $features, 'exactly 62 feature folders expected');
+        // 62 since Authorimages joined (author image uploads for chapters);
+        // 63 since Takedown joined (the public image takedown form).
+        $this->assertCount(63, $features, 'exactly 63 feature folders expected');
     }
 
     public function test_no_test_files_outside_the_tests_directory(): void

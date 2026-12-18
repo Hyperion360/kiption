@@ -5,8 +5,8 @@
   <p class="lede"><?= \App\Lang::t('queue.intro') ?></p>
   <p class="queue-keys" data-js-module="queue-keys" hidden aria-label="<?= $this->e(\App\Lang::t('queue.keys_aria')) ?>"><kbd>J</kbd><kbd>K</kbd> <?= \App\Lang::t('queue.key_move') ?> <kbd>A</kbd> <?= \App\Lang::t('queue.key_approve') ?> <kbd>R</kbd> <?= \App\Lang::t('queue.key_remove') ?></p>
   <?php
-  $groups = ['stories' => [], 'chapters' => [], 'members' => [], 'reports' => []];
-  $kinds = ['story' => 'stories', 'chapter' => 'chapters', 'member' => 'members', 'report' => 'reports'];
+  $groups = ['takedowns' => [], 'stories' => [], 'chapters' => [], 'members' => [], 'reports' => []];
+  $kinds = ['1takedown' => 'takedowns', 'story' => 'stories', 'chapter' => 'chapters', 'member' => 'members', 'report' => 'reports'];
   foreach ($rows as $r) { if ($r['k'] !== '0gate') $groups[$kinds[$r['k']]][] = $r; }
   // The tab asked for, else the first one with something waiting.
   if (!isset($groups[$tab])) {
@@ -35,6 +35,7 @@
   $name = fn (array $r): string => match ($r['k']) {
       'chapter' => $r['b'] !== '' ? $r['b'] : \App\Lang::t('story.untitled'),
       'report' => mb_strimwidth((string) $r['b'], 0, 60, '...'),
+      '1takedown' => basename((string) $r['b']),
       'member' => trim((string) $r['b']) !== '' ? (string) $r['b'] : \App\Lang::t('adminmembers.no_penname'),
       default => (string) $r['b'],
   };
@@ -130,6 +131,22 @@
           </form>
         </details>
         <a class="queue-open" href="/story/view/<?= $this->e($r['c']) ?>"><?= \App\Lang::t('queue.open_story') ?></a>
+      </div>
+      <?php elseif ($r['k'] === '1takedown'): ?>
+      <p class="queue-what"><?= \App\Lang::t('queue.takedown_intro') ?></p>
+      <h3><?= \App\Lang::t('queue.takedown_image') ?></h3>
+      <p><img src="/queue/image/<?= (int) $r['a'] ?>" alt="" loading="lazy" style="max-width: 100%; max-height: 24rem"></p>
+      <dl class="queue-stats">
+        <div><dt><?= \App\Lang::t('queue.takedown_from') ?></dt><dd><?= $this->e((string) $r['c']) ?> (<?= $this->e((string) $r['d']) ?>)</dd></div>
+        <div><dt><?= \App\Lang::t('queue.takedown_signature') ?></dt><dd><?= $this->e((string) $r['g']) ?></dd></div>
+      </dl>
+      <div class="queue-actions">
+        <form method="post" action="/queue/takedown/<?= (int) $r['a'] ?>/restore" class="inline">
+          <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="btn-primary"><?= \App\Lang::t('queue.takedown_restore') ?></button>
+        </form>
+        <form method="post" action="/queue/takedown/<?= (int) $r['a'] ?>/uphold" class="inline">
+          <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="btn-danger"><?= \App\Lang::t('queue.takedown_uphold') ?></button>
+        </form>
       </div>
       <?php elseif ($r['k'] === 'member'): ?>
       <p class="queue-what"><?= $this->e($r['c']) ?></p>
