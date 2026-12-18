@@ -6,8 +6,8 @@
 <?php if (!empty($error)): ?><p class="error" role="alert"><?= \App\Lang::t($error) ?></p><?php endif; ?>
 <form method="post" action="/takedown">
   <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
-  <label><?= \App\Lang::t('takedown.url') ?> <input type="url" name="url" required maxlength="2000" placeholder="https://" value="<?= $this->e($old['url'] ?? '') ?>"></label>
-  <p class="hint"><?= \App\Lang::t('takedown.url_help') ?></p>
+  <label><?= \App\Lang::t('takedown.url') ?> <input type="url" name="url" aria-describedby="takedown-url-help" required maxlength="2000" placeholder="https://" value="<?= $this->e($old['url'] ?? '') ?>"></label>
+  <p class="hint" id="takedown-url-help"><?= \App\Lang::t('takedown.url_help') ?></p>
   <label><?= \App\Lang::t('takedown.name') ?> <input type="text" name="name" required maxlength="100" value="<?= $this->e($old['name'] ?? '') ?>"></label>
   <label><?= \App\Lang::t('takedown.email') ?> <input type="email" name="email" required maxlength="254" value="<?= $this->e($old['email'] ?? '') ?>"></label>
   <label><?= \App\Lang::t('takedown.signature') ?> <input type="text" name="signature" required maxlength="150" autocomplete="off" value="<?= $this->e($old['signature'] ?? '') ?>"></label>
