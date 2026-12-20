@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "kip/framework",
-            "version": "v0.8.0",
+            "version": "v0.8.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Hyperion360/kip.git",
-                "reference": "e3a21053e7b933687468326b3039e02501ffe4e3"
+                "reference": "901043b63e689d02c156e10ef155478581af15ca"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Hyperion360/kip/zipball/e3a21053e7b933687468326b3039e02501ffe4e3",
-                "reference": "e3a21053e7b933687468326b3039e02501ffe4e3",
+                "url": "https://api.github.com/repos/Hyperion360/kip/zipball/901043b63e689d02c156e10ef155478581af15ca",
+                "reference": "901043b63e689d02c156e10ef155478581af15ca",
                 "shasum": ""
             },
             "require": {
@@ -25,13 +25,13 @@
                 "php": ">=8.3"
             },
             "require-dev": {
-                "phpstan/phpstan": "^2.2",
+                "phpstan/phpstan": "^2.4",
                 "phpunit/phpunit": "^11"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.5.x-dev"
+                    "dev-main": "0.8.x-dev"
                 }
             },
             "autoload": {
@@ -74,7 +74,7 @@
                 "issues": "https://github.com/Hyperion360/kip/issues",
                 "source": "https://github.com/Hyperion360/kip"
             },
-            "time": "2026-12-07T16:51:31+00:00"
+            "time": "2026-12-19T16:31:01+00:00"
         }
     ],
     "packages-dev": [
