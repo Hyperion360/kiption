@@ -4,6 +4,74 @@ All notable changes to Kiption are documented here. Formats follow Keep a Change
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+### Added
+- Authors can add pictures to chapters. The site owner turns on "Chapter images" in Settings, and then the chapter editor can upload PNG, JPEG, WebP, and GIF files up to 2 MiB each to the author's own library. Readers see the pictures on the web; downloads and feeds show the description text instead.
+- The chapter editor saves over a retry-safe request, so a dropped connection never creates a second copy of a chapter.
+- Every install ships a short, editable /cloud page ("Want Kiption hosted for you?") with a link to the hosted service. The link target is the `cloud_url` setting. Edit it, hide it from search engines, or delete it like any page; a deleted page is not brought back.
+- Word (.doc) joins HTML and EPUB as a whole-work download format (the same standalone document served under Word headers).
+- Word-count browse chips now cover the whole range: Under 10k, 10k to 50k, Over 50k (plus the existing complete/in-progress filters).
+- Series covers: owners and admins upload a cover image on the series edit form (the story-cover validation chain: PNG/JPG/WEBP/GIF, max 2 MiB); the series page renders it, the admin image library refuses deletion of in-use files, and EPUB-style purges keep the cached series page fresh.
+- `import:epub` takes `--unvalidated`: the story and its chapters stay hidden until an admin approves them.
+- A Project Gutenberg EPUB now imports as a clean book. The license text, the title page, and the table of contents are left out, and chapters follow the book's own chapter headings even when the file packs several chapters together or cuts one in half.
+- Site owners can now change the look of the archive. A new "Colors and Layout" page in the admin menu lets you pick an accent, background, and text color, and choose a reading width, text size, density, and header style. A night palette is worked out from your colors, and a preview shows both before you save.
+- Colors that would make text hard to read are refused with a plain message that shows the contrast.
+- A Reset to Default button returns the built-in look.
+- Owners can write the welcome, help, rules, terms and notice messages, set footer links and a share picture, switch on a maintenance page, block spam words, and reach every owner screen from one Manage page.
+- Members can sign in from a one-time emailed link ("Email me a sign-in link" on the login page). The link works once, for 30 minutes, and opens a page with a Sign in button, so mail scanners that open links can't use it up. An expired or used link offers a new one.
+- `bin/kip auth:link <email> [--hours=1..168]` mints a sign-in link for a member, to paste into a support reply.
+- Site owners can now edit the words the archive shows. A new "Site text" page in the admin menu lists every interface string by group, with search. Change a string, save, and the new wording appears everywhere it is used.
+- Owners can add languages, translate them in the same editor, and export or import a language as a JSON file.
+- Site settings has a new default language choice, used for visitors who have not picked one.
+- Text with markup, or with a placeholder missing or added, is rejected with a plain message before it is saved.
+- A public `/takedown` form for copyright and content complaints. The reporter gives the address of the image, and the image comes down at once and waits in the moderation queue's Takedowns tab until a moderator restores or removes it. The terms, privacy, DMCA and content policy pages are rewritten, with placeholders for the operator's own contact details.
+
+### Changed
+- The admin menu folds: only the group you are in stays open, and a folded group shows how many things are waiting inside it.
+- The admin home lists what is waiting, one row per kind of work, each with its own button.
+- The review queue shows one tab at a time with a list and a detail pane. Remove opens its reason in place, with ready-made reasons to pick from.
+- The member list has filters with counts, searches by email as well as pen name, and sets a role from a select. Each account shows one plain status, and Lock and Delete sit in a small menu.
+- Deleting a member shows the facts first, then what happens to their stories.
+- The /cloud page renders a full landing layout (page nav, hero, feature blocks, offer, plans, FAQ, close) only when the gitignored marketing config carries a landing array. All copy, links, and prices come from that file.
+- The one-line description reads "An open source fiction archive, built with Kip."
+- The search page is wider, with the filters set beside the results on the page instead of in a box, a larger matching-stories heading, and square filter chips.
+- The header search field keeps its text and the slash hint inside the field at the drawn size.
+- Admin screens use a smaller page heading with no rule under it, and text screens use more of the width beside the sidebar. On the Archive Admin home, each waiting row's button is the filled button.
+- On the hosting page, the launch offer band runs the full width of the window, the questions sit beside their heading on a wide screen, and the closing call sits on the page with a rule above it.
+- The footer links Reading Lists and Contact Form now use headline case.
+- Chapter images can now be up to 10 MiB. Kiption stores them as WebP of at most 2 MiB when `php-gd` is installed, and refuses images over 2 MiB when it is not. Self-hosters should set `upload_max_filesize = 12M` and `post_max_size = 14M`; INSTALL.md has the details.
+- When chapter images are off, the editor now tells administrators to turn on Allow Images in Chapters under Settings, Stories, and tells authors that the administrator has not turned images on.
+- The framework pin moves to kip v0.8.0. The jobs-claim index and retry changes do not apply, since Kiption does not use the framework job queue, and the full suite passes unchanged.
+- Each row in the review queue says how long ago it was sent, who wrote it, how long it is and what is known about the author. A line of keyboard hints (J and K to move, A to approve, R to remove) shows when scripts are on, and the keys never fire while you type.
+- The queue's detail pane shows the author's history in three figures and links to the whole story. Remove opens a reason panel with ready-made reasons to pick from and a box to edit the words.
+- Deleting a member opens a card that names who is going, lists their email, stories, open reports and join date, and offers the two choices for their stories as cards. The red button says who it deletes.
+- The account menu shows how many messages are new beside Messages. On phones, the Inbox tile says how many are new, the Settings tile says what it holds, and the Read list for members is short, with the rest under a More line.
+- The framework pin moves to kip v0.5.1 and the rate_limit config collapses from 33 explicit prefixes to the differentiated budgets plus the '*' fallback (10/min: auth, report, warning, images; 20/min: messages, account, user, challenges; 60/min: notifications, wrangling, adminstories; everything else 30/min), so a new POST-bearing segment is throttled without a config edit
+- The search filters now show Status as a three-part control with counts, put each count on the right of its row, fold extra categories under Show More, and add a tag finder with click-to-cycle tag chips. Without scripting the plain include and leave-out checkboxes still work.
+- Search results have a Best Match and Recently Updated toggle, and the phone filter sheet shows how many stories Apply will show.
+- On the hosting page, the first question starts open and the recommended plan is outlined with its badge at the right.
+- Error messages such as "Page not found" and form validation notes now come from the language pack, so they can be edited and translated like the rest.
+- The framework pin moves to kip v0.8.1. The admin form now accepts empty optional fields on tables with `NOT NULL` columns instead of failing on save, and the admin table list leaves out virtual tables and their shadow tables.
+
+### Fixed
+- The archive's own name, set on Site settings, now shows in the header, the footer, the home page heading and the reader bar. Before, those spots always said "Kiption", and only the browser tab used the saved name.
+- The home page tagline now reads "Original stories and fan fiction, read a chapter at a time or all at once." instead of naming only original fiction.
+- A line that ends in two spaces now keeps its line break when a chapter is shown, so poems, songs, and addresses no longer run together into one paragraph.
+- Imported verse keeps one line per line. A line break followed by the file's own line ending used to become a paragraph break, and stacked spacer breaks became a run of empty paragraphs.
+- An EPUB with many small files no longer runs out of memory during import.
+- Imported italics and bold that run over a wrapped line or a line break now show as italics and bold, not as stray asterisks. An asterisk or underscore in the prose itself, such as a row of stars between scenes, stays as written.
+- No mail is sent to a placeholder address (one under the reserved `.invalid` domain). A password reset or sign-in link asked for such an account answers as usual and sends nothing.
+- EPUB import: verse set one `div` per line (Project Gutenberg's Beowulf) keeps its lines instead of running them together. Verse line numbers are dropped, and a marginal note becomes a short italic paragraph.
+- EPUB import: the stray "Original" link left under a removed Project Gutenberg picture is dropped.
+- Import: spaces before a line end in the source file no longer turn into a line break.
+- Import: a book's name printed again at the foot of a chapter's file no longer closes the chapter.
+- Using a sign-in link, or finishing a password reset, now verifies the member's email. Someone who never got the verification mail is no longer stuck at "Please verify your email first."
+- In the formatted chapter editor, the mode button no longer does nothing on a chapter it cannot show as formatted text or would have to rewrite, such as one with a * * * scene break. It now says why, and offers to convert the chapter when that is possible.
+- The formatted chapter editor now follows the site theme. With Night chosen on a computer set to light mode, the chapter text was dark gray on a near-black page and almost impossible to read. The editor also uses its full width again instead of a narrow column.
+- Form fields have a clearer edge in every theme, and placeholder text is easier to read on Sepia and Night. Custom site colors get the same: the field edge and placeholder text are worked out from the chosen colors, so they stay readable even when the text color is only just dark enough to pass, and the Colors and Layout preview now shows a sample field.
+- On phones, the header logo, the menu's theme buttons, the search Filters link, the member list controls and the hosting page's top links are now easier to tap. A signed-in member's phone header no longer scrolls sideways by a pixel.
+
 ## [0.3.0] - 2026-10-25
 
 ### Added
