@@ -119,14 +119,17 @@ final class AdminToolsTest extends TestCase
     public function test_every_table_s_create_form_saves_or_explains_with_only_required_fields(): void
     {
         $admin = $this->client($this->adminId(), sqlAdmin: true);
-        // ordinary tables only: a virtual table (full-text search) and its shadow tables are SQLite's to write
+        // every table SQLite knows (sqlite_master, not pragma_table_list, which needs 3.37); the panel answers 404
+        // for the ones it does not offer, such as a full-text index and the tables SQLite keeps for it
         $tables = array_column($this->db()->all(
-            "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"), 'name');
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"), 'name');
         $this->assertNotEmpty($tables);
         $failures = [];
+        $checked = 0;
         foreach ($tables as $table) {
             $form = $admin->get('/admin/create/' . $table);
             if ($form->status !== 200) continue; // a table the panel does not offer
+            $checked++;
             preg_match_all('/<(input|textarea)\b([^>]*)>/', $form->body, $tags, PREG_SET_ORDER);
             $data = [];
             foreach ($tags as [, , $attrs]) {
@@ -143,6 +146,7 @@ final class AdminToolsTest extends TestCase
             $res = $admin->postWithToken('/admin/store/' . $table, $data);
             if (!in_array($res->status, [302, 422], true)) $failures[] = "{$table}: {$res->status}";
         }
+        $this->assertGreaterThan(10, $checked, 'the panel must offer the app tables');
         $this->assertSame([], $failures, 'a create with only the required fields filled must not be a 500');
     }
 
