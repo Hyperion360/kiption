@@ -80,9 +80,9 @@ final class AdminToolsTest extends TestCase
         return $this->moderatorUserId;
     }
 
-    private function client(?int $as = null): TestClient
+    private function client(?int $as = null, bool $sqlAdmin = false): TestClient
     {
-        $this->app = new App([
+        $this->app = new App(($sqlAdmin ? ['admin' => ['enabled' => true]] : []) + [
             'app_dir' => dirname(__DIR__) . '/app',
             'env' => 'prod',
             'views' => dirname(__DIR__) . '/app/views',
@@ -95,6 +95,55 @@ final class AdminToolsTest extends TestCase
         ]);
         $client = new TestClient($this->app);
         return $as === null ? $client : $client->actingAs($as);
+    }
+
+    /** Issue #3: a new categories row with only the required fields filled
+     *  saves. description is NOT NULL DEFAULT '', so a blank field must be
+     *  left to the default, not sent as NULL (which was a 500). */
+    public function test_the_sql_admin_saves_a_new_row_with_its_optional_fields_blank(): void
+    {
+        $admin = $this->client($this->adminId(), sqlAdmin: true);
+        $res = $admin->postWithToken('/admin/store/categories', [
+            'name' => 'Issue Three', 'slug' => 'issue-three',
+            'parent_id' => '', 'description' => '', 'position' => '',
+        ]);
+        $this->assertSame(302, $res->status, 'the admin store answered ' . $res->status . ': ' . substr($res->body, 0, 300));
+        $row = $this->db()->one("SELECT description, locked, position FROM categories WHERE slug = 'issue-three'");
+        $this->assertSame(['description' => '', 'locked' => 0, 'position' => 0], $row);
+    }
+
+    /** Issue #3 said "quite a lot of tables": for every table the SQL admin
+     *  lists, fill in only the fields its create form marks required and save.
+     *  Each save either lands (302) or is a 422 that names the problem, such
+     *  as a foreign key with no parent row; none is a 500. */
+    public function test_every_table_s_create_form_saves_or_explains_with_only_required_fields(): void
+    {
+        $admin = $this->client($this->adminId(), sqlAdmin: true);
+        // ordinary tables only: a virtual table (full-text search) and its shadow tables are SQLite's to write
+        $tables = array_column($this->db()->all(
+            "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"), 'name');
+        $this->assertNotEmpty($tables);
+        $failures = [];
+        foreach ($tables as $table) {
+            $form = $admin->get('/admin/create/' . $table);
+            if ($form->status !== 200) continue; // a table the panel does not offer
+            preg_match_all('/<(input|textarea)\b([^>]*)>/', $form->body, $tags, PREG_SET_ORDER);
+            $data = [];
+            foreach ($tags as [, , $attrs]) {
+                if (!preg_match('/\bname="([^"]+)"/', $attrs, $n) || $n[1] === '_token') continue;
+                $name = html_entity_decode($n[1]);
+                if (!preg_match('/\brequired\b/', $attrs)) { $data[$name] = ''; continue; }
+                $data[$name] = match (true) {
+                    str_contains($attrs, 'type="number"') => '1',
+                    str_ends_with($name, '_at') => date('c'),
+                    $name === 'password_hash' => 'password123',
+                    default => 'issue3-' . $table . '-' . $name,
+                };
+            }
+            $res = $admin->postWithToken('/admin/store/' . $table, $data);
+            if (!in_array($res->status, [302, 422], true)) $failures[] = "{$table}: {$res->status}";
+        }
+        $this->assertSame([], $failures, 'a create with only the required fields filled must not be a 500');
     }
 
     public function test_the_last_admin_cannot_be_demoted(): void
