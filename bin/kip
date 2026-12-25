@@ -529,6 +529,20 @@ match ($argv[1] ?? 'help') {
             $counts['failed']);
         exit($counts['failed'] > 0 ? 1 : 0);
     })(),
+    'import:otwarchive' => (function () use ($config, $argv) {
+        if (count($argv) !== 4 || !in_array($argv[3], ['--dry-run', '--commit'], true)) {
+            fwrite(STDERR, "Usage: kip import:otwarchive <bundle.tar.gz> (--dry-run|--commit)\n");
+            exit(1);
+        }
+        try {
+            $db = new Kip\Database($config['db']['dsn']);
+            $bundle = new \App\Import\BundleReader($argv[2]);
+            echo (new \App\Import\OtwArchiveImport($db, $bundle, substr($argv[3], 2), $config))->run();
+        } catch (\Throwable $e) {
+            fwrite(STDERR, $e->getMessage() . "\n");
+            exit(1);
+        }
+    })(),
     'import:fictioneer' => (function () use ($config, $argv) {
         // a near-cap 1 GiB payload busts the 128M CLI limit mid-stream: 512M holds it
         ini_set('memory_limit', '512M');
@@ -680,5 +694,5 @@ match ($argv[1] ?? 'help') {
         $mailed = \App\MassMail::send($mailer, $recipients, $subject, $body);
         echo "mailed {$mailed}\n";
     })(),
-default => print("Usage: kip [migrate|rollback|serve|logs|logs:prune|doctor [--json]|version [--check]|backup|words:recount|pages:build|pages:prune|text:compile|look:compile|cache:clear|robots|storage:reconcile|digest:send|release:due [--mail-log=<path>]|import:token|import:efiction <bundle.tar.gz> (--dry-run|--commit)|import:epub <book.epub|directory> (--dry-run|--commit) [--author=<penname>|--author-id=<id>] [--unvalidated]|import:fictioneer <export.xml|export.xml.gz> (--dry-run|--commit) [--owner=<penname|id>]|mail:users <subject> <body> (--dry-run|--commit) [--template=<name>] [--mail-log=<path>]|db:seed [--force]|db:blank|db:demo [--force]|user:create <email> [password] [--admin]|auth:link <email> [--hours=1..168]]\n"),
+default => print("Usage: kip [migrate|rollback|serve|logs|logs:prune|doctor [--json]|version [--check]|backup|words:recount|pages:build|pages:prune|text:compile|look:compile|cache:clear|robots|storage:reconcile|digest:send|release:due [--mail-log=<path>]|import:token|import:efiction <bundle.tar.gz> (--dry-run|--commit)|import:epub <book.epub|directory> (--dry-run|--commit) [--author=<penname>|--author-id=<id>] [--unvalidated]|import:otwarchive <bundle.tar.gz> (--dry-run|--commit)|import:fictioneer <export.xml|export.xml.gz> (--dry-run|--commit) [--owner=<penname|id>]|mail:users <subject> <body> (--dry-run|--commit) [--template=<name>] [--mail-log=<path>]|db:seed [--force]|db:blank|db:demo [--force]|user:create <email> [password] [--admin]|auth:link <email> [--hours=1..168]]\n"),
 };

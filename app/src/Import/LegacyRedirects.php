@@ -129,6 +129,31 @@ final class LegacyRedirects
     {
         if ($request->method !== 'GET') return null;
         $path = '/' . trim($request->path, '/');
+        // OTW Archive display options never change the target. Check
+        // visibility again here because moderation can change after import.
+        if (preg_match('#^/works/\d+(?:/chapters/(\d+))?$#D', $path, $match)) {
+            $slug = $db->one("SELECT s.slug FROM legacy_urls l JOIN stories s ON s.id = l.target_id
+                WHERE l.legacy_path = ? AND l.params = '' AND l.target_type = 'story'
+                AND s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0
+                AND (? IS NULL OR EXISTS (SELECT 1 FROM import_map m JOIN chapters c ON c.id = m.new_id
+                    WHERE m.legacy_table = 'otw_chapter' AND m.legacy_id = ? AND c.story_id = s.id AND c.validated = 1))",
+                [$path, $match[1] ?? null, $match[1] ?? null])['slug'] ?? null;
+            return $slug === null ? null : '/story/view/' . $slug;
+        }
+        if (preg_match('#^/users/[^/]+(?:/pseuds/[^/]+)?$#D', $path)) {
+            $slug = $db->one("SELECT u.profile_slug FROM legacy_urls l JOIN users u ON u.id = l.target_id
+                WHERE l.legacy_path = ? AND l.params = '' AND l.target_type = 'user'
+                AND u.is_locked = 0 AND u.penname IS NOT NULL", [$path])['profile_slug'] ?? null;
+            return $slug === null ? null : '/user/view/' . $slug;
+        }
+        if (preg_match('#^/series/\d+$#D', $path)) {
+            $slug = $db->one("SELECT se.slug FROM legacy_urls l JOIN series se ON se.id = l.target_id
+                WHERE l.legacy_path = ? AND l.params = '' AND l.target_type = 'series'
+                AND EXISTS (SELECT 1 FROM series_items i JOIN stories s ON s.id = i.story_id
+                    WHERE i.series_id = se.id AND i.confirmed = 1 AND s.validated = 1
+                    AND s.deleted_at IS NULL AND s.is_restricted = 0)", [$path])['slug'] ?? null;
+            return $slug === null ? null : '/series/view/' . $slug;
+        }
         $row = null;
         if ($request->get === []) {
             $row = $db->one('SELECT target_type, target_id FROM legacy_urls WHERE legacy_path = ? AND params = ?', [$path, '']);

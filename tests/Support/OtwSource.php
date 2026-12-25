@@ -7,7 +7,7 @@ final class OtwSource
 {
     private const TABLES = [
         'users' => 'id, email, login, confirmed_at, encrypted_password, password_salt, suspended, banned, suspended_until, created_at, reset_password_token, current_sign_in_ip',
-        'pseuds' => 'id, user_id, name, is_default',
+        'pseuds' => 'id, user_id, name, is_default, icon_file_name',
         'profiles' => 'id, user_id, about_me',
         'languages' => 'id, short',
         'works' => 'id, title, summary, notes, endnotes, language_id, created_at, revised_at, posted, hidden_by_admin, restricted, complete, in_anon_collection, in_unrevealed_collection, spam, ip_address',
@@ -22,7 +22,8 @@ final class OtwSource
         'kudos' => 'id, commentable_id, commentable_type, user_id, ip_address, created_at',
         'bookmarks' => 'id, bookmarkable_type, bookmarkable_id, pseud_id, bookmarker_notes, private, hidden_by_admin, created_at',
         'admin_posts' => 'id, title, content, created_at, translated_post_id',
-        'collections' => 'id', 'skins' => 'id', 'subscriptions' => 'id', 'gifts' => 'id',
+        'collections' => 'id, icon_file_name', 'skins' => 'id, icon_file_name',
+        'gift_exchanges' => 'id', 'inbox_comments' => 'id', 'subscriptions' => 'id', 'gifts' => 'id',
     ];
 
     private const DEFAULTS = [

@@ -364,9 +364,14 @@ final class OtwArchiveExporter
     private function notCarried(): array
     {
         $out = [];
-        foreach (['collections' => 'collections', 'gift exchanges and gifts' => 'gifts', 'work skins' => 'skins',
+        foreach (['collections' => 'collections', 'gift exchanges' => 'gift_exchanges', 'gifts' => 'gifts',
+                  'inbox messages' => 'inbox_comments', 'skins' => 'skins',
                   'subscriptions' => 'subscriptions'] as $label => $table) {
             try { $out[$label] = $this->total("SELECT COUNT(*) FROM `{$table}`"); } catch (\PDOException) {}
+        }
+        $out['icons'] = 0;
+        foreach (['pseuds', 'collections', 'skins'] as $table) {
+            $out['icons'] += $this->total("SELECT COUNT(*) FROM `{$table}` WHERE `icon_file_name` IS NOT NULL AND `icon_file_name` <> ''");
         }
         $out['private or admin-hidden bookmarks'] = $this->total('SELECT COUNT(*) FROM `bookmarks` WHERE `private` = 1 OR `hidden_by_admin` = 1');
         $out['spam works'] = $this->total('SELECT COUNT(*) FROM `works` WHERE `spam` = 1');
