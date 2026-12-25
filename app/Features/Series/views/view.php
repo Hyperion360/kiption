@@ -49,7 +49,7 @@
       </li>
     <?php endforeach; ?>
   </ol>
-  <?php if ($loggedIn && !$isOwner && in_array($series['membership'], ['open', 'moderated'], true) && !\App\ReadOnlyMode::locked()): ?>
+  <?php if ($loggedIn && ($isOwner || $isAdmin || in_array($series['membership'], ['open', 'moderated'], true)) && !\App\ReadOnlyMode::locked()): ?>
     <form method="post" action="/series/add/<?= $this->e($series['slug']) ?>">
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
       <label><?= \App\Lang::t('series.story_slug') ?> <input name="story_slug" required maxlength="60" placeholder="<?= $this->e(\App\Lang::t('series.slug_placeholder')) ?>"></label>
