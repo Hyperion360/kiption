@@ -121,6 +121,20 @@ final class SeriesTest extends TestCase
         $this->assertStringContainsString('Add Your Story', $member->get('/series/view/down-the-rabbit-hole')->body); // open series
     }
 
+    /** The repository always let the owner and an admin add a story, closed
+     *  series included, but the page offered the form only to other members. */
+    public function test_owner_and_admin_get_the_add_form_even_on_a_closed_series(): void
+    {
+        $this->db->query("UPDATE series SET membership = 'closed' WHERE slug = 'down-the-rabbit-hole'");
+        $url = '/series/view/down-the-rabbit-hole';
+        $form = 'action="/series/add/down-the-rabbit-hole"';
+        $owner = (int) $this->db->one("SELECT owner_id FROM series WHERE slug = 'down-the-rabbit-hole'")['owner_id'];
+        $this->assertStringContainsString($form, $this->client($owner)->get($url)->body);
+        $this->assertStringContainsString($form, $this->client($this->makeAdmin('seriesadmin'))->get($url)->body);
+        $this->assertStringNotContainsString($form, $this->client($this->memberId())->get($url)->body);
+        $this->assertStringNotContainsString($form, $this->client()->get($url)->body);
+    }
+
     public function test_story_view_links_its_series(): void
     {
         $body = $this->client()->get('/story/view/the-rabbit-hole')->body;
