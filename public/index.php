@@ -217,6 +217,12 @@ if (($closed = \App\Maintenance::gate($config, $request, $session)) !== null) {
     exit;
 }
 $app = new Kip\App($config, $session);
+// The owner's read-only switch: everyone but an admin may read, not change.
+if (($refused = \App\ReadOnlyMode::gate($config, $request, $session, $app)) !== null) {
+    $refused->withHeader('Cache-Control', 'private, no-store')->send();
+    ob_end_flush();
+    exit;
+}
 $response = $app->handle($request);
 // Fictioneer legacy paths: only a routed 404 pays the consult (one indexed
 // lookup). Every clean page and every static-cache HIT is untouched.

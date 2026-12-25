@@ -9,7 +9,7 @@
     | <?= $this->e(\App\Dates::format((string) $challenge['created_at'])) ?>
   </p>
   <?php if ($challenge['summary'] !== ''): ?><p><?= $this->e($challenge['summary']) ?></p><?php endif; ?>
-  <?php if ($loggedIn && $isOwner): ?><p><a href="/challenges/edit/<?= $this->e($challenge['slug']) ?>"><?= \App\Lang::t('challenges.edit') ?></a></p><?php endif; ?>
+  <?php if ($loggedIn && $isOwner && !\App\ReadOnlyMode::locked()): ?><p><a href="/challenges/edit/<?= $this->e($challenge['slug']) ?>"><?= \App\Lang::t('challenges.edit') ?></a></p><?php endif; ?>
 
   <h2><?= \App\Lang::t('challenges.prompts_heading') ?></h2>
   <?php if ($challenge['prompts'] === []): ?>
@@ -36,7 +36,7 @@
           | <?= \App\Lang::t('story.updated', ['date' => $this->e(\App\Dates::format((string) $it['updated_at']))]) ?>)
         </span>
         <?php if ((int) $it['confirmed'] === 0): ?><span class="badge"><?= \App\Lang::t('challenges.pending') ?></span><?php endif; ?>
-        <?php if ($isOwner || $isAdmin): ?>
+        <?php if (($isOwner || $isAdmin) && !\App\ReadOnlyMode::locked()): ?>
           <?php if ((int) $it['confirmed'] === 0): ?>
             <form method="post" action="/challenges/confirm/<?= $this->e($challenge['slug']) ?>/<?= (int) $it['item_id'] ?>" class="inline">
               <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
@@ -53,7 +53,7 @@
   </ol>
   <?php endif; ?>
 
-  <?php if ($loggedIn && in_array($challenge['membership'], ['open', 'moderated'], true)): ?>
+  <?php if ($loggedIn && in_array($challenge['membership'], ['open', 'moderated'], true) && !\App\ReadOnlyMode::locked()): ?>
     <form method="post" action="/challenges/join/<?= $this->e($challenge['slug']) ?>">
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
       <label><?= \App\Lang::t('challenges.story_slug') ?> <input name="story_slug" required maxlength="60" placeholder="<?= $this->e(\App\Lang::t('challenges.slug_placeholder')) ?>"></label>

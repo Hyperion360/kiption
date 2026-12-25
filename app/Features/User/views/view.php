@@ -59,10 +59,10 @@
     <?php endforeach; ?>
   </nav>
   <?php endif; ?>
-  <?php if ($loggedIn && \App\Features::on('contact') && (int) $profile['id'] !== $me): ?>
+  <?php if ($loggedIn && \App\Features::on('contact') && (int) $profile['id'] !== $me && !\App\ReadOnlyMode::locked()): ?>
   <p class="chapter-meta profile-contact"><a href="/user/contact/<?= $this->e($slug) ?>"><?= \App\Lang::t('user.contact_tab') ?></a></p>
   <?php endif; ?>
-  <?php if ($loggedIn && \App\Features::on('mute') && (int) $profile['id'] !== $me): ?>
+  <?php if ($loggedIn && \App\Features::on('mute') && (int) $profile['id'] !== $me && !\App\ReadOnlyMode::locked()): ?>
   <form method="post" action="/mute/add/<?= $this->e($slug) ?>" class="inline">
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
     <button type="submit" aria-label="<?= $this->e(\App\Lang::t('user.mute_button_aria', ['name' => $profile['penname']])) ?>"><?= \App\Lang::t('mute.button') ?></button>

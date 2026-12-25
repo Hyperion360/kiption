@@ -9,7 +9,8 @@
      $bmAction = '/reader/' . ($bookmarked ? 'bookmarkremove' : 'bookmarkadd') . '/' . $this->e($story['slug']) . '/' . (int) $position;
      $bmLabel = \App\Lang::t($bookmarked ? 'reader.bookmark_saved' : 'reader.bookmark');
      $bmIcon = '<span class="bar-top"><svg class="bar-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-3.5L7 20Z"/></svg></span>'; ?>
-<?php if (empty($member) && $variant === 'rt'): ?>
+<?php if (\App\ReadOnlyMode::locked()): ?>
+<?php elseif (empty($member) && $variant === 'rt'): ?>
 <a class="rt-ctl" href="/auth/login"><span class="ctl-ribbon" aria-hidden="true"></span><?= \App\Lang::t('reader.bookmark') ?></a>
 <?php elseif (empty($member)): ?>
     <a class="bar-item" href="/auth/login" aria-label="<?= $this->e(\App\Lang::t('reader.bookmark')) ?>">

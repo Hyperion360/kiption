@@ -41,12 +41,12 @@ $roots = array_values(array_filter($rows, static fn (array $r): bool => $r['pare
            route so a reply lands in whatever thread owns its root. */ ?>
         <?php if (!empty($csrf)): ?>
           <div class="review-tools">
-          <details class="report-disclosure"><summary><?= \App\Lang::t('story.reply') ?></summary>
+          <?php if (!\App\ReadOnlyMode::locked()): ?><details class="report-disclosure"><summary><?= \App\Lang::t('story.reply') ?></summary>
           <form method="post" action="/review/reply/<?= (int) $r['id'] ?>" class="inline">
             <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
             <input name="body" required maxlength="5000" placeholder="<?= $this->e(\App\Lang::t('story.reply_placeholder')) ?>" aria-label="<?= $this->e(\App\Lang::t('story.reply_placeholder')) ?>">
             <button type="submit"><?= \App\Lang::t('story.reply') ?></button>
-          </form></details>
+          </form></details><?php endif; ?>
           <details class="report-disclosure"><summary><?= \App\Lang::t('story.report_short') ?></summary>
           <form method="post" action="/report/review/<?= (int) $r['id'] ?>" class="inline">
             <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
@@ -58,7 +58,8 @@ $roots = array_values(array_filter($rows, static fn (array $r): bool => $r['pare
       </article>
     <?php endforeach; ?>
   <?php endif; ?>
-  <?php if (!empty($csrf)): ?>
+  <?php if (\App\ReadOnlyMode::locked()): ?>
+  <?php elseif (!empty($csrf)): ?>
     <form class="form-card review-form" method="post" action="/review/addchapter/<?= $this->e($slug) ?>/<?= (int) $position ?>">
       <p class="form-card-title"><?= \App\Lang::t('review.post_comment') ?></p>
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">

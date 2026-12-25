@@ -43,10 +43,10 @@
     <span class="dots" aria-hidden="true"></span>
     <p><?= $this->e($endLabel) ?></p>
     <div class="chapter-end-actions">
-      <form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
+      <?php if (!\App\ReadOnlyMode::locked()): ?><form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
         <?php if (!empty($csrf)): ?><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><?php endif; ?>
         <button type="submit"><?= \App\Lang::t('story.leave_kudos') ?></button>
-      </form>
+      </form><?php endif; ?>
       <a href="/story/view/<?= $this->e($story['slug']) ?>#reviews"><?= \App\Lang::t('reader.review_link') ?></a>
     </div>
   </div>

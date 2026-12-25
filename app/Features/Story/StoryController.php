@@ -207,7 +207,7 @@ final class StoryController
             'pct_start' => $pctStart,
             'pct_end' => $pctEnd,
         ]);
-        if ($me !== 0) {
+        if ($me !== 0 && !\App\ReadOnlyMode::locked()) {
             try {
                 (new \App\Repositories\EngagementRepository($this->db))->recordProgress($me, (int) $story['id'], (int) $position);
             } catch (\Throwable) {

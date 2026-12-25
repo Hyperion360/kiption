@@ -70,7 +70,9 @@ $initial = $member && \App\SessionGuard::initial() !== '' ? \App\SessionGuard::i
 <?php if ($role === 'admin'): ?>
           <li><a href="/manage"><span><?= \App\Lang::t('nav.manage') ?></span><?php if ($waiting > 0): ?><b class="nav-waiting"><?= \App\Lang::t('nav.waiting', ['n' => $waiting]) ?></b><?php endif; ?></a></li>
 <?php endif; ?>
+<?php if (!\App\ReadOnlyMode::locked()): ?>
           <li><a href="/queue"><span><?= \App\Lang::t('nav.queue') ?></span><?php if ($role === 'moderator' && $waiting > 0): ?><b class="nav-waiting"><?= \App\Lang::t('nav.waiting', ['n' => $waiting]) ?></b><?php endif; ?></a></li>
+<?php endif; ?>
         </ul>
 <?php endif; ?>
 <?php if (!empty($csrf)): ?>

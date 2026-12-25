@@ -13,9 +13,9 @@
       </li>
     <?php endforeach; ?>
   </ul>
-  <form method="post" action="/messages/send/<?= $this->e($slug) ?>">
+  <?php if (!\App\ReadOnlyMode::locked()): ?><form method="post" action="/messages/send/<?= $this->e($slug) ?>">
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
     <label><?= \App\Lang::t('messages.body_label') ?> <textarea name="body" rows="6" maxlength="5000" required></textarea></label>
     <button type="submit"><?= \App\Lang::t('messages.reply') ?></button>
-  </form>
+  </form><?php endif; ?>
 </section>

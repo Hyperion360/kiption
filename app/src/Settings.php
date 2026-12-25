@@ -20,7 +20,7 @@ final class Settings
         'coauthors_on' => 'bool', 'series_on' => 'bool',
         'tag_policy' => 'oneof:off,suggest,free',
         'default_sort' => 'oneof:recent,alpha', 'profiles_public' => 'bool', 'uploads_on' => 'bool', 'chapter_images_on' => 'bool',
-        'footer_copyright' => 'label', 'footer_copyright_url' => 'link', 'footer_links' => 'links', 'og_image' => 'link', 'maintenance_on' => 'bool',
+        'footer_copyright' => 'label', 'footer_copyright_url' => 'link', 'footer_links' => 'links', 'og_image' => 'link', 'maintenance_on' => 'bool', 'read_only_on' => 'bool',
         'turnstile_site_key' => 'key:200', 'turnstile_secret' => 'key:200'];
 
     /** What each newer key means when no row exists (they have no config.php
@@ -59,7 +59,7 @@ final class Settings
     {
         $out = [];
         foreach (self::all() as $k => $v) {
-            if ($k === 'maintenance_on') { $out[$k] = ($v === '1'); continue; } // the owner's switch has no config.php key
+            if ($k === 'maintenance_on' || $k === 'read_only_on') { $out[$k] = ($v === '1'); continue; } // the owner's switches have no config.php key
             if (!\array_key_exists($k, self::KEYS)) continue; // never board-writable: the site administrator's cap keys stay config
             $current = $config[$k] ?? null;
             if ($current === null && !\in_array($k, ['skin'], true)) continue; // unknown keys stay config.php territory

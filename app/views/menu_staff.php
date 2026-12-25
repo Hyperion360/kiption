@@ -9,4 +9,6 @@ if ($menuRole !== 'admin' && $menuRole !== 'moderator') return; ?>
 <?php if ($menuRole === 'admin'): ?>
       <a href="/manage"><?= \App\Lang::t('nav.manage') ?></a>
 <?php endif; ?>
+<?php if (!\App\ReadOnlyMode::locked()): ?>
       <a href="/queue"><?= \App\Lang::t('nav.queue') ?></a>
+<?php endif; ?>

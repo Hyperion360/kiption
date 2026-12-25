@@ -4,7 +4,7 @@
 <section class="page">
   <header class="page-head">
     <h1><?= \App\Lang::t('notifications.heading') ?></h1>
-    <?php if ($unread > 0): /* the action exists only when there is something to mark */ ?>
+    <?php if ($unread > 0 && !\App\ReadOnlyMode::locked()): /* the action exists only when there is something to mark */ ?>
     <div class="page-actions">
       <form method="post" action="/notifications/read" class="inline">
         <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">

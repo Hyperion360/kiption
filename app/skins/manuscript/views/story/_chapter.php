@@ -49,10 +49,10 @@
     <span class="dots" aria-hidden="true"></span>
     <p><?= $this->e($unitEndLabel) ?></p>
     <div class="chapter-end-actions">
-      <form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
+      <?php if (!\App\ReadOnlyMode::locked()): ?><form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
         <?php if (!empty($csrf)): ?><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><?php endif; ?>
         <button type="submit"><?= \App\Lang::t('story.leave_kudos') ?></button>
-      </form>
+      </form><?php endif; ?>
       <a href="/story/view/<?= $this->e($story['slug']) ?>#reviews"><?= $this->e(\App\Lang::t('reader.review_link')) ?> · <?= (int) ($story['review_count'] ?? 0) ?></a>
     </div>
     <?php if ($next !== null):
@@ -65,7 +65,7 @@
     </div>
     <?php endif; ?>
   </div>
-  <template class="unit-state" data-position="<?= (int) $position ?>" data-prev="<?= isset($prev) && $prev !== null ? $this->e($readUrl((int) $prev)) : '' ?>" data-next="<?= $next !== null ? $this->e($readUrl((int) $next)) : '' ?>" data-focus-url="<?= $this->e($unitRead . '?focus=1') ?>" data-exit-focus="<?= $this->e($unitRead) ?>" data-text-url="<?= $this->e($unitRead . '#text') ?>" data-pct-focus="<?= $this->e(\App\Lang::t('story.chapter_of_pct', ['n' => (int) $position, 'm' => (int) $total, 'pct' => (int) $pct_start])) ?>" data-status="<?= $this->e(\App\Lang::t('story.chapter_of', ['n' => (int) $position, 'm' => (int) $total]) . ($unitRawTitle !== '' ? ' · ' . (\App\Features\Reader\ChapterLabel::hasLabel($unitRawTitle) ? $unitLine : $unitRawTitle) : '')) ?>"<?= !empty($member) ? ' data-progress-url="/reader/progress/' . $this->e($story['slug']) . '/' . (int) $position . '"' : '' ?>>
+  <template class="unit-state" data-position="<?= (int) $position ?>" data-prev="<?= isset($prev) && $prev !== null ? $this->e($readUrl((int) $prev)) : '' ?>" data-next="<?= $next !== null ? $this->e($readUrl((int) $next)) : '' ?>" data-focus-url="<?= $this->e($unitRead . '?focus=1') ?>" data-exit-focus="<?= $this->e($unitRead) ?>" data-text-url="<?= $this->e($unitRead . '#text') ?>" data-pct-focus="<?= $this->e(\App\Lang::t('story.chapter_of_pct', ['n' => (int) $position, 'm' => (int) $total, 'pct' => (int) $pct_start])) ?>" data-status="<?= $this->e(\App\Lang::t('story.chapter_of', ['n' => (int) $position, 'm' => (int) $total]) . ($unitRawTitle !== '' ? ' · ' . (\App\Features\Reader\ChapterLabel::hasLabel($unitRawTitle) ? $unitLine : $unitRawTitle) : '')) ?>"<?= !empty($member) && !\App\ReadOnlyMode::locked() ? ' data-progress-url="/reader/progress/' . $this->e($story['slug']) . '/' . (int) $position . '"' : '' ?>>
     <div data-slot="label"><span class="rt-chapter"><?= $this->e($unitLine) ?></span></div>
     <span class="bar-count"><?= (int) $position ?> / <?= (int) $total ?></span>
     <div data-slot="rt"><?= $this->render('story/_bookmark_control', ['variant' => 'rt'] + $bmArgs) ?></div>
