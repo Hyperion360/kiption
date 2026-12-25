@@ -161,7 +161,7 @@
           <?php endif; ?>
           <?php if ($b['note'] !== ''): ?><p class="bm-note"><?= $this->e($b['note']) ?></p><?php endif; ?>
           <?php if ($b['position'] !== null): ?>
-          <div class="bm-actions">
+          <?php if (!\App\ReadOnlyMode::locked()): ?><div class="bm-actions">
             <?php /* the note rides the existing upsert (bookmarkAdd): a no-JS disclosure holds the form */ ?>
             <details class="bm-note-edit"><summary><?= \App\Lang::t($b['note'] === '' ? 'reader.add_note' : 'reader.edit_note') ?></summary>
               <form method="post" action="/reader/bookmarkadd/<?= $this->e($story['slug']) ?>/<?= (int) $b['position'] ?>">
@@ -174,7 +174,7 @@
               <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
               <button type="submit" class="link-btn"><?= \App\Lang::t('common.remove') ?></button>
             </form>
-          </div>
+          </div><?php endif; ?>
           <?php endif; ?>
         </li>
         <?php endforeach; ?>

@@ -18,7 +18,7 @@
     <tbody>
 <?php foreach ($rows as $r): ?>
       <tr>
-        <td><a href="/story/edit/<?= $this->e($r['slug']) ?>"><?= $this->e($r['title']) ?></a></td>
+        <td><a href="/story/<?= \App\ReadOnlyMode::locked() ? 'view' : 'edit' ?>/<?= $this->e($r['slug']) ?>"><?= $this->e($r['title']) ?></a></td>
         <td class="chapter-meta"><?= $r['validated'] === 1 ? \App\Lang::t('account.published') : \App\Lang::t('story.awaiting_validation') ?></td>
         <td><?= number_format($r['total_reads']) ?></td>
         <td><?= number_format($r['month_reads']) ?></td>

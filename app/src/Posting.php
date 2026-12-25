@@ -31,13 +31,13 @@ final class Posting
      *  only from cached settings, so the anonymous page cache stays safe. */
     public static function guestOffered(): bool
     {
-        return Settings::on('submissions_open') && self::$mode !== 'closed';
+        return Settings::on('submissions_open') && self::registrationOpen();
     }
 
     /** Whether a visitor can still create an account (the Join button's gate). */
     public static function registrationOpen(): bool
     {
-        return self::$mode !== 'closed';
+        return self::$mode !== 'closed' && !ReadOnlyMode::on();
     }
 
     public static function paused(Database $db, int $userId): bool

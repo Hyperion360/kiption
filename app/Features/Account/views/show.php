@@ -35,11 +35,11 @@
   <?php else: ?>
   <ul class="row-list">
     <?php foreach ($stories as $s): ?>
-    <li><a href="/story/edit/<?= $this->e($s['a']) ?>"><span class="row-title"><?= $this->e($s['b']) ?></span><span class="row-meta"><?= $s['c'] === '1' ? \App\Lang::t('account.published') : (($s['d'] ?? '0') === '1' ? (!empty($s['f']) ? \App\Lang::t('ed.account_scheduled', ['date' => $this->e(\App\Dates::format((string) $s['f']))]) : \App\Lang::t('account.draft')) : \App\Lang::t('account.in_review')) ?></span></a></li>
+    <li><a href="/story/<?= \App\ReadOnlyMode::locked() ? 'view' : 'edit' ?>/<?= $this->e($s['a']) ?>"><span class="row-title"><?= $this->e($s['b']) ?></span><span class="row-meta"><?= $s['c'] === '1' ? \App\Lang::t('account.published') : (($s['d'] ?? '0') === '1' ? (!empty($s['f']) ? \App\Lang::t('ed.account_scheduled', ['date' => $this->e(\App\Dates::format((string) $s['f']))]) : \App\Lang::t('account.draft')) : \App\Lang::t('account.in_review')) ?></span></a></li>
     <?php endforeach; ?>
   </ul>
   <?php endif; ?>
-  <p class="section-more"><a href="/story/new"><?= \App\Lang::t('nav.post_story') ?></a></p>
+  <?php if (!\App\ReadOnlyMode::locked()): ?><p class="section-more"><a href="/story/new"><?= \App\Lang::t('nav.post_story') ?></a></p><?php endif; ?>
   <?php if (\App\Settings::on('series_on')): ?>
   <h2 class="section-label"><?= \App\Lang::t('account.your_series') ?></h2>
   <?php if ($seriesList !== []): ?>
@@ -49,7 +49,7 @@
     <?php endforeach; ?>
   </ul>
   <?php endif; ?>
-  <p class="section-more"><a href="/series/new"><?= \App\Lang::t('account.new_series') ?></a></p>
+  <?php if (!\App\ReadOnlyMode::locked()): ?><p class="section-more"><a href="/series/new"><?= \App\Lang::t('account.new_series') ?></a></p><?php endif; ?>
   <?php endif; ?>
   <h2 class="section-label"><?= \App\Lang::t('account.following') ?></h2>
   <?php if ($following === []): ?><p class="empty-state"><?= \App\Lang::t('account.nobody_yet') ?></p>
@@ -59,14 +59,14 @@
     <li>
       <span class="row-title"><?= $this->e($f['b']) ?></span>
       <span class="row-meta"><?= \App\Lang::t('account.stories_notify', ['n' => (int) $f['d'], 'mode' => $this->e($f['c'])]) ?></span>
-      <span class="row-actions">
+      <?php if (!\App\ReadOnlyMode::locked()): ?><span class="row-actions">
         <form method="post" action="/follow/mode/<?= (int) $f['a'] ?>" class="inline">
           <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="link-btn"><?= \App\Lang::t('account.cycle_mode') ?></button>
         </form>
         <form method="post" action="/follow/stop/<?= (int) $f['a'] ?>" class="inline">
           <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="link-btn"><?= \App\Lang::t('account.unfollow') ?></button>
         </form>
-      </span>
+      </span><?php endif; ?>
     </li>
     <?php endforeach; ?>
   </ul>

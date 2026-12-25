@@ -31,7 +31,7 @@ final class SettingsController
         'look' => ['skin', 'ui_lang', 'date_format', 'time_format', 'powered_by'],
         'footer' => ['footer_copyright', 'footer_copyright_url', 'footer_links', 'og_image'],
         'contact' => ['turnstile_site_key', 'turnstile_secret'],
-        'maintenance' => ['maintenance_on'],
+        'maintenance' => ['maintenance_on', 'read_only_on'],
     ];
 
     #[AuthAttr]
@@ -105,7 +105,7 @@ final class SettingsController
             $off = \App\Settings::KEYS[$k] === 'bool' ? '0' : $default;
             $submitted[$k] = trim((string) ($this->request->post[$k] ?? $off));
         }
-        // The footer, picture and maintenance block only writes when the form sent it
+        // The footer, picture, maintenance and read-only block only writes when the form sent it
         // (the checkbox is absent when off), so older forms and scripts leave them alone.
         if (array_key_exists('footer_present', $this->request->post)) {
             $post = $this->request->post;
@@ -117,6 +117,7 @@ final class SettingsController
                 'footer_links' => $lines,
                 'og_image' => trim((string) ($post['og_image'] ?? '')),
                 'maintenance_on' => (string) ($post['maintenance_on'] ?? '0'),
+                'read_only_on' => (string) ($post['read_only_on'] ?? '0'),
             ];
         }
         $invalid = [];
@@ -245,6 +246,7 @@ final class SettingsController
             'footer_links' => \App\FooterLegal::toLines($all['footer_links'] ?? $this->app->config('footer_links', [])),
             'og_image' => (string) ($all['og_image'] ?? $this->app->config('og_image', '')),
             'maintenance_on' => (string) ($all['maintenance_on'] ?? '0'),
+            'read_only_on' => (string) ($all['read_only_on'] ?? '0'),
         ];
     }
 }

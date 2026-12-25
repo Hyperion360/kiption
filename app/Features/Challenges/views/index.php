@@ -2,7 +2,7 @@
 <?php $this->layout('layout'); ?>
 <section>
   <h1><?= \App\Lang::t('challenges.index') ?></h1>
-  <?php if ($loggedIn): ?><p><a href="/challenges/new"><?= \App\Lang::t('challenges.new') ?></a></p><?php endif; ?>
+  <?php if ($loggedIn && !\App\ReadOnlyMode::locked()): ?><p><a href="/challenges/new"><?= \App\Lang::t('challenges.new') ?></a></p><?php endif; ?>
   <?php if ($rows === []): ?>
     <p class="chapter-meta"><?= \App\Lang::t('challenges.empty_index') ?></p>
   <?php else: ?>

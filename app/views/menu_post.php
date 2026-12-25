@@ -12,6 +12,6 @@ if (!empty($guest)) {
 } else {
     $menuRole = \App\SessionGuard::role();
     if ($menuRole === '') return;
-    if ($menuRole !== 'admin' && !\App\Settings::on('submissions_open')) return;
+    if ($menuRole !== 'admin' && (!\App\Settings::on('submissions_open') || \App\ReadOnlyMode::on())) return;
 } ?>
       <a href="/story/new" class="<?= $this->e($class ?? 'menu-post') ?>"><?= \App\Lang::t('nav.post_story') ?></a>

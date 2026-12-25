@@ -11,6 +11,9 @@
   </header>
   <?php if (!empty($notice)): ?><p class="notice" role="status"><?= \App\Lang::t($notice, $notice === 'saved.penname' ? ['name' => $this->e($me['a'])] : []) ?><?= $notice === 'saved.penname' && !empty($liveSoon) ? ' ' . \App\Lang::t('saved.live_soon_note') : '' ?></p><?php endif; ?>
   <?php if (!empty($error)): ?><p class="error" role="alert"><?= \App\Lang::t($error, $errorParams ?? []) ?></p><?php endif; ?>
+  <?php if (\App\ReadOnlyMode::locked()): ?>
+  <p><a href="/account/delete"><?= \App\Lang::t('account.delete_link') ?></a></p>
+  <?php else: ?>
   <div class="settings-group">
   <h2 class="section-label"><?= \App\Lang::t('account.section_profile') ?></h2>
   <form method="post" action="/account/penname">
@@ -134,6 +137,7 @@
       </li>
     <?php endforeach; ?>
   </ul>
+  <?php endif; ?>
   <?php endif; ?>
   <?php endif; ?>
 </section>

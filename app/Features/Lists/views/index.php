@@ -2,7 +2,7 @@
 <?php $this->layout('layout'); ?>
 <section>
   <h1><?= \App\Lang::t('lists.index') ?></h1>
-  <p><a href="/lists/new"><?= \App\Lang::t('lists.new') ?></a></p>
+  <?php if (!\App\ReadOnlyMode::locked()): ?><p><a href="/lists/new"><?= \App\Lang::t('lists.new') ?></a></p><?php endif; ?>
   <?php if ($rows === []): ?>
     <p class="chapter-meta"><?= \App\Lang::t('lists.empty_index') ?></p>
   <?php else: ?>

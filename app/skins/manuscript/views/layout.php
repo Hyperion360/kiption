@@ -42,6 +42,11 @@
   <script src="<?= \App\AssetUrl::for('app.js') ?>" data-v="<?= \App\AssetUrl::scriptsVersion() ?>" defer></script>
 </head>
 <body class="skin-manuscript<?= ($focus ?? false) ? ' focus' : '' ?>">
+<?php if (\App\ReadOnlyMode::locked()): ?>
+<p class="readonly-notice" role="status"><?= \App\Lang::t('posting.readonly_notice') ?></p>
+<?php elseif (\App\ReadOnlyMode::on()): ?>
+<p class="maintenance-banner" role="status"><?= \App\Lang::t('maintenance.readonly_banner') ?> <a href="/settings#s-maintenance"><?= \App\Lang::t('maintenance.banner_link') ?></a></p>
+<?php endif; ?>
 <?php if (($isAdmin ?? false) && \App\Maintenance::on()): ?>
   <p class="maintenance-banner" role="status"><?= \App\Lang::t('maintenance.banner') ?> <a href="/settings"><?= \App\Lang::t('maintenance.banner_link') ?></a></p>
 <?php endif; ?>

@@ -19,7 +19,7 @@
     <?php endforeach; ?>
     <?php if ($comment_count > count($comments)): ?><p class="chapter-meta"><?= \App\Lang::t('news.recent_50') ?></p><?php endif; ?>
   <?php endif; ?>
-  <?php if (!empty($csrf) && \App\Features::on('comments')): ?>
+  <?php if (!empty($csrf) && \App\Features::on('comments') && !\App\ReadOnlyMode::locked()): ?>
     <form method="post" action="/news/comment/<?= (int) $news['id'] ?>">
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
       <label><?= \App\Lang::t('news.comment_label') ?> <textarea name="body" rows="4" required maxlength="5000" placeholder="<?= $this->e(\App\Lang::t('news.comment_placeholder')) ?>" aria-label="<?= $this->e(\App\Lang::t('news.comment_placeholder')) ?>"></textarea></label>

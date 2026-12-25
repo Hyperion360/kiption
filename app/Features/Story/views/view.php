@@ -60,6 +60,8 @@
             <?php if ((int) $kudos_by_me === 1): ?>
             <span class="action-label"><?= \App\Lang::t('story.kudos_count', ['n' => number_format((int) $kudos_count)]) ?></span>
             <span class="action-state"><?= \App\Lang::t('story.you_left_kudos') ?></span>
+            <?php elseif (\App\ReadOnlyMode::locked()): ?>
+            <span class="action-label"><?= \App\Lang::t('story.kudos_count', ['n' => number_format((int) $kudos_count)]) ?></span>
             <?php else: ?>
             <form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
               <?php if (!empty($csrf)): ?><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><?php endif; ?>
@@ -67,6 +69,7 @@
             </form>
             <?php endif; ?>
           </div>
+          <?php if (!\App\ReadOnlyMode::locked()): ?>
           <div class="action-cell">
             <?php if (!empty($csrf)): ?>
             <form method="post" action="/favorites/toggle/<?= $this->e($story['slug']) ?>" class="inline">
@@ -87,6 +90,7 @@
             <a class="action-link" href="/auth/login"><?= \App\Lang::t('story.mark_for_later') ?></a>
             <?php endif; ?>
           </div>
+          <?php endif; ?>
         </div>
         <div class="action-aux">
           <?php if (\App\Features::on('lists')): ?><a href="/lists"><?= \App\Lang::t('story.lists_link') ?></a><?php endif; ?>
@@ -94,7 +98,7 @@
                (rec_count); the forms are member-gated beside the Report
                disclosure (the zero-JS details pattern). */ ?>
           <span class="action-label"><?= \App\Lang::t((int) $rec_count === 1 ? 'story.rec_count_one' : 'story.rec_count', ['n' => number_format((int) $rec_count)]) ?></span>
-          <?php if (!empty($csrf)): ?>
+          <?php if (!empty($csrf) && !\App\ReadOnlyMode::locked()): ?>
           <details class="report-disclosure"><summary><?= \App\Lang::t('story.recommend') ?></summary>
           <form method="post" action="/recommend/add/<?= $this->e($story['slug']) ?>" class="inline">
             <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
@@ -107,7 +111,7 @@
           </form></details>
           <?php endif; ?>
           <?php if (!empty($csrf)): ?>
-            <?php if (!empty($amCoauthor) && \App\Settings::on('coauthors_on')): ?>
+            <?php if (!empty($amCoauthor) && \App\Settings::on('coauthors_on') && !\App\ReadOnlyMode::locked()): ?>
             <form method="post" action="/coauthor/leave/<?= $this->e($story['slug']) ?>" class="inline">
               <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
               <button type="submit"><?= \App\Lang::t('story.leave_coauthor') ?></button>
@@ -138,7 +142,7 @@
            HTML parser auto-closes a p element when a form element opens,
            which would break the comp's one-line byline at tablet and
            desktop widths. */ ?>
-      <div class="byline"><?= \App\Lang::t('story.by') ?> <a href="/user/view/<?= $this->e($story['profile_slug']) ?>"><?= $this->e($story['penname']) ?></a><?php foreach ($coauthors as $co): ?>, <a href="/user/view/<?= $this->e($co['p']) ?>"><?= $this->e($co['n']) ?></a><?php endforeach; ?><?php if (!empty($csrf) && empty($isAuthor)): ?><?php if ((int) $following_author === 1): ?> · <span class="follow-state"><?= \App\Lang::t('story.you_follow_author') ?></span><?php else: ?> · <form method="post" action="/follow/author/<?= (int) $story['author_id'] ?>" class="inline"><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="follow-btn"><?= \App\Lang::t('story.follow_author') ?></button></form><?php endif; ?><?php endif; ?><?php if (!empty($csrf) && (!empty($isAuthor) || !empty($amCoauthor) || ($viewerRole ?? '') === 'admin')): ?> · <a class="story-edit-link" href="/story/edit/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.edit_link') ?></a><?php endif; ?></div>
+      <div class="byline"><?= \App\Lang::t('story.by') ?> <a href="/user/view/<?= $this->e($story['profile_slug']) ?>"><?= $this->e($story['penname']) ?></a><?php foreach ($coauthors as $co): ?>, <a href="/user/view/<?= $this->e($co['p']) ?>"><?= $this->e($co['n']) ?></a><?php endforeach; ?><?php if (!empty($csrf) && empty($isAuthor) && !\App\ReadOnlyMode::locked()): ?><?php if ((int) $following_author === 1): ?> · <span class="follow-state"><?= \App\Lang::t('story.you_follow_author') ?></span><?php else: ?> · <form method="post" action="/follow/author/<?= (int) $story['author_id'] ?>" class="inline"><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="follow-btn"><?= \App\Lang::t('story.follow_author') ?></button></form><?php endif; ?><?php endif; ?><?php if (!empty($csrf) && (!empty($isAuthor) || !empty($amCoauthor) || ($viewerRole ?? '') === 'admin') && !\App\ReadOnlyMode::locked()): ?> · <a class="story-edit-link" href="/story/edit/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.edit_link') ?></a><?php endif; ?></div>
       <?php /* one markup, two presentations: the meta line shows below 1024px, the stats dl from 1024px up. The reading time is public (word_count at 250 wpm); the member-only minutes-left note joins it. */ ?>
       <p class="meta meta-line"><?= $this->e($story['rating_label']) ?> · <?= number_format((int) $story['word_count']) ?> <?= \App\Lang::t('story.words') ?> · <?= \App\Lang::t('reader.chapters_n', ['n' => count($chapters)]) ?> · <?= \App\Lang::t('story.read_time', ['time' => $readTime]) ?><?php /* a finished story (0 min) says so through its 100% marker, not "about 0 min left" */ if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?> · <?= \App\Lang::t('reader.about_left', ['min' => (int) $progress['minutes_left']]) ?><?php endif; ?>
         <?php if ((int) $story['is_adult'] === 1): ?><span class="badge"><?= \App\Lang::t('story.adult') ?></span><?php endif; ?>
@@ -232,13 +236,13 @@
            ISO stamp stays in the datetime attribute for machines). */ ?>
         <p class="chapter-meta"><?= $this->e($r['penname'] ?? $r['guest_name'] ?? \App\Lang::t('common.anonymous')) ?><?= $r['rating'] !== null && \App\Settings::on('review_scores_on') ? ' · ' . (int) $r['rating'] . '/10' : '' ?> · <time datetime="<?= $this->e($r['created_at']) ?>"><?= $this->e(\App\Dates::format((string) $r['created_at'])) ?></time></p>
         <div class="prose"><?= \App\Markdown::render($r['body'] ?? '') ?></div>
-        <?php if (!empty($csrf) && (in_array($viewerRole ?? '', ['moderator', 'admin'], true) || !empty($isAuthor))): ?> <a class="review-delete" href="/review/remove/<?= (int) $r['id'] ?>"><?= \App\Lang::t('review.delete') ?></a><?php endif; ?>
+        <?php if (!empty($csrf) && (in_array($viewerRole ?? '', ['moderator', 'admin'], true) || !empty($isAuthor)) && !\App\ReadOnlyMode::locked()): ?> <a class="review-delete" href="/review/remove/<?= (int) $r['id'] ?>"><?= \App\Lang::t('review.delete') ?></a><?php endif; ?>
         <?php if (!empty($r['replies'])): ?>
           <?php foreach ($r['replies'] as $rep): ?>
             <blockquote class="review-reply">
               <p class="chapter-meta"><?= $this->e($rep['penname'] ?? $rep['guest_name'] ?? \App\Lang::t('common.anonymous')) ?><?= $rep['is_author_reply'] ? ' · ' . \App\Lang::t('story.author_reply') : '' ?></p>
               <div class="prose"><?= \App\Markdown::render($rep['body'] ?? '') ?></div>
-              <?php if (!empty($csrf) && (in_array($viewerRole ?? '', ['moderator', 'admin'], true) || !empty($isAuthor))): ?> <a class="review-delete" href="/review/remove/<?= (int) $rep['id'] ?>"><?= \App\Lang::t('review.delete') ?></a><?php endif; ?>
+              <?php if (!empty($csrf) && (in_array($viewerRole ?? '', ['moderator', 'admin'], true) || !empty($isAuthor)) && !\App\ReadOnlyMode::locked()): ?> <a class="review-delete" href="/review/remove/<?= (int) $rep['id'] ?>"><?= \App\Lang::t('review.delete') ?></a><?php endif; ?>
               <?php if (!empty($csrf)): ?>
                 <div class="review-tools"><details class="report-disclosure"><summary><?= \App\Lang::t('story.report_short') ?></summary>
                 <form method="post" action="/report/review/<?= (int) $rep['id'] ?>" class="inline">
@@ -255,12 +259,12 @@
            not a reviews section. Same pattern as the story-level Report. */ ?>
         <?php if (!empty($csrf)): ?>
           <div class="review-tools">
-          <details class="report-disclosure"><summary><?= \App\Lang::t('story.reply') ?></summary>
+          <?php if (!\App\ReadOnlyMode::locked()): ?><details class="report-disclosure"><summary><?= \App\Lang::t('story.reply') ?></summary>
           <form method="post" action="/review/reply/<?= (int) $r['id'] ?>" class="inline">
             <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
             <input name="body" required maxlength="5000" placeholder="<?= $this->e(\App\Lang::t('story.reply_placeholder')) ?>" aria-label="<?= $this->e(\App\Lang::t('story.reply_placeholder')) ?>">
             <button type="submit"><?= \App\Lang::t('story.reply') ?></button>
-          </form></details>
+          </form></details><?php endif; ?>
           <details class="report-disclosure"><summary><?= \App\Lang::t('story.report_short') ?></summary>
           <form method="post" action="/report/review/<?= (int) $r['id'] ?>" class="inline">
             <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
@@ -273,7 +277,8 @@
     <?php endforeach; ?>
     <?php if ($review_count > count($reviews) || $repliesDropped): ?><p class="chapter-meta"><?= \App\Lang::t('story.recent_50') ?></p><?php endif; ?>
   <?php endif; ?>
-  <?php if (!empty($csrf)): ?>
+  <?php if (\App\ReadOnlyMode::locked()): ?>
+  <?php elseif (!empty($csrf)): ?>
     <form class="form-card review-form" method="post" action="/review/add/<?= $this->e($story['slug']) ?>">
       <p class="form-card-title"><?= \App\Lang::t('story.leave_review') ?></p>
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">

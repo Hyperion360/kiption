@@ -80,7 +80,9 @@ $categoryCount = count(\App\BrowsePanel::read(\App\BrowsePanel::fileFor($navFile
 <?php if ($role === 'admin'): ?>
       <a href="/manage"><span><?= \App\Lang::t('nav.manage') ?></span><?php if ($waiting > 0): ?><b class="nav-waiting"><?= \App\Lang::t('nav.waiting', ['n' => $waiting]) ?></b><?php endif; ?></a>
 <?php endif; ?>
+<?php if (!\App\ReadOnlyMode::locked()): ?>
       <a href="/queue"><span><?= \App\Lang::t('nav.queue') ?></span><?php if ($role === 'moderator' && $waiting > 0): ?><b class="nav-waiting"><?= \App\Lang::t('nav.waiting', ['n' => $waiting]) ?></b><?php endif; ?></a>
+<?php endif; ?>
     </div>
 <?php endif; ?>
     <span class="sheet-group"><?= \App\Lang::t('nav.theme_toggle') ?></span>

@@ -226,6 +226,7 @@ $check = function (string $key, string $label, string $note = '') use ($current)
     <p><?= \App\Lang::t($current['maintenance_on'] === '1' ? 'settings.maintenance_now_on' : 'settings.maintenance_now_off') ?></p>
     <blockquote><strong><?= \App\Lang::t('maintenance.title') ?></strong><br><?= \App\Lang::t('maintenance.body') ?></blockquote>
   </div>
+  <?= $check('read_only_on', \App\Lang::t('settings.read_only_on'), \App\Lang::t('settings.read_only_note')) ?>
   <button type="submit" class="btn-primary"><?= \App\Lang::t('settings.save_section', ['section' => \App\Lang::t('settings.group_maintenance')]) ?></button>
 </form>
 </section>

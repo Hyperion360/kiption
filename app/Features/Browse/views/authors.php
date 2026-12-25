@@ -23,7 +23,7 @@
         <td>
           <a class="cell-strong" href="/user/view/<?= $this->e($m['profile_slug']) ?>"><?= $this->e($m['penname']) ?></a>
           <?php if ((int) $m['is_beta'] === 1): ?><span class="badge"><?= \App\Lang::t('browse.beta_reader') ?></span><?php endif; ?>
-          <?php if ($loggedIn && \App\Features::on('mute') && (int) $m['id'] !== $me): ?>
+          <?php if ($loggedIn && \App\Features::on('mute') && (int) $m['id'] !== $me && !\App\ReadOnlyMode::locked()): ?>
           <form method="post" action="/mute/add/<?= $this->e($m['profile_slug']) ?>" class="inline">
             <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
             <button type="submit" class="link-btn quiet" aria-label="<?= $this->e(\App\Lang::t('user.mute_button_aria', ['name' => $m['penname']])) ?>"><?= \App\Lang::t('mute.button') ?></button>

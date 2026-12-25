@@ -44,7 +44,7 @@ final class MessagesController
     public function view(string $slug): Response|string
     {
         if (($r = \App\Features::guard('pms')) !== null) return $r;
-        $rows = (new MessageRepository($this->db))->thread($this->uid(), $slug);
+        $rows = (new MessageRepository($this->db))->thread($this->uid(), $slug, !\App\ReadOnlyMode::locked());
         if ($rows === null) return new Response(\App\Lang::t('error.not_found'), 404);
         $title = \App\Lang::t('messages.with', ['name' => $rows[0]['partner_name']]);
         return $this->view->render('messages/thread', [

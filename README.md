@@ -103,6 +103,17 @@ use. `KIP_ENV=dev` bypasses the guard for the developer; note `php bin/kip
 serve` runs in dev mode, so observe maintenance mode with a plain
 `php -S` server instead.
 
+For an inactive archive, turn on **Make the Archive Read-Only** in
+`/settings` under Maintenance and Read-Only. Existing access rules still
+apply. Registration closes, and only admins can post or edit content.
+
+Members can still sign in and out, reset a password, and delete their
+accounts. Readers can contact the owner, request a takedown, report content,
+accept warnings, enter story passwords, and adjust display settings.
+Kiption stops recording reading history, read counts, and message read
+receipts for nonadmins. Cron still publishes scheduled chapters. Cancel
+pending releases before switching modes if you want publication to stop.
+
 ## Guides
 
 Five audience documents live in `docs/guides/`:

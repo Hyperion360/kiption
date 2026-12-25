@@ -9,7 +9,7 @@
     <?php if ((int) $list['is_public'] !== 1): ?>| <?= \App\Lang::t('lists.private_label') ?><?php endif; ?>
   </p>
   <?php if ($list['summary'] !== ''): ?><p><?= $this->e($list['summary']) ?></p><?php endif; ?>
-  <?php if ($isOwner): ?>
+  <?php if ($isOwner && !\App\ReadOnlyMode::locked()): ?>
   <p>
     <a href="/lists/edit/<?= $this->e($list['slug']) ?>"><?= \App\Lang::t('common.edit') ?></a>
     <form method="post" action="/lists/delete/<?= $this->e($list['slug']) ?>" class="inline">

@@ -37,7 +37,7 @@ final class MessageRepository
      *  marked read by a separate idempotent UPDATE (finding 4: it is the
      *  PM shape's excluded extra write under the page budget, and
      *  idempotence means a second open writes nothing). */
-    public function thread(int $me, string $slug): ?array
+    public function thread(int $me, string $slug, bool $markRead = true): ?array
     {
         if (!preg_match('#^[a-z0-9_-]+$#', $slug)) return null;
         $rows = $this->db->all(
@@ -56,7 +56,7 @@ final class MessageRepository
              ORDER BY t.created_at, t.id',
             [$slug, $me, $me, $slug]);
         if ($rows === [] || (int) $rows[0]['partner_id'] === $me) return null;
-        $this->markThreadRead($me, (int) $rows[0]['partner_id']);
+        if ($markRead) $this->markThreadRead($me, (int) $rows[0]['partner_id']);
         return $rows;
     }
 
