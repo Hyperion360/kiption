@@ -352,6 +352,17 @@ final class ReadOnlyTest extends TestCase
         $this->assertStringContainsString('action="/kudos/add', $body);
     }
 
+    public function test_only_an_admin_keeps_the_series_add_form(): void
+    {
+        $this->db->query("UPDATE series SET membership = 'closed' WHERE id = 1");
+        $form = 'action="/series/add';
+        $page = '/series/view/down-the-rabbit-hole';
+        $this->assertStringContainsString($form, $this->client($this->memberId)->get($page)->body, 'the owner, archive open');
+        $this->switchOn();
+        $this->assertStringNotContainsString($form, $this->client($this->memberId)->get($page)->body, 'the owner, read-only');
+        $this->assertStringContainsString($form, $this->client($this->adminId)->get($page)->body, 'an admin, read-only');
+    }
+
     public function test_reading_records_nothing(): void
     {
         $this->switchOn();
