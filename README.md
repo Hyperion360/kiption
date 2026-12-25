@@ -1222,6 +1222,52 @@ hash). Preview everything with `--dry-run`. Add `--unvalidated` to hold
 each imported story and its chapters out of public view until a
 moderator approves them.
 
+## Migrating from OTW Archive
+
+Use this importer if you run a site on the OTW Archive software and have
+read access to its MySQL database. It cannot import an AO3 download.
+We tested it with sample records in the published database schema. We
+haven't tested it on a live archive yet.
+
+1. Pause changes on the old site. Run the exporter from a private directory
+   on a machine with PHP, PDO MySQL, Phar, and zlib. Set `OTW_DB_PASSWORD`
+   in the environment. Add `--peppered` if your site uses a Devise pepper.
+
+   ```sh
+   php resources/otwarchive-export.php \
+     --dsn='mysql:host=127.0.0.1;dbname=otwarchive_production' \
+     --user=readonly --out=./export
+   ```
+
+2. Move `export/otwarchive-export.tar.gz` privately to the Kiption server.
+   Keep the bundle and database snapshots outside the web root. They
+   contain member emails and may contain password hashes.
+3. Start with a blank, migrated Kiption database. Run
+   `php bin/kip import:otwarchive otwarchive-export.tar.gz --dry-run`.
+   Compare the source, exported, and imported counts. Check for duplicate
+   emails. Kiption assigns those works to the existing account.
+4. Run the same command with `--commit` in place of `--dry-run`. Kiption
+   saves a database snapshot beside the bundle first. You can rerun the
+   same bundle without duplicating records. Restore the original database
+   before switching to another bundle.
+
+Check a few works as a guest and as a member before reopening the site.
+Old work and chapter links lead to the story page. Old profile, pseud,
+and series links also redirect while their targets are public.
+
+Kiption keeps one penname per account, approved coauthors, chapters,
+tags, warnings, series order, comments, kudos, public bookmarks, and
+news. Replies nest one level deep. Private bookmarks, collections,
+gifts, inbox messages, icons, skins, and subscriptions stay behind.
+
+Anonymous works belong to a locked account. Their creators cannot edit
+them here. Unrevealed works become drafts. Restricted works remain
+members-only. Banned and suspended accounts stay locked.
+
+Standard Devise bcrypt passwords carry over. Members with older hashes
+may need a password reset. Everyone needs a reset if the site used a
+pepper. Delete the transfer files once you finish checking the import.
+
 ## Migrating from Fictioneer
 
 Fictioneer is a WordPress theme, so the export path is WordPress's own:
