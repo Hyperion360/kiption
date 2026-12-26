@@ -7,6 +7,7 @@ request
   v
 public/index.php
   |-- config.php  (maintenance = lock file OR env; static_cache dir)
+  |-- EdgeCookies::strip($_COOKIE)  (Cloudflare's own cookies never count)
   |-- Request::fromGlobals(trustedProxy)
   |-- MaintenanceGuard::blocks(config, path)?
   |      |-- yes --> static cache maintenancePurge(true) --> 503 view --> exit
@@ -109,6 +110,9 @@ if ($runLock !== false && flock($runLock, LOCK_SH)) {
 $config['views'] = $config['app_dir'] . '/views';
 \App\SiteText\Boot::early($config); // every view's strings render through the pack layer, owner text included
 
+// Cloudflare's own cookies go before anything looks at the request, so the page
+// cache, the session and the maintenance gate all see the same anonymous visitor.
+$_COOKIE = \App\EdgeCookies::strip($_COOKIE);
 $request = Kip\Http\Request::fromGlobals(trustedProxy: $config['trusted_proxy']);
 
 // Per-user UI language, the cookie-sync seam (phase 12d ruling 1): a validated
