@@ -120,7 +120,7 @@ final class TopTest extends TestCase
         $this->db->query('UPDATE users SET is_locked = 1 WHERE id = ?', [$story['author']]);
         $body = $this->client()->get('/top')->body;
         $this->assertStringNotContainsString('/user/view/' . $story['profile_slug'], $body);
-        $this->assertSame($sections, substr_count($body, 'by ' . $story['penname']), 'the name still shows');
+        $this->assertSame($sections, substr_count(strip_tags($body), 'by ' . $story['penname']), 'the name still shows');
     }
 
     #[Group('process')]

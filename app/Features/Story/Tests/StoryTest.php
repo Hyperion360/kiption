@@ -144,7 +144,7 @@ final class StoryTest extends TestCase
 
         $db->query('UPDATE users SET is_locked = 1 WHERE id IN (CAST(? AS INTEGER), CAST(? AS INTEGER))', [$story['author'], $co['id']]);
         $body = $this->client()->get('/story/view/the-rabbit-hole')->body;
-        $this->assertStringContainsString('by ' . $story['penname'] . ', ' . $co['penname'], $body);
+        $this->assertStringContainsString('by ' . $story['penname'] . ', ' . $co['penname'], strip_tags($body));
         $this->assertStringNotContainsString('/user/view/' . $story['profile_slug'], $body);
         $this->assertStringNotContainsString('/user/view/' . $co['profile_slug'], $body);
     }

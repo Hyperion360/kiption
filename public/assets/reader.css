@@ -810,7 +810,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .story-info .eyebrow-updated { display: none; }
 .story-info h1 { font-size: 36px; line-height: 1.08; letter-spacing: -.015em; }
 .byline { color: var(--ink-2); font-size: 15px; }
-.byline a { color: var(--ink); font-weight: 600; }
+.byline a, .byline .author-name { color: var(--ink); font-weight: 600; }
 .byline a:hover { color: var(--accent); }
 /* The byline Follow toggle stays quiet, but actionable: the accent color
    is its persistent affordance (owner call 2026-10-25, usability over
@@ -2867,17 +2867,22 @@ body:has(.reader) .site-foot { display: none; }
   .hd2 .nav-menu-link .nav-av { margin-inline-end: 2px; }
   .browse-panel { display: none; }
 }
-/* Signed in with unread mail, the phone bar needs 396px at its normal spacing.
-   Tighter links fit it at 375px, and smaller phones also drop the avatar
-   square beside Menu. A long site name ends in an ellipsis. */
+/* A long site name ends in an ellipsis on phones. Signed in with unread mail,
+   the bar needs 396px at its normal spacing: tighter links fit it at 375px,
+   and smaller phones also drop the avatar square beside Menu and set the site
+   name a little smaller. The links then touch, so focus rings go inside. */
 @media (max-width:429px) {
-  .site-head.hd2 { gap: 0; }
   .hd2 .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .hd2 .nav-search-link, .hd2 .nav-inbox, .hd2 .nav-menu-link { flex: none; padding-inline: 7px; }
+  .hd2 .nav-search-link, .hd2 .nav-inbox, .hd2 .nav-menu-link { flex: none; }
+  .site-head.hd2:has(.nav-inbox) { gap: 0; }
+  .hd2:has(.nav-inbox) :is(.nav-search-link, .nav-inbox, .nav-menu-link) { padding-inline: 7px; }
+  .hd2:has(.nav-inbox) :is(.brand, .nav-search-link, .nav-inbox, .nav-menu-link) { outline-offset: -2px; }
 }
 @media (max-width:374px) {
-  .hd2 .nav-search-link, .hd2 .nav-inbox, .hd2 .nav-menu-link { padding-inline: 5px; }
-  .hd2 .nav-menu-link .nav-av { display: none; }
+  .site-head.hd2:has(.nav-inbox) { padding-inline-start: 16px; }
+  .hd2:has(.nav-inbox) .brand { font-size: 20px; }
+  .hd2:has(.nav-inbox) :is(.nav-search-link, .nav-inbox, .nav-menu-link) { padding-inline: 5px; }
+  .hd2:has(.nav-inbox) .nav-menu-link .nav-av { display: none; }
 }
 
 /* Fit to the comp: square marks, an ink-filled open state, full-screen phone
