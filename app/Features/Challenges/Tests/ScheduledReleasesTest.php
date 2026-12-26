@@ -195,6 +195,17 @@ final class ScheduledReleasesTest extends TestCase
         @unlink($mailLog);
     }
 
+    public function test_a_hidden_story_is_never_announced(): void
+    {
+        $fan = $this->plantFollower();
+        $this->db->query("UPDATE stories SET validated = 0 WHERE slug = 'the-rabbit-hole'");
+        (new \App\PublishFanout($this->db,
+            \App\MailGuard::off($this->db, new \Kip\Mailer(['transport' => 'log', 'log_path' => '/dev/null', 'from' => 'noreply@localhost'])),
+            'https://archive.example'))->publish('the-rabbit-hole');
+        $this->assertSame(0, (int) $this->db->one(
+            "SELECT COUNT(*) c FROM notifications WHERE user_id = ? AND kind = 'update'", [$fan])['c']);
+    }
+
     public function test_fanout_mail_failure_still_lands_the_notification(): void
     {
         $fan = $this->plantFollower();

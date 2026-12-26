@@ -968,7 +968,8 @@ final class AuthoringRepository
     }
 
     /** Post-commit lookup for the notify hooks: story coordinates + the latest
-     *  VALIDATED chapter (the thing followers can actually read). */
+     *  VALIDATED chapter (the thing followers can actually read). Null for a
+     *  story the public cannot open: nobody is told about it. */
     public function storyForNotify(string $slug): ?array
     {
         return $this->db->one(
@@ -976,6 +977,6 @@ final class AuthoringRepository
                     COALESCE((SELECT c.position FROM chapters c WHERE c.story_id = s.id AND c.validated = 1
                               ORDER BY c.position DESC LIMIT 1), 0) AS latest_position,
                     (SELECT COUNT(*) FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1) AS live_chapters
-             FROM stories s WHERE s.slug = ? AND s.deleted_at IS NULL", [$slug]);
+             FROM stories s WHERE s.slug = ? AND s.deleted_at IS NULL AND s.validated = 1", [$slug]);
     }
 }

@@ -133,6 +133,18 @@ final class ListsTest extends TestCase
             [$storySlug])['id'];
     }
 
+    /** A locked account has no profile page, so its name must not link to one. */
+    public function test_a_locked_owner_is_named_but_not_linked(): void
+    {
+        $this->seedComfortReads();
+        $slug = (string) $this->db->one('SELECT u.profile_slug s FROM users u JOIN reading_lists x ON x.owner_id = u.id WHERE x.slug = ?', ['comfort-reads'])['s'];
+        $this->assertStringContainsString('href="/user/view/' . $slug . '"', $this->client()->get('/lists/view/comfort-reads')->body);
+        $this->db->query('UPDATE users SET is_locked = 1 WHERE profile_slug = ?', [$slug]);
+        $body = $this->client()->get('/lists/view/comfort-reads')->body;
+        $this->assertStringNotContainsString('href="/user/view/' . $slug . '"', $body);
+        $this->assertStringContainsString((string) $this->db->one('SELECT penname p FROM users WHERE profile_slug = ?', [$slug])['p'], $body);
+    }
+
     public function test_owner_adds_items_by_slug_with_honest_rejects(): void
     {
         $this->seedComfortReads();

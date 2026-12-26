@@ -25,13 +25,15 @@ final class EngagementRepository
     /** @return array{0: bool added, 1: int authorId, 2: string title} */
     public function toggleFavorite(string $slug, int $userId): array
     {
-        $story = $this->db->one('SELECT id, author_id, title FROM stories WHERE slug = ? AND deleted_at IS NULL', [$slug]);
+        $story = $this->db->one('SELECT id, author_id, title, validated FROM stories WHERE slug = ? AND deleted_at IS NULL', [$slug]);
         if ($story === null) return [false, 0, ''];
         $existing = $this->db->one('SELECT id FROM favorites WHERE user_id = ? AND story_id = ?', [$userId, $story['id']]);
         if ($existing !== null) {
             $this->db->query('DELETE FROM favorites WHERE id = ?', [$existing['id']]);
             return [false, (int) $story['author_id'], (string) $story['title']];
         }
+        // letting go of a hidden work is fine; adding one would name it
+        if ((int) $story['validated'] !== 1) return [false, 0, ''];
         $this->db->query('INSERT INTO favorites (user_id, story_id) VALUES (?, ?)', [$userId, $story['id']]);
         return [true, (int) $story['author_id'], (string) $story['title']];
     }

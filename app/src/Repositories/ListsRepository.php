@@ -57,7 +57,7 @@ final class ListsRepository
         if (!preg_match('#^[a-z0-9-]+$#', $slug)) return null;
         $row = $this->db->one(
             "SELECT l.id, l.title, l.summary, l.slug, l.is_public, l.created_at, l.updated_at, l.owner_id,
-                    u.penname AS owner_penname, u.profile_slug AS owner_slug,
+                    u.penname AS owner_penname, CASE WHEN u.is_locked = 0 THEN u.profile_slug END AS owner_slug,
                     (SELECT json_group_array(json_object('slug', t.slug, 'title', t.title, 'position', t.position, 'note', t.note))
                      FROM (SELECT s.slug, s.title, li.position, li.note
                            FROM reading_list_items li JOIN stories s ON s.id = li.story_id

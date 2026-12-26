@@ -38,28 +38,28 @@ final class ToplistRepository
     {
         $rows = $this->db->all(
             "SELECT 'k' k, ROW_NUMBER() OVER (ORDER BY x.c DESC, x.story_id) rank,
-                    s.slug a, s.title b, u.penname c, u.profile_slug d, r.label e,
+                    s.slug a, s.title b, u.penname c, CASE WHEN u.is_locked = 0 THEN u.profile_slug END d, r.label e,
                     CAST(x.c AS TEXT) f, NULL g
              FROM (SELECT story_id, COUNT(*) c FROM story_kudos GROUP BY story_id ORDER BY c DESC, story_id LIMIT 10) x
              JOIN stories s ON s.id = x.story_id JOIN users u ON u.id = s.author_id JOIN ratings r ON r.id = s.rating_id
              WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0
              UNION ALL
              SELECT 'f' k, ROW_NUMBER() OVER (ORDER BY x.c DESC, x.story_id) rank,
-                    s.slug a, s.title b, u.penname c, u.profile_slug d, r.label e,
+                    s.slug a, s.title b, u.penname c, CASE WHEN u.is_locked = 0 THEN u.profile_slug END d, r.label e,
                     CAST(x.c AS TEXT) f, NULL g
              FROM (SELECT story_id, COUNT(*) c FROM favorites WHERE story_id IS NOT NULL GROUP BY story_id ORDER BY c DESC, story_id LIMIT 10) x
              JOIN stories s ON s.id = x.story_id JOIN users u ON u.id = s.author_id JOIN ratings r ON r.id = s.rating_id
              WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0
              UNION ALL
              SELECT 'r' k, ROW_NUMBER() OVER (ORDER BY x.c DESC, x.story_id) rank,
-                    s.slug a, s.title b, u.penname c, u.profile_slug d, r.label e,
+                    s.slug a, s.title b, u.penname c, CASE WHEN u.is_locked = 0 THEN u.profile_slug END d, r.label e,
                     CAST(x.c AS TEXT) f, NULL g
              FROM (SELECT story_id, COUNT(*) c FROM reviews WHERE parent_id IS NULL GROUP BY story_id ORDER BY c DESC, story_id LIMIT 10) x
              JOIN stories s ON s.id = x.story_id JOIN users u ON u.id = s.author_id JOIN ratings r ON r.id = s.rating_id
              WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0
              UNION ALL
              SELECT 'g' k, ROW_NUMBER() OVER (ORDER BY x.a DESC, x.story_id) rank,
-                    s.slug a, s.title b, u.penname c, u.profile_slug d, r.label e,
+                    s.slug a, s.title b, u.penname c, CASE WHEN u.is_locked = 0 THEN u.profile_slug END d, r.label e,
                     CAST(ROUND(x.a * 10) / 10 AS TEXT) f, CAST(x.n AS TEXT) g
              FROM (SELECT story_id, COUNT(*) n, Avg(rating) a FROM reviews WHERE parent_id IS NULL AND rating IS NOT NULL
                    GROUP BY story_id HAVING COUNT(*) >= 3 ORDER BY Avg(rating) DESC, story_id LIMIT 10) x
@@ -67,7 +67,7 @@ final class ToplistRepository
              WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0
              UNION ALL
              SELECT 'v' k, ROW_NUMBER() OVER (ORDER BY x.c DESC, x.story_id) rank,
-                    s.slug a, s.title b, u.penname c, u.profile_slug d, r.label e,
+                    s.slug a, s.title b, u.penname c, CASE WHEN u.is_locked = 0 THEN u.profile_slug END d, r.label e,
                     CAST(x.c AS TEXT) f, NULL g
              FROM (SELECT u.story_id,
                           COALESCE((SELECT SUM(p.reads) FROM page_stats p

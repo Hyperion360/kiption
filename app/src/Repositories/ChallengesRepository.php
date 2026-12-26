@@ -118,23 +118,25 @@ final class ChallengesRepository
      *  item position is emitted UNCAST and ordered as a bare alias (compound
      *  SELECTs reject CAST in ORDER BY, and a CAST-in-select sorts 10 before
      *  4, finding 9). The Task 2 mute clause rides the item branch only, as
-     *  the TWELFTH bind (anonymous keeps the exact eleven). Returns
+     *  the last bind (anonymous keeps the exact thirteen). Returns
      *  ['challenge' => ..., 'items' => ...] or null for an unknown slug.
-     *  TWELVE binds when a viewer flows in, counted: the count's restricted
-     *  gate, the admin scalar, the slug (twice), the item branch's restricted
+     *  FOURTEEN binds when a viewer flows in, counted: the count's restricted
+     *  gate and its two viewer binds, the admin scalar, the slug (twice), the item branch's restricted
      *  gate, then the six viewer-gate binds, then the clause's viewer. */
     public function challengePage(string $slug, int $me, int $viewer = 0): ?array
     {
         if (!preg_match('#^[a-z0-9-]+$#', $slug)) return null;
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
-        $binds = [$me, $me, $slug, $slug, $me, $me, $me, $me, $me, $me, $me];
+        $binds = [$me, $me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me, $me, $me];
         if ($viewer > 0) $binds[] = $viewer;
         $rows = $this->db->all(
             "SELECT '0' AS k, ch.title a, ch.summary b, ch.membership c, ch.slug d,
-                    u.penname e, u.profile_slug f, ch.created_at g,
+                    u.penname e, CASE WHEN u.is_locked = 0 THEN u.profile_slug END f, ch.created_at g,
                     CAST((SELECT COUNT(*) FROM challenge_items x JOIN stories xs ON xs.id = x.story_id
                           WHERE x.challenge_id = ch.id AND x.confirmed = 1 AND xs.deleted_at IS NULL
-                            AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)) AS TEXT) h,
+                            AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
+                            AND (xs.validated = 1 OR CAST(? AS INTEGER) IN (xs.author_id, ch.owner_id)
+                                 OR EXISTS (SELECT 1 FROM users v1 WHERE v1.id = CAST(? AS INTEGER) AND v1.role = 'admin'))) AS TEXT) h,
                     CAST((SELECT COUNT(*) FROM users v WHERE v.id = ? AND v.role = 'admin') AS TEXT) i,
                     CAST(ch.owner_id AS TEXT) j,
                     (SELECT json_group_array(json_object('id', p.id, 'text', p.prompt_text))
@@ -183,8 +185,10 @@ final class ChallengesRepository
             "SELECT ch.slug, ch.title, ch.summary, ch.membership, ch.created_at,
                     (SELECT COUNT(*) FROM challenge_items x JOIN stories xs ON xs.id = x.story_id
                      WHERE x.challenge_id = ch.id AND x.confirmed = 1 AND xs.deleted_at IS NULL
-                       AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)) AS item_count
-             FROM challenges ch ORDER BY ch.created_at DESC, ch.id DESC", [$me]);
+                       AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
+                       AND (xs.validated = 1 OR CAST(? AS INTEGER) IN (xs.author_id, ch.owner_id)
+                            OR EXISTS (SELECT 1 FROM users v1 WHERE v1.id = CAST(? AS INTEGER) AND v1.role = 'admin'))) AS item_count
+             FROM challenges ch ORDER BY ch.created_at DESC, ch.id DESC", [$me, $me, $me]);
         foreach ($rows as &$r) $r['item_count'] = (int) $r['item_count'];
         unset($r);
         return $rows;

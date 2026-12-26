@@ -333,6 +333,17 @@ final class ChallengesTest extends TestCase
         $this->assertSame(0, (int) $db->one('SELECT COUNT(*) c FROM challenge_items')['c']);
     }
 
+    /** A locked account has no profile page, so its name must not link to one. */
+    public function test_a_locked_owner_is_named_but_not_linked(): void
+    {
+        $slug = (string) $this->db()->one('SELECT u.profile_slug s FROM users u JOIN challenges x ON x.owner_id = u.id WHERE x.slug = ?', ['community-challenge'])['s'];
+        $this->assertStringContainsString('href="/user/view/' . $slug . '"', $this->client()->get('/challenges/view/community-challenge')->body);
+        $this->db()->query('UPDATE users SET is_locked = 1 WHERE profile_slug = ?', [$slug]);
+        $body = $this->client()->get('/challenges/view/community-challenge')->body;
+        $this->assertStringNotContainsString('href="/user/view/' . $slug . '"', $body);
+        $this->assertStringContainsString((string) $this->db()->one('SELECT penname p FROM users WHERE profile_slug = ?', [$slug])['p'], $body);
+    }
+
     public function test_index_lists_challenges_newest_first_with_counts(): void
     {
         $db = $this->db();
@@ -349,6 +360,12 @@ final class ChallengesTest extends TestCase
         // the count badge carries the confirmed-visible gates
         $this->client($this->authorId())->postWithToken('/challenges/join/newer-ch', ['story_slug' => 'the-rabbit-hole']);
         $this->assertStringContainsString('1 works', $this->client()->get('/challenges')->body);
+        // a work the viewer cannot see is not counted, on the index or the page
+        $db->query("UPDATE stories SET validated = 0 WHERE slug = 'the-rabbit-hole'");
+        foreach (['/challenges', '/challenges/view/newer-ch'] as $path) {
+            $this->assertStringNotContainsString('1 works', $this->client()->get($path)->body, $path);
+            $this->assertStringContainsString('1 works', $this->client($this->authorId())->get($path)->body, $path);
+        }
     }
 
     public function test_seeded_challenge_fixture_and_force_reseed(): void

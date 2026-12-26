@@ -3,7 +3,7 @@
 <section>
   <h1><?= $this->e($challenge['title']) ?></h1>
   <p class="chapter-meta">
-    <?= \App\Lang::t('story.by') ?> <a href="/user/view/<?= $this->e($challenge['owner_slug']) ?>"><?= $this->e($challenge['owner_penname']) ?></a>
+    <?= \App\Lang::t('story.by') ?> <?php if ((string) $challenge['owner_slug'] !== ''): ?><a href="/user/view/<?= $this->e($challenge['owner_slug']) ?>"><?= $this->e($challenge['owner_penname']) ?></a><?php else: ?><?= $this->e($challenge['owner_penname']) ?><?php endif; ?>
     | <?= \App\Lang::t('common.works_count', ['n' => number_format((int) $challenge['item_count'])]) ?>
     | <?= \App\Lang::t('challenges.m_' . $challenge['membership']) ?>
     | <?= $this->e(\App\Dates::format((string) $challenge['created_at'])) ?>

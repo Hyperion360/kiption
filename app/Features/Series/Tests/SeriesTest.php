@@ -230,6 +230,31 @@ final class SeriesTest extends TestCase
         $this->assertStringContainsString('0 works', $deleted);
     }
 
+    public function test_item_count_leaves_out_a_work_the_viewer_cannot_see(): void
+    {
+        $this->db->query("UPDATE stories SET validated = 0 WHERE slug = 'the-rabbit-hole'");
+        foreach ([null, $this->memberId()] as $viewer) {
+            $body = $this->client($viewer)->get('/series/view/down-the-rabbit-hole')->body;
+            $this->assertSame(0, substr_count($body, 'href="/story/view/'));
+            $this->assertStringContainsString('0 works', $body);
+        }
+        // the author still sees the row, so the author's count keeps it
+        $author = $this->client($this->authorId())->get('/series/view/down-the-rabbit-hole')->body;
+        $this->assertSame(1, substr_count($author, 'href="/story/view/'));
+        $this->assertStringContainsString('1 works', $author);
+    }
+
+    /** A locked account has no profile page, so its name must not link to one. */
+    public function test_a_locked_owner_is_named_but_not_linked(): void
+    {
+        $slug = (string) $this->db->one('SELECT u.profile_slug s FROM users u JOIN series x ON x.owner_id = u.id WHERE x.slug = ?', ['down-the-rabbit-hole'])['s'];
+        $this->assertStringContainsString('href="/user/view/' . $slug . '"', $this->client()->get('/series/view/down-the-rabbit-hole')->body);
+        $this->db->query('UPDATE users SET is_locked = 1 WHERE profile_slug = ?', [$slug]);
+        $body = $this->client()->get('/series/view/down-the-rabbit-hole')->body;
+        $this->assertStringNotContainsString('href="/user/view/' . $slug . '"', $body);
+        $this->assertStringContainsString((string) $this->db->one('SELECT penname p FROM users WHERE profile_slug = ?', [$slug])['p'], $body);
+    }
+
     public function test_unknown_series_404s(): void
     {
         $this->assertSame(404, $this->client()->get('/series/view/nope')->status);

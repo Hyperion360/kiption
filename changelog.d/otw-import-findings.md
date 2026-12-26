@@ -1,0 +1,13 @@
+### Fixed
+- The OTW Archive importer turns the HTML codes in titles into plain characters, so `Salt &amp; Smoke` arrives as "Salt & Smoke" with the address `salt-smoke`.
+- The OTW Archive import report counts the second bookmark when a member bookmarked one work twice. Before, it left it out without a word.
+- When you import a newer OTW Archive export into a site that already holds one, the refusal says what to do next.
+- The OTW Archive importer finds existing accounts by email much faster on large sites.
+- In every importer, a scene break followed directly by a paragraph stays a scene break. Before, the page showed three hyphens at the start of that paragraph.
+- Redirects from an old site's addresses now answer link checkers that send HEAD requests. Before, those requests got a "not found" answer.
+- The names of locked accounts, and of the Anonymous account an import creates, no longer link to a missing profile page.
+- Work counts on series and challenge pages leave out works that the visitor cannot see.
+- Followers are not told about a new chapter while its story is hidden or waiting for approval.
+- A story that is not public can no longer be added to favorites.
+- The writing pages have a page heading for screen readers.
+- On narrow phones, the top bar fits the screen for signed-in members. Before, the page scrolled sideways.

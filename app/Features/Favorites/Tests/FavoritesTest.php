@@ -65,6 +65,18 @@ final class FavoritesTest extends TestCase
         $this->assertStringContainsString('/story/view/the-rabbit-hole', $this->client($this->fanId)->get('/favorites')->body);
     }
 
+    public function test_a_work_that_is_not_public_cannot_be_favorited_but_can_be_let_go(): void
+    {
+        $this->db->query("UPDATE stories SET validated = 0 WHERE slug = 'the-rabbit-hole'");
+        $this->assertSame(404, $this->client($this->fanId)->postWithToken('/favorites/toggle/the-rabbit-hole')->status);
+        $this->assertSame(0, (int) $this->db->one('SELECT COUNT(*) c FROM favorites WHERE user_id = ?', [$this->fanId])['c']);
+        $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM notifications WHERE kind = 'favorite'")['c']);
+
+        $this->db->query("INSERT INTO favorites (user_id, story_id, created_at) SELECT ?, id, ? FROM stories WHERE slug = 'the-rabbit-hole'", [$this->fanId, date('c')]);
+        $this->assertSame(302, $this->client($this->fanId)->postWithToken('/favorites/toggle/the-rabbit-hole')->status);
+        $this->assertSame(0, (int) $this->db->one('SELECT COUNT(*) c FROM favorites WHERE user_id = ?', [$this->fanId])['c']);
+    }
+
     public function test_favorite_toggle_and_author_notification(): void
     {
         $client = $this->client($this->fanId);
