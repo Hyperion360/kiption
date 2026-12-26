@@ -5,7 +5,7 @@
   <p class="eyebrow"><?= \App\Lang::t('series.eyebrow') ?></p>
   <h1><?= $this->e($series['title']) ?></h1>
   <p class="byline">
-    <?= \App\Lang::t('story.by') ?> <?php if ((string) $series['owner_slug'] !== ''): ?><a href="/user/view/<?= $this->e($series['owner_slug']) ?>"><?= $this->e($series['owner_penname']) ?></a><?php else: ?><?= $this->e($series['owner_penname']) ?><?php endif; ?>
+    <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $series['owner_slug'], 'name' => $series['owner_penname']]) ?>
     · <?= \App\Lang::t('common.works_count', ['n' => number_format((int) $series['item_count'])]) ?>
     · <?= $this->e(\App\Dates::format((string) $series['created_at'])) ?>
   </p>

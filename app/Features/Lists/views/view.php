@@ -3,7 +3,7 @@
 <section>
   <h1><?= $this->e($list['title']) ?></h1>
   <p class="chapter-meta">
-    <?= \App\Lang::t('story.by') ?> <?php if ((string) $list['owner_slug'] !== ''): ?><a href="/user/view/<?= $this->e($list['owner_slug']) ?>"><?= $this->e($list['owner_penname']) ?></a><?php else: ?><?= $this->e($list['owner_penname']) ?><?php endif; ?>
+    <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $list['owner_slug'], 'name' => $list['owner_penname']]) ?>
     | <?= \App\Lang::t('common.works_count', ['n' => number_format(count($items))]) ?>
     | <?= \App\Lang::t('story.published') ?> <?= $this->e(\App\Dates::format((string) $list['created_at'])) ?>
     <?php if ((int) $list['is_public'] !== 1): ?>| <?= \App\Lang::t('lists.private_label') ?><?php endif; ?>
