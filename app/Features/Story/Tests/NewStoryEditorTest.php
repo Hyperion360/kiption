@@ -63,6 +63,8 @@ final class NewStoryEditorTest extends TaxonomyCase
         $form = '//form[@id="chapter-editor-form"]';
         self::assertSame('/story/create', $x->evaluate('string(' . $form . '/@action)'));
         self::assertSame('new-story', $x->evaluate('string(' . $form . '/@data-ed-mode)'));
+        self::assertSame(1, $x->query('//h1')->length);
+        self::assertSame('New Story', $x->evaluate('normalize-space(//h1)'), 'screen readers need a page heading');
         self::assertSame(1, $x->query($form . '//input[@name="chapter_title"]')->length);
         self::assertSame(1, $x->query($form . '//textarea[@name="content"]')->length);
         self::assertSame(0, $x->query('//form[@id="story-editor-form"]')->length);

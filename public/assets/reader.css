@@ -2867,6 +2867,18 @@ body:has(.reader) .site-foot { display: none; }
   .hd2 .nav-menu-link .nav-av { margin-inline-end: 2px; }
   .browse-panel { display: none; }
 }
+/* Signed in with unread mail, the phone bar needs 396px at its normal spacing.
+   Tighter links fit it at 375px, and smaller phones also drop the avatar
+   square beside Menu. A long site name ends in an ellipsis. */
+@media (max-width:429px) {
+  .site-head.hd2 { gap: 0; }
+  .hd2 .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .hd2 .nav-search-link, .hd2 .nav-inbox, .hd2 .nav-menu-link { flex: none; padding-inline: 7px; }
+}
+@media (max-width:374px) {
+  .hd2 .nav-search-link, .hd2 .nav-inbox, .hd2 .nav-menu-link { padding-inline: 5px; }
+  .hd2 .nav-menu-link .nav-av { display: none; }
+}
 
 /* Fit to the comp: square marks, an ink-filled open state, full-screen phone
    menu, tinted footer band. */

@@ -91,6 +91,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
   <input type="hidden" name="base_revision" value="<?= $this->e($baseRevision) ?>">
 <?php endif; ?>
 
+  <h1 class="visually-hidden"><?= $this->e($newStory ? $t('story.new_heading') : ($isNew ? $t('chapter.new') : $t('chapter.edit', ['n' => $roman]))) ?></h1>
   <header class="ed-head">
     <div class="ed-bar">
       <a class="ed-brand" href="/"><?= $this->e($t('ed.wordmark')) ?></a>
