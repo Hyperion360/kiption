@@ -30,9 +30,10 @@ dialect:
 
 ## Coming from eFiction
 
-eFiction 3.5 has been unmaintained since 2018 and throws fatal errors on
-current PHP. Kiption covers its feature set and fixes what drove people
-away from it:
+eFiction started releasing again in October 2026, after years without
+updates. An archive still on 3.5.5 or older stops with fatal errors on
+PHP 8, so it needs an upgrade or a move. Kiption covers eFiction's
+feature set and fixes what drove people away from it:
 
 - **One-command migration.** `bin/kip import:efiction` takes an eFiction
   export bundle and brings over stories, chapters, members, categories,

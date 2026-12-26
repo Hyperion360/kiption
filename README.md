@@ -11,9 +11,9 @@ step. Runs on shared hosting.
 
 ![The reader: The Lantern Keeper's Daughter, chapter 1, in the Night theme](docs/reader-hero.png)
 
-Kiption is a modern eFiction alternative: eFiction 3.5 has been
-unmaintained since 2018 and breaks on current PHP. Kiption covers the
-eFiction feature set, imports an eFiction archive with one command
+Kiption is a modern eFiction alternative. An archive still running
+eFiction 3.5.5 or older stops with fatal errors on PHP 8. Kiption covers
+the eFiction feature set, imports an eFiction archive with one command
 (HTML converted to markdown, legacy passwords keep working, old URLs
 301 to their new addresses), imports any EPUB you already own (Archive
 of Our Own's own download button, FanFicFare output, or any platform
@@ -172,12 +172,21 @@ optional block commented out; enabling it is uncommenting five lines.
 Every response carries a Cache-Control decided at this layer's own
 eligibility seam: a response the static cache would store (anonymous,
 200, cookieless, queryless, whitelisted GET) leaves the origin with
-`Cache-Control: public, s-maxage=14400`, and every other response,
+`Cache-Control: public, no-cache` for browsers, which recheck the page
+on every visit, and `public, max-age=14400` in `CDN-Cache-Control` and
+`Cloudflare-CDN-Cache-Control` for a CDN. Every other response,
 including every render while the static cache is disabled, carries
 `Cache-Control: private, no-store`. A CDN in front of the origin can
 therefore hold exactly what the file layer holds and nothing else;
-webserver-served cache files get the same header from the env-gated
-`Header set` line shipped in `public/.htaccess`.
+webserver-served cache files get the same headers from the env-gated
+`Header set` lines shipped in `public/.htaccess`.
+
+Cloudflare sets cookies of its own, such as `cf_clearance` after a
+security check. The app drops those before it reads the request, so
+they never cost a visitor the cached page. Cloudflare Access cookies
+stay, because they identify a person. The optional webserver block
+above still counts every cookie and hands those visitors to PHP, which
+serves the cached page.
 
 nginx deliberately has NO snippet here: `try_files` cannot express the
 cookie and query conditions, and the map- or internal-location workarounds
