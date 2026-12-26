@@ -3,7 +3,7 @@
 <section>
   <h1><?= $this->e($challenge['title']) ?></h1>
   <p class="chapter-meta">
-    <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $challenge['owner_slug'], 'name' => $challenge['owner_penname']]) ?>
+    <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $challenge['owner_slug'], 'name' => $challenge['owner_penname']]) ?>
     | <?= \App\Lang::t('common.works_count', ['n' => number_format((int) $challenge['item_count'])]) ?>
     | <?= \App\Lang::t('challenges.m_' . $challenge['membership']) ?>
     | <?= $this->e(\App\Dates::format((string) $challenge['created_at'])) ?>

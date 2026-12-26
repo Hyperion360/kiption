@@ -1,2 +1,2 @@
-<?php // app/views/_author_link.php: a member's name, linked to their profile. No slug (a locked account) means no link. ?>
+<?php // app/Features/User/views/_author_link.php: a member's name, linked to their profile. No slug (a locked account) means no link. ?>
 <?php if ((string) $slug !== ''): ?><a href="/user/view/<?= $this->e($slug) ?>"><?= $this->e($name) ?></a><?php else: ?><span class="author-name"><?= $this->e($name) ?></span><?php endif; ?>

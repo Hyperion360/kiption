@@ -18,7 +18,7 @@
   <ol>
 <?php foreach ($sections['favorites'] as $row): ?>
     <li><a href="/story/view/<?= $this->e($row['slug']) ?>"><?= $this->e($row['title']) ?></a>
-      <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
+      <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
       <span class="meta"><?= \App\Lang::t('top.favorites_count', ['n' => (int) $row['count']]) ?></span></li>
 <?php endforeach; ?>
   </ol>
@@ -33,7 +33,7 @@
   <ol>
 <?php foreach ($sections['kudos'] as $row): ?>
     <li><a href="/story/view/<?= $this->e($row['slug']) ?>"><?= $this->e($row['title']) ?></a>
-      <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
+      <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
       <span class="meta"><?= \App\Lang::t('top.kudos_count', ['n' => (int) $row['count']]) ?></span></li>
 <?php endforeach; ?>
   </ol>
@@ -48,7 +48,7 @@
   <ol>
 <?php foreach ($sections['reviews'] as $row): ?>
     <li><a href="/story/view/<?= $this->e($row['slug']) ?>"><?= $this->e($row['title']) ?></a>
-      <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
+      <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
       <span class="meta"><?= \App\Lang::t('top.reviews_count', ['n' => (int) $row['count']]) ?></span></li>
 <?php endforeach; ?>
   </ol>
@@ -63,7 +63,7 @@
   <ol>
 <?php foreach ($sections['rated'] as $row): ?>
     <li><a href="/story/view/<?= $this->e($row['slug']) ?>"><?= $this->e($row['title']) ?></a>
-      <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
+      <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
       <span class="meta"><?= \App\Lang::t('top.average_from', ['average' => $this->e($row['average']), 'n' => (int) $row['ratings']]) ?></span></li>
 <?php endforeach; ?>
   </ol>
@@ -79,7 +79,7 @@
   <ol>
 <?php foreach ($sections['trending'] as $row): ?>
     <li><a href="/story/view/<?= $this->e($row['slug']) ?>"><?= $this->e($row['title']) ?></a>
-      <?= \App\Lang::t('story.by') ?> <?= $this->render('_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
+      <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $row['profile_slug'], 'name' => $row['penname']]) ?>
       <span class="meta"><?= \App\Lang::t('top.trending_count', ['n' => (int) $row['count']]) ?></span></li>
 <?php endforeach; ?>
   </ol>
