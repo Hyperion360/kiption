@@ -441,6 +441,69 @@ final class OtwArchiveImportTest extends TestCase
         self::assertNull($to("/series/{$series}"));
     }
 
+    public function testAnAccountWhoseEmailIsAlreadyHereJoinsTheExistingOneUnchanged(): void
+    {
+        $this->db->query("INSERT INTO users (email, password_hash, penname, role, created_at) VALUES ('Writer@Example.test', 'kept-hash', 'Already Here', 'member', '2020-01-01')");
+        $here = (int) $this->db->lastInsertId();
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        $src->work('Carried Over', [$pseud]);
+
+        $report = $this->load($src);
+
+        self::assertSame(1, (int) $this->row("SELECT COUNT(*) c FROM users WHERE email = 'writer@example.test' COLLATE NOCASE")['c']);
+        self::assertNull($this->row("SELECT 1 x FROM users WHERE penname = 'writer'"));
+        self::assertSame($here, (int) $this->story('Carried Over')['author_id']);
+        self::assertSame(['kept-hash', 'Already Here', null], array_values($this->row('SELECT password_hash, penname, legacy_bcrypt FROM users WHERE id = ?', [$here])));
+        self::assertStringContainsString('duplicate email', $report);
+    }
+
+    public function testTakenPennamesAndTitlesGetTheirOwnNameAndAddress(): void
+    {
+        $this->db->query("INSERT INTO users (email, password_hash, penname, role, created_at) VALUES ('other@example.test', 'x', 'Writer', 'member', '2020-01-01')");
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        $src->work('Same Title', [$pseud], ['id' => 501]);
+        $src->work('Same Title', [$pseud], ['id' => 502]);
+
+        $this->load($src);
+
+        self::assertSame('writer (2)', $this->row('SELECT penname FROM users WHERE id = ?', [$this->userId('writer')])['penname']);
+        foreach (['same-title', 'same-title-502'] as $slug) {
+            self::assertSame(200, $this->client()->get('/story/view/' . $slug)->status, $slug);
+        }
+    }
+
+    public function testAPublicWorkWithNoVisibleChapterArrivesAsADraft(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        $work = $src->add('works', ['title' => 'Emptied One']);
+        $src->add('creatorships', ['creation_id' => $work, 'pseud_id' => $pseud]);
+        $src->add('chapters', ['work_id' => $work, 'hidden_by_admin' => 1, 'content' => 'SENTINELPULLED']);
+
+        $report = $this->load($src);
+
+        $s = $this->story('Emptied One');
+        self::assertSame([0, 1], [(int) $s['validated'], (int) $s['is_draft']]);
+        self::assertSame(404, $this->client()->get('/story/view/' . $s['slug'])->status);
+        self::assertStringNotContainsString('Emptied One', $this->page('/browse'));
+        self::assertStringContainsString('no visible chapter', $report);
+    }
+
+    public function testABundleFromOtherSoftwareIsRefused(): void
+    {
+        $dir = $this->dir . '/foreign';
+        mkdir($dir . '/stories', 0777, true);
+        file_put_contents($dir . '/manifest.json', json_encode(['source' => 'efiction', 'format' => 1, 'counts' => [], 'not_carried' => []]));
+        file_put_contents($dir . '/archive.jsonl.gz', gzencode(''));
+        (new \PharData($dir . '.tar'))->buildFromDirectory($dir);
+        file_put_contents($dir . '.tar.gz', gzencode((string) file_get_contents($dir . '.tar')));
+
+        $this->expectExceptionMessage('not an otwarchive export');
+        $this->import($dir . '.tar.gz');
+    }
+
     public function testDryRunWritesNothingAndASecondRunAddsNothing(): void
     {
         $src = new OtwSource();
