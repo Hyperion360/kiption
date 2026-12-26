@@ -47,12 +47,12 @@ final class LegacyRedirects
         }
     }
 
-    /** Null = not a legacy URL (fall through to the app). Only GET .php paths
+    /** Null = not a legacy URL (fall through to the app). Only GET and HEAD .php paths
      *  consult. Params canonicalize via ksort so item/type order never matters;
      *  browse.php's id=/type=categories variant canonicalizes the same way. */
     public function lookup(Request $request, Database $db): ?string
     {
-        if ($request->method !== 'GET') return null;
+        if (!in_array($request->method, ['GET', 'HEAD'], true)) return null;
         $path = trim($request->path, '/');
         // viewpage.php?page={message_name}: resolved through the import's
         // legacy_page_urls table (pages are slug-keyed, not id-keyed). Only a
@@ -127,7 +127,7 @@ final class LegacyRedirects
      *  lookup is paid by 404s alone. */
     public function lookupPath(Request $request, Database $db): ?string
     {
-        if ($request->method !== 'GET') return null;
+        if (!in_array($request->method, ['GET', 'HEAD'], true)) return null;
         $path = '/' . trim($request->path, '/');
         // OTW Archive display options never change the target. Check
         // visibility again here because moderation can change after import.

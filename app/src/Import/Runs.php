@@ -17,14 +17,15 @@ final class Runs
         catch (\PDOException) { throw new \RuntimeException('run `kip migrate` first'); }
     }
 
-    public static function assertOptionsCompatible(Database $db, string $importer, string $hash): void
+    public static function assertOptionsCompatible(Database $db, string $importer, string $hash,
+        string $refusal = 'this database already has imports under different options; refusing to mix'): void
     {
         // scoped per importer (review finding): an eFiction import last year
         // must never refuse a Fictioneer import today
         $row = $db->one('SELECT options_hash FROM import_runs WHERE status = \'committed\' AND importer = ? ORDER BY id DESC LIMIT 1', [$importer]);
         if ($row !== null && $row['options_hash'] !== $hash
             && (int) $db->one('SELECT COUNT(*) c FROM import_map WHERE run_id IN (SELECT id FROM import_runs WHERE importer = ?)', [$importer])['c'] > 0) {
-            throw new \RuntimeException('this database already has imports under different options; refusing to mix');
+            throw new \RuntimeException($refusal);
         }
     }
 

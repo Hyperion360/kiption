@@ -54,11 +54,12 @@ final class OtwArchiveMapper
     }
 
     /** Summaries are plain text in Kiption. */
-    public static function plain(?string $html): string
+    public static function plain(?string $html, string $ifEmpty = ''): string
     {
         $text = preg_replace('#<(br|/p|/div|/li)\b[^>]*>#i', ' ', (string) $html) ?? '';
         $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        return $text !== '' ? $text : $ifEmpty;
     }
 
     /** A source timestamp (UTC, no zone) as ISO 8601. */

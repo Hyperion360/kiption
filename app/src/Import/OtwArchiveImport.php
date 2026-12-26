@@ -60,7 +60,8 @@ final class OtwArchiveImport
         // safely reuse this import's identity and ownership mappings.
         $optionsHash = sha1('otwarchive-v1:' . hash_file('sha256', $this->reader->bundlePath()));
         Runs::assertMigrated($this->db);
-        Runs::assertOptionsCompatible($this->db, 'otwarchive', $optionsHash);
+        Runs::assertOptionsCompatible($this->db, 'otwarchive', $optionsHash,
+            'this site already holds an import from a different export file; refusing to mix the two. To use a newer export, import it into a fresh site, or first put back the pre-import-*.sqlite copy saved beside the bundle you imported before (anything added since then is lost)');
         $this->report = new Report();
         $sync = null;
         if ($this->mode === 'commit') {
@@ -146,7 +147,7 @@ final class OtwArchiveImport
             }
             $login = (string) $u['login'];
             $email = strtolower(trim((string) $u['email']));
-            if ($email !== '' && ($existing = $this->db->one('SELECT id FROM users WHERE email = ? COLLATE NOCASE', [$email])) !== null) {
+            if ($email !== '' && ($existing = $this->db->one('SELECT id FROM users WHERE lower(email) = lower(?)', [$email])) !== null) {
                 $id = (int) $existing['id'];
                 $this->report->drop('duplicate email (existing account kept unchanged)');
             } else {
@@ -290,7 +291,7 @@ final class OtwArchiveImport
             $names = static fn(string $type): array => array_values(array_map(static fn($t) => (string) $t['name'],
                 array_filter($mine, static fn($t) => $t['type'] === $type)));
 
-            $title = trim((string) $w['title']) !== '' ? trim((string) $w['title']) : 'Untitled';
+            $title = OtwArchiveMapper::plain($w['title'] ?? null, 'Untitled');
             $createdAt = OtwArchiveMapper::date($w['created_at'] ?? null, gmdate('c'));
             $this->db->query('INSERT INTO stories (title, slug, summary, notes, author_id, rating_id, completed, validated, is_draft, is_restricted, language, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
@@ -353,7 +354,7 @@ final class OtwArchiveImport
             // publish_at stays NULL: a date there releases the chapter by itself
             $this->db->query('INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, is_draft, word_count, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
-                $story, $position, trim((string) ($c['title'] ?? '')) !== '' ? trim((string) $c['title']) : "Chapter {$position}",
+                $story, $position, OtwArchiveMapper::plain($c['title'] ?? null, "Chapter {$position}"),
                 implode("\n\n", array_filter([OtwArchiveMapper::prose($c['summary'] ?? ''), OtwArchiveMapper::prose($c['notes'] ?? '')])),
                 $content, OtwArchiveMapper::prose($c['endnotes'] ?? ''),
                 $public && !$draft && !$hidden ? 1 : 0, $draft ? 1 : 0, \App\Markdown::wordCount($content), $created, $created,
@@ -409,7 +410,7 @@ final class OtwArchiveImport
                 if (empty($s['has_anon']) && !isset($anonymousSeries[$source])) {
                     foreach ($this->seriesCreators[$source] ?? [] as $u) $owner ??= $this->users[$u] ?? null;
                 }
-                $title = trim((string) $s['title']) !== '' ? trim((string) $s['title']) : 'Untitled Series';
+                $title = OtwArchiveMapper::plain($s['title'] ?? null, 'Untitled Series');
                 $summary = implode("\n\n", array_filter([OtwArchiveMapper::plain($s['summary'] ?? ''), OtwArchiveMapper::plain($s['notes'] ?? '')]));
                 $this->db->query("INSERT INTO series (title, slug, summary, owner_id, membership, created_at) VALUES (?, ?, ?, ?, 'closed', ?)",
                     [$title, $this->slug('series', 'slug', \App\Slug::make($title, 'series'), $source), $summary,
@@ -504,11 +505,13 @@ final class OtwArchiveImport
             if ($added === 0) { $this->report->drop('repeat kudos from one member'); continue; }
             $this->record('otw_kudo', $source, 'story_kudos', (int) $this->db->lastInsertId());
         }
+        $seen = [];
         foreach ($this->rows('favorite') as $f) {
             if (!empty($f['private']) || !empty($f['hidden_by_admin'])) { $this->report->drop('private or hidden bookmark'); continue; }
             $sourceUser = (int) $f['user_id'];
             $target = (int) $f['target_id'];
             $key = "{$sourceUser}:{$f['type']}:{$target}";
+            if (isset($seen[$key])) { $this->report->drop('second bookmark of one thing by one member'); continue; }
             if ($this->mappedId('otw_favorite', $key) !== null) continue;
             if ($f['type'] === 'Work' && $this->isOwnAnonymousWork($target, $sourceUser)) continue;
             $column = $f['type'] === 'Series' ? 'series_id' : 'story_id';
@@ -518,6 +521,7 @@ final class OtwArchiveImport
             $added = $this->db->query("INSERT OR IGNORE INTO favorites (user_id, {$column}, created_at) VALUES (?, ?, ?)",
                 [$user, $id, OtwArchiveMapper::date($f['created_at'] ?? null, gmdate('c'))])->rowCount();
             if ($added === 0) { $this->report->drop('second bookmark of one thing by one member'); continue; }
+            $seen[$key] = true;
             $this->record('otw_favorite', $key, 'favorites', (int) $this->db->lastInsertId());
         }
     }
@@ -528,7 +532,7 @@ final class OtwArchiveImport
             $source = (string) (int) $p['id'];
             if ($this->mappedId('otw_post', $source) !== null) continue;
             $this->db->query('INSERT INTO news (author_id, title, body, published_at) VALUES (NULL, ?, ?, ?)',
-                [(string) $p['title'], OtwArchiveMapper::prose($p['content'] ?? ''), OtwArchiveMapper::date($p['created_at'] ?? null, gmdate('c'))]);
+                [OtwArchiveMapper::plain($p['title'] ?? null), OtwArchiveMapper::prose($p['content'] ?? ''), OtwArchiveMapper::date($p['created_at'] ?? null, gmdate('c'))]);
             $this->record('otw_post', $source, 'news', (int) $this->db->lastInsertId());
         }
     }

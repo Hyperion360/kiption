@@ -532,6 +532,95 @@ final class OtwArchiveImportTest extends TestCase
         self::assertMatchesRegularExpression('/works\s+source 1, exported 1, imported 1/', $second);
     }
 
+    /** The source software stores titles as HTML text. */
+    public function testTitlesArriveAsPlainText(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        [$work, $chapter] = $src->work('Salt &amp; Smoke', [$pseud]);
+        $src->pdo->exec("UPDATE chapters SET title = 'The &lt;First&gt; Tide' WHERE id = {$chapter}");
+        $series = $src->add('series', ['title' => 'Bread &amp; Water']);
+        $src->add('creatorships', ['creation_id' => $series, 'creation_type' => 'Series', 'pseud_id' => $pseud]);
+        $src->add('serial_works', ['series_id' => $series, 'work_id' => $work, 'position' => 1]);
+        $src->add('admin_posts', ['title' => 'Welcome &amp; Hello', 'content' => '<p>Hi.</p>']);
+
+        $this->load($src);
+
+        $s = $this->story('Salt & Smoke');
+        self::assertSame('salt-smoke', $s['slug']);
+        self::assertSame('The <First> Tide', $this->row('SELECT title FROM chapters WHERE story_id = ?', [$s['id']])['title']);
+        self::assertSame('bread-water', $this->row('SELECT slug FROM series WHERE title = ?', ['Bread & Water'])['slug'] ?? null);
+        self::assertNotNull($this->row('SELECT 1 x FROM news WHERE title = ?', ['Welcome & Hello']));
+        self::assertStringContainsString('Salt &amp; Smoke', $this->page('/story/view/' . $s['slug']));
+        self::assertStringNotContainsString('&amp;amp;', $this->page('/story/view/' . $s['slug']));
+    }
+
+    public function testATitleOfZeroIsKeptAndABlankOneGetsAName(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        [, $zero] = $src->work('0', [$pseud]);
+        $src->pdo->exec("UPDATE chapters SET title = '0' WHERE id = {$zero}");
+        [, $blank] = $src->work('<b> </b>', [$pseud]);
+        $src->pdo->exec("UPDATE chapters SET title = ' ' WHERE id = {$blank}");
+
+        $this->load($src);
+
+        self::assertSame('0', $this->row('SELECT title FROM chapters WHERE story_id = ?', [$this->story('0')['id']])['title']);
+        self::assertSame('Chapter 1', $this->row('SELECT title FROM chapters WHERE story_id = ?', [$this->story('Untitled')['id']])['title']);
+    }
+
+    public function testASecondBookmarkOfOneThingIsReportedOnceAndNotOnARerun(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        [$reader, $first] = $src->user('reader');
+        $second = $src->add('pseuds', ['user_id' => $reader, 'name' => 'other name']);
+        [$work] = $src->work('Loved Twice', [$pseud]);
+        foreach ([$first, $second] as $p) $src->add('bookmarks', ['bookmarkable_id' => $work, 'pseud_id' => $p]);
+        $bundle = $src->export($this->dir . '/out');
+
+        $out = $this->import($bundle);
+        self::assertSame(1, $this->n('favorites'));
+        self::assertMatchesRegularExpression('/second bookmark of one thing by one member\D+1\b/', $out);
+        self::assertStringNotContainsString('second bookmark', $this->import($bundle));
+        self::assertSame(1, $this->n('favorites'));
+    }
+
+    public function testAnAnonymousWorkDoesNotLinkToAProfileNobodyCanOpen(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('secretwriter');
+        [$work] = $src->work('Masked', [$pseud], ['in_anon_collection' => 1]);
+        $src->add('kudos', ['commentable_id' => $work, 'ip_address' => '198.51.100.1']);
+        $this->load($src);
+        foreach (['/story/view/' . $this->story('Masked')['slug'], '/top'] as $path) {
+            $page = $this->page($path);
+            self::assertStringContainsString('Anonymous', $page, $path);
+            self::assertStringNotContainsString('href="/user/view/', $page, $path);
+        }
+    }
+
+    public function testANewerExportSaysWhatToDo(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        $src->work('First', [$pseud]);
+        $this->load($src);
+        $src->work('Second', [$pseud]);
+        $newer = $src->export($this->dir . '/newer');
+        foreach (['dry-run', 'commit'] as $mode) {
+            try {
+                $this->import($newer, $mode);
+                self::fail("{$mode} accepted a newer export");
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('a different export file', $e->getMessage());
+                self::assertStringContainsString('pre-import-', $e->getMessage());
+            }
+        }
+        self::assertNull($this->row('SELECT 1 x FROM stories WHERE title = ?', ['Second']), 'nothing from the refused file');
+    }
+
     public function testDifferentArchivesCannotShareSourceIds(): void
     {
         $src = new OtwSource();

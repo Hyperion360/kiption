@@ -7,6 +7,13 @@ use PHPUnit\Framework\TestCase;
 #[Small]
 final class HtmlToMarkdownTest extends TestCase
 {
+    public function test_a_scene_break_never_swallows_the_line_after_it(): void
+    {
+        $md = HtmlToMarkdown::convert('<p>Before</p><hr><p>After</p><hr>Last');
+        $this->assertSame("Before\n\n---\n\nAfter\n\n---\n\nLast\n", $md);
+        $this->assertStringContainsString("<hr>\n<p>After</p>", \App\Markdown::render($md));
+    }
+
     public function test_prose_tag_set_maps_to_markdown(): void
     {
         $this->assertSame("Para one.\n\nPara *two* and **three** and _four_.\n\n> Quoted line\n",

@@ -102,7 +102,7 @@ final class HtmlToMarkdown
             'i', 'em' => self::mark($inner, '*'),
             'b', 'strong' => self::mark($inner, '**'),
             'u' => self::mark($inner, '_'),
-            'hr' => "\n\n---\n",
+            'hr' => "\n\n---\n\n",
             'blockquote' => $inner === '' ? '' : '> ' . str_replace("\n", "\n> ", trim($inner)) . "\n\n",
             'a' => self::safeUrl($n->getAttribute('href')) === ''
                 ? $inner

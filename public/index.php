@@ -154,7 +154,7 @@ if ($static !== null && ($hit = $static->serve($request)) !== null) {
 // before routing. A plain / request carries none of those parameters and
 // never reaches the database here.
 $legacyQuery = $request->path === '/' && (isset($request->get['p']) || isset($request->get['fcn_story']) || isset($request->get['fcn_chapter']));
-if ($request->method === 'GET' && (preg_match('#\.php$#', $request->path) || $legacyQuery)) {
+if (in_array($request->method, ['GET', 'HEAD'], true) && (preg_match('#\.php$#', $request->path) || $legacyQuery)) {
     $redirects = new \App\Import\LegacyRedirects();
     $legacyDb = new \Kip\Database($config['db']['dsn']);
     $target = $legacyQuery ? $redirects->lookupPath($request, $legacyDb) : $redirects->lookup($request, $legacyDb);
@@ -226,7 +226,7 @@ if (($refused = \App\ReadOnlyMode::gate($config, $request, $session, $app)) !== 
 $response = $app->handle($request);
 // Fictioneer legacy paths: only a routed 404 pays the consult (one indexed
 // lookup). Every clean page and every static-cache HIT is untouched.
-if ($response->status === 404 && $request->method === 'GET') {
+if ($response->status === 404 && in_array($request->method, ['GET', 'HEAD'], true)) {
     $target = (new \App\Import\LegacyRedirects())->lookupPath($request, new \Kip\Database($config['db']['dsn']));
     if ($target !== null) {
         header('Cache-Control: private, no-store');

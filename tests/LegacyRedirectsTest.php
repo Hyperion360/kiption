@@ -65,6 +65,16 @@ final class LegacyRedirectsTest extends TestCase
         $this->assertNull($l->lookup(new Request('GET', '/viewstory.php', ['sid' => '42'], [], []), $this->db));
     }
 
+    /** Link checkers ask with HEAD, and must hear what a GET hears. */
+    public function test_head_gets_the_same_answer_as_get(): void
+    {
+        $l = new LegacyRedirects();
+        $this->assertSame('/story/view/the-rabbit-hole', $l->lookup(new Request('HEAD', '/viewstory.php', ['sid' => '7'], [], []), $this->db));
+        $this->db->query("INSERT INTO legacy_urls (legacy_path, params, target_type, target_id) SELECT '/works/7', '', 'story', id FROM stories WHERE slug = 'the-rabbit-hole'");
+        $this->assertSame('/story/view/the-rabbit-hole', $l->lookupPath(new Request('HEAD', '/works/7', [], [], []), $this->db));
+        $this->assertNull($l->lookupPath(new Request('POST', '/works/7', [], [], []), $this->db));
+    }
+
     /** The two new shapes: browse.php's id=/type=categories category variant
      *  (canonicalized, order-free) and viewpage.php?page={message_name} via
      *  the imported legacy_page_urls table. GET only, scalar params only,
