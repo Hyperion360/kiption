@@ -41,6 +41,15 @@ final class HtaccessContractTest extends TestCase
         $this->assertStringContainsString('Header set Cache-Control "public, max-age=3600"', $this->ht, 'robots and sitemaps');
     }
 
+    /** A page file Apache serves itself (the optional block) carries the same
+     *  caching headers as the same file served by PHP. */
+    public function test_webserver_served_pages_carry_the_php_cache_policy(): void
+    {
+        $policy = ['Cache-Control' => \App\StaticCache\Cache::PUBLIC_CC] + \App\StaticCache\Cache::edgeHeaders();
+        preg_match_all('/^\s*Header set (\S+) "([^"]*)" env=KIP_STATIC_HIT$/m', $this->ht, $m);
+        $this->assertSame($policy, array_combine($m[1], $m[2]));
+    }
+
     /** Each type family carries its own lifetime: bare substring checks
      *  would pass with the extension lists swapped between blocks, so the
      *  Header line is asserted INSIDE its FilesMatch span. */

@@ -79,11 +79,13 @@ Options -Indexes
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# The shared-cache header for webserver-served cache files: only the optional
+# The caching headers for webserver-served cache files: only the optional
 # block above sets KIP_STATIC_HIT, so this is inert while that block stays
 # commented and fires the moment it is enabled. It mirrors the PHP send
-# path's Cache-Control emission exactly, so a CDN in front of the origin
-# sees one policy whichever path served the page.
+# path's headers exactly (StaticCache\Cache), so browsers and a CDN in front
+# of the origin see one policy whichever path served the page.
 <IfModule mod_headers.c>
-    Header set Cache-Control "public, s-maxage=14400" env=KIP_STATIC_HIT
+    Header set Cache-Control "public, no-cache" env=KIP_STATIC_HIT
+    Header set Cloudflare-CDN-Cache-Control "public, max-age=14400" env=KIP_STATIC_HIT
+    Header set CDN-Cache-Control "public, max-age=14400" env=KIP_STATIC_HIT
 </IfModule>
