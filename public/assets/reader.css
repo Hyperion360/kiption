@@ -844,7 +844,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .story-notes .notes-label { font: 12px/1.5 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
 /* Engagement: the three action cells share one 1px box (M1/D3). */
 .engagement-bar { display: flex; flex-direction: column; gap: 10px; }
-.action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line-strong); }
+.action-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--line-strong); }
 .action-cell { display: flex; flex-direction: column; justify-content: center; min-height: 46px; }
 .action-cell + .action-cell { border-inline-start: 1px solid var(--line-strong); }
 .action-cell form { display: flex; align-items: stretch; flex: 1; }
