@@ -131,6 +131,24 @@ final class StoryTest extends TestCase
         $this->assertStringNotContainsString(', <a href="/user/view/', $res->body); // no comma join without coauthors
     }
 
+    /** Locked accounts have no profile page, so the byline names them without a link. */
+    public function test_locked_author_and_coauthor_are_named_but_not_linked(): void
+    {
+        $db = new Database($this->dsn);
+        $db->query('INSERT INTO users (email, password_hash, penname, profile_slug) VALUES (?, ?, ?, ?)', ['co@x.test', 'h', 'Second Writer', 'second-writer']);
+        $story = $db->one("SELECT s.id, u.id AS author, u.penname, u.profile_slug FROM stories s JOIN users u ON u.id = s.author_id WHERE s.slug = 'the-rabbit-hole'");
+        $co = $db->one('SELECT id, penname, profile_slug FROM users WHERE id <> ? ORDER BY id LIMIT 1', [$story['author']]);
+        $db->query('INSERT INTO coauthors (story_id, user_id) VALUES (?,?)', [$story['id'], $co['id']]);
+        $linked = 'by <a href="/user/view/' . $story['profile_slug'] . '">' . $story['penname'] . '</a>, <a href="/user/view/' . $co['profile_slug'] . '">' . $co['penname'] . '</a>';
+        $this->assertStringContainsString($linked, $this->client()->get('/story/view/the-rabbit-hole')->body);
+
+        $db->query('UPDATE users SET is_locked = 1 WHERE id IN (CAST(? AS INTEGER), CAST(? AS INTEGER))', [$story['author'], $co['id']]);
+        $body = $this->client()->get('/story/view/the-rabbit-hole')->body;
+        $this->assertStringContainsString('by ' . $story['penname'] . ', ' . $co['penname'], $body);
+        $this->assertStringNotContainsString('/user/view/' . $story['profile_slug'], $body);
+        $this->assertStringNotContainsString('/user/view/' . $co['profile_slug'], $body);
+    }
+
     public function test_story_view_renders_null_body_review_with_rating(): void
     {
         // eFiction imports carry rating-only reviews (the 'No Review' sentinel

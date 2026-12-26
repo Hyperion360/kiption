@@ -102,6 +102,27 @@ final class TopTest extends TestCase
         $this->assertStringContainsString('8.0 average from 3 ratings', $this->client()->get('/top')->body);
     }
 
+    /** A locked account has no profile page, so no section may link to one. */
+    public function test_a_locked_author_is_named_but_not_linked_in_any_section(): void
+    {
+        $story = $this->db->one("SELECT s.id, u.id AS author, u.penname, u.profile_slug FROM stories s JOIN users u ON u.id = s.author_id WHERE s.slug = 'the-rabbit-hole'");
+        $this->db->query("INSERT INTO users (email, password_hash, penname, role) VALUES ('third@example.test', 'x', 'thirdrater', 'member')");
+        foreach ($this->db->all('SELECT id FROM users') as $user) {
+            $this->db->query('INSERT INTO reviews (story_id, user_id, body, rating) VALUES (?,?,?,?)', [$story['id'], $user['id'], 'r', 9]);
+            $this->db->query('INSERT OR IGNORE INTO story_kudos (story_id, user_id) VALUES (?,?)', [$story['id'], $user['id']]);
+            $this->db->query('INSERT OR IGNORE INTO favorites (story_id, user_id) VALUES (?,?)', [$story['id'], $user['id']]);
+        }
+        $link = '<a href="/user/view/' . $story['profile_slug'] . '">' . $story['penname'] . '</a>';
+        $byline = 'by ' . $link;
+        $sections = substr_count($this->client()->get('/top')->body, $byline);
+        $this->assertGreaterThanOrEqual(4, $sections, 'an open account is linked in every section');
+
+        $this->db->query('UPDATE users SET is_locked = 1 WHERE id = ?', [$story['author']]);
+        $body = $this->client()->get('/top')->body;
+        $this->assertStringNotContainsString('/user/view/' . $story['profile_slug'], $body);
+        $this->assertSame($sections, substr_count($body, 'by ' . $story['penname']), 'the name still shows');
+    }
+
     #[Group('process')]
     public function test_top_cacheable_and_purged_by_engagement(): void
     {
