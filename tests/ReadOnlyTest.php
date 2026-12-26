@@ -341,6 +341,7 @@ final class ReadOnlyTest extends TestCase
             $admin = $this->client($this->adminId, $skin)->get('/browse')->body;
             $this->assertStringContainsString(Lang::t('maintenance.readonly_banner'), $admin, $skin);
             $this->assertStringNotContainsString($notice, $admin);
+            $this->assertLessThan(strpos($admin, $banner), strpos($admin, 'class="skip-link"'), "$skin: the skip link comes before the banner's own link");
         }
     }
 

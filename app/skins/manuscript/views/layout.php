@@ -42,6 +42,7 @@
   <script src="<?= \App\AssetUrl::for('app.js') ?>" data-v="<?= \App\AssetUrl::scriptsVersion() ?>" defer></script>
 </head>
 <body class="skin-manuscript<?= ($focus ?? false) ? ' focus' : '' ?>">
+  <a class="skip-link" href="#main"><?= \App\Lang::t('nav.skip') ?></a>
 <?php if (\App\ReadOnlyMode::locked()): ?>
 <p class="readonly-notice" role="status"><?= \App\Lang::t('posting.readonly_notice') ?></p>
 <?php elseif (\App\ReadOnlyMode::on()): ?>
@@ -50,7 +51,6 @@
 <?php if (($isAdmin ?? false) && \App\Maintenance::on()): ?>
   <p class="maintenance-banner" role="status"><?= \App\Lang::t('maintenance.banner') ?> <a href="/settings"><?= \App\Lang::t('maintenance.banner_link') ?></a></p>
 <?php endif; ?>
-  <a class="skip-link" href="#main"><?= \App\Lang::t('nav.skip') ?></a>
   <header class="site-head">
     <a class="brand" href="/"><?= $this->e(\App\SiteName::get()) ?></a>
     <?php if (($tagline = \App\Settings::get('slogan')) !== ''): ?><span class="tagline"><?= $this->e($tagline) ?></span><?php endif; ?>

@@ -51,6 +51,7 @@
   <script src="<?= \App\AssetUrl::for('app.js') ?>" data-v="<?= \App\AssetUrl::scriptsVersion() ?>" defer></script>
 </head>
 <body<?= ($focus ?? false) ? ' class="focus"' : '' ?>>
+  <a class="skip-link" href="#main"><?= \App\Lang::t('nav.skip') ?></a>
 <?php if (\App\ReadOnlyMode::locked()): ?>
 <p class="readonly-notice" role="status"><?= \App\Lang::t('posting.readonly_notice') ?></p>
 <?php elseif (\App\ReadOnlyMode::on()): ?>
@@ -59,7 +60,6 @@
 <?php if (($isAdmin ?? false) && \App\Maintenance::on()): ?>
   <p class="maintenance-banner" role="status"><?= \App\Lang::t('maintenance.banner') ?> <a href="/settings"><?= \App\Lang::t('maintenance.banner_link') ?></a></p>
 <?php endif; ?>
-  <a class="skip-link" href="#main"><?= \App\Lang::t('nav.skip') ?></a>
   <?php $navOn = \App\NavLinks::builtIns($navFile ?? ''); $bare = $bare ?? false; // A bare page draws its own chrome (the chapter editor). ?>
 <?php if (!$bare): ?>
 <?= $this->render('site_head', ['loggedIn' => $loggedIn ?? false, 'csrf' => $csrf ?? '', 'navFile' => $navFile ?? '', 'request' => $request ?? null, 'navOn' => $navOn]) ?>
