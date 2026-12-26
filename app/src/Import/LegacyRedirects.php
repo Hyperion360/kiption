@@ -183,14 +183,17 @@ final class LegacyRedirects
     }
 
     /** target -> current URL, resolved at request time so slug edits
-     *  survive; entity gone = null = the honest 404. */
+     *  survive; entity gone = null = the honest 404. A hidden or deleted
+     *  story and a locked account count as gone: the slug would tell the
+     *  visitor a title or name that the page itself keeps back. Members can
+     *  open a restricted story, so its old links stay. */
     private function destination(Database $db, string $type, int $id): ?string
     {
         $slug = match ($type) {
-            'story' => $db->one('SELECT slug FROM stories WHERE id = ?', [$id])['slug'] ?? null,
+            'story' => $db->one('SELECT slug FROM stories WHERE id = ? AND validated = 1 AND deleted_at IS NULL', [$id])['slug'] ?? null,
             'series' => $db->one('SELECT slug FROM series WHERE id = ?', [$id])['slug'] ?? null,
             'category' => $db->one('SELECT slug FROM categories WHERE id = ?', [$id])['slug'] ?? null,
-            'user' => $db->one('SELECT profile_slug FROM users WHERE id = ?', [$id])['profile_slug'] ?? null,
+            'user' => $db->one('SELECT profile_slug FROM users WHERE id = ? AND is_locked = 0 AND penname IS NOT NULL', [$id])['profile_slug'] ?? null,
             default => null,
         };
         if ($slug === null) return null;

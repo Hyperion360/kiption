@@ -60,8 +60,13 @@ final class OtwArchiveImport
         // safely reuse this import's identity and ownership mappings.
         $optionsHash = sha1('otwarchive-v1:' . hash_file('sha256', $this->reader->bundlePath()));
         Runs::assertMigrated($this->db);
+        // Every run saves a copy, and only the one from just before the first
+        // successful import is free of it without losing more than needed.
+        // Copies are named in local time; started_at is UTC.
+        $first = $this->db->one("SELECT started_at FROM import_runs WHERE importer = 'otwarchive' AND status = 'committed' ORDER BY id LIMIT 1");
+        $stamp = date('Ymd-His', (int) strtotime((string) ($first['started_at'] ?? 'now')));
         Runs::assertOptionsCompatible($this->db, 'otwarchive', $optionsHash,
-            'this site already holds an import from a different export file; refusing to mix the two. To use a newer export, import it into a fresh site, or first put back the oldest pre-import-*.sqlite copy saved beside the bundle you imported before (anything added since then is lost)');
+            "this site already holds an import from a different export file; refusing to mix the two. To use a newer export, import it into a fresh site, or put this site back to how it was before that import: keep a copy of the current database, then restore the pre-import-*.sqlite copy dated {$stamp} or just before, saved beside the bundle you imported. Anything added since then is lost");
         $this->report = new Report();
         $sync = null;
         if ($this->mode === 'commit') {

@@ -65,6 +65,28 @@ final class LegacyRedirectsTest extends TestCase
         $this->assertNull($l->lookup(new Request('GET', '/viewstory.php', ['sid' => '42'], [], []), $this->db));
     }
 
+    /** The new address carries the title or pen name, so it must not be handed
+     *  out for a page that nobody can open. Members can open a restricted
+     *  story, so its old links keep working. */
+    public function test_an_old_link_never_names_a_page_nobody_can_open(): void
+    {
+        $l = new LegacyRedirects();
+        $this->db->query("INSERT INTO legacy_urls (legacy_path, params, target_type, target_id) SELECT '/story/old', '', 'story', id FROM stories WHERE slug = 'the-rabbit-hole'");
+        $story = fn(): array => [
+            $l->lookup(new Request('GET', '/viewstory.php', ['sid' => '7'], [], []), $this->db),
+            $l->lookupPath(new Request('GET', '/story/old', [], [], []), $this->db),
+        ];
+        $open = '/story/view/the-rabbit-hole';
+        foreach (['is_restricted = 1' => $open, 'validated = 0' => null, "validated = 1, deleted_at = '2026-01-01T00:00:00Z'" => null] as $set => $want) {
+            $this->db->query("UPDATE stories SET {$set} WHERE slug = 'the-rabbit-hole'");
+            $this->assertSame([$want, $want], $story(), $set);
+        }
+        $author = fn(): ?string => $l->lookup(new Request('GET', '/viewuser.php', ['uid' => '1'], [], []), $this->db);
+        $this->assertSame('/user/view/demo-author', $author());
+        $this->db->query("UPDATE users SET is_locked = 1 WHERE penname = 'Demo Author'");
+        $this->assertNull($author());
+    }
+
     /** Link checkers ask with HEAD, and must hear what a GET hears. */
     public function test_head_gets_the_same_answer_as_get(): void
     {

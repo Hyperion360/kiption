@@ -603,22 +603,36 @@ final class OtwArchiveImportTest extends TestCase
 
     public function testANewerExportSaysWhatToDo(): void
     {
-        $src = new OtwSource();
-        [, $pseud] = $src->user('writer');
-        $src->work('First', [$pseud]);
-        $this->load($src);
-        $src->work('Second', [$pseud]);
-        $newer = $src->export($this->dir . '/newer');
-        foreach (['dry-run', 'commit'] as $mode) {
-            try {
-                $this->import($newer, $mode);
-                self::fail("{$mode} accepted a newer export");
-            } catch (\RuntimeException $e) {
-                self::assertStringContainsString('a different export file', $e->getMessage());
-                self::assertStringContainsString('the oldest pre-import-', $e->getMessage(), 'every run saves a copy; later ones already hold the import');
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York'); // copies are named in local time, runs are stored in UTC
+        try {
+            $src = new OtwSource();
+            [, $pseud] = $src->user('writer');
+            $src->work('First', [$pseud]);
+            $before = date('Ymd-His');
+            $this->load($src);
+            $after = date('Ymd-His');
+            // a later run of the same file; its copy already holds the import
+            $this->db->query("INSERT INTO import_runs (options_hash, importer, status, started_at) SELECT options_hash, importer, 'committed', '2099-01-01T00:00:00.000Z' FROM import_runs WHERE importer = 'otwarchive'");
+            // a failed attempt long before, and another importer's run: neither is the copy to use
+            $this->db->query("INSERT INTO import_runs (options_hash, importer, status, started_at) VALUES ('x', 'otwarchive', 'running', '2020-01-01T00:00:00.000Z'), ('x', 'fictioneer', 'committed', '2020-01-01T00:00:00.000Z')");
+            $src->work('Second', [$pseud]);
+            $newer = $src->export($this->dir . '/newer');
+            foreach (['dry-run', 'commit'] as $mode) {
+                try {
+                    $this->import($newer, $mode);
+                    self::fail("{$mode} accepted a newer export");
+                } catch (\RuntimeException $e) {
+                    self::assertStringContainsString('a different export file', $e->getMessage());
+                    self::assertSame(1, preg_match('/dated (\d{8}-\d{6}) or just before/', $e->getMessage(), $m), $e->getMessage());
+                    self::assertGreaterThanOrEqual($before, $m[1]);
+                    self::assertLessThanOrEqual($after, $m[1]);
+                }
             }
+            self::assertNull($this->row('SELECT 1 x FROM stories WHERE title = ?', ['Second']), 'nothing from the refused file');
+        } finally {
+            date_default_timezone_set($zone);
         }
-        self::assertNull($this->row('SELECT 1 x FROM stories WHERE title = ?', ['Second']), 'nothing from the refused file');
     }
 
     public function testDifferentArchivesCannotShareSourceIds(): void
