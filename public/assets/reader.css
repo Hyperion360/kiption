@@ -2235,7 +2235,9 @@ html:has(.admin-tabs) { scroll-padding-block-end: calc(72px + env(safe-area-inse
 /* Shown to admins while the owner's maintenance switch is on. */
 .maintenance-banner { margin: 0; padding: .5rem 1rem; background: #fff3cd; color: #4a3b00; text-align: center; }
 .maintenance-banner a { color: inherit; text-decoration: underline; }
-.readonly-notice { margin: 0; padding: .5rem 1rem; text-align: center; border-bottom: 1px solid currentColor; }
+html[data-theme="night"] .maintenance-banner { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line-strong); }
+@media (prefers-color-scheme: dark) { html:not([data-theme="paper"]):not([data-theme="sepia"]) .maintenance-banner { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line-strong); } }
+.readonly-notice { margin: 0; padding: .5rem 1rem; text-align: center; border-bottom: 1px solid var(--line); }
 /* A short plain-words explainer under an admin screen's heading. */
 .admin-help { color: var(--muted); max-width: 65ch; margin: 0 0 20px; }
 .admin-suggest { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 24px; }
