@@ -43,7 +43,7 @@ final class EngagementRepository
             'SELECT s.slug, s.title, s.summary, s.updated_at,
                     (SELECT COUNT(*) FROM story_kudos k WHERE k.story_id = s.id) AS kudos_count
              FROM favorites f JOIN stories s ON s.id = f.story_id
-             WHERE f.user_id = ? AND s.deleted_at IS NULL
+             WHERE f.user_id = ? AND s.deleted_at IS NULL AND s.validated = 1
              ORDER BY f.created_at DESC LIMIT 100', [$userId]);
     }
 

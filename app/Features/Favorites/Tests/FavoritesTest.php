@@ -54,6 +54,17 @@ final class FavoritesTest extends TestCase
             "SELECT COUNT(*) c FROM favorites WHERE story_id = (SELECT id FROM stories WHERE slug = 'the-rabbit-hole')")['c'], 'no favorite written by a guest');
     }
 
+    public function test_shelf_leaves_out_a_work_that_is_not_public_until_it_is(): void
+    {
+        // An imported bookmark can point at a work still waiting to be revealed.
+        $this->db->query("INSERT INTO favorites (user_id, story_id, created_at) SELECT ?, id, ? FROM stories WHERE slug = 'the-rabbit-hole'", [$this->fanId, date('c')]);
+        $this->db->query("UPDATE stories SET validated = 0, is_draft = 1 WHERE slug = 'the-rabbit-hole'");
+        $this->assertStringNotContainsString('/story/view/the-rabbit-hole', $this->client($this->fanId)->get('/favorites')->body);
+
+        $this->db->query("UPDATE stories SET validated = 1, is_draft = 0 WHERE slug = 'the-rabbit-hole'");
+        $this->assertStringContainsString('/story/view/the-rabbit-hole', $this->client($this->fanId)->get('/favorites')->body);
+    }
+
     public function test_favorite_toggle_and_author_notification(): void
     {
         $client = $this->client($this->fanId);

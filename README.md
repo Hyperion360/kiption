@@ -1275,6 +1275,11 @@ Anonymous works belong to a locked account. Their creators cannot edit
 them here. Unrevealed works become drafts. Restricted works remain
 members-only. Banned and suspended accounts stay locked.
 
+Fandoms, characters, and tags used only on an unrevealed or hidden work
+can appear in the browse filters with a count of zero. They don't link
+to the work. If a gift exchange must keep its fandoms secret, reveal it
+before you export.
+
 Standard Devise bcrypt passwords carry over. Members with older hashes
 may need a password reset. Everyone needs a reset if the site used a
 pepper. Delete the transfer files once you finish checking the import.
