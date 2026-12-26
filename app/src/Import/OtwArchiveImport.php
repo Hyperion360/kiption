@@ -61,7 +61,7 @@ final class OtwArchiveImport
         $optionsHash = sha1('otwarchive-v1:' . hash_file('sha256', $this->reader->bundlePath()));
         Runs::assertMigrated($this->db);
         Runs::assertOptionsCompatible($this->db, 'otwarchive', $optionsHash,
-            'this site already holds an import from a different export file; refusing to mix the two. To use a newer export, import it into a fresh site, or first put back the pre-import-*.sqlite copy saved beside the bundle you imported before (anything added since then is lost)');
+            'this site already holds an import from a different export file; refusing to mix the two. To use a newer export, import it into a fresh site, or first put back the oldest pre-import-*.sqlite copy saved beside the bundle you imported before (anything added since then is lost)');
         $this->report = new Report();
         $sync = null;
         if ($this->mode === 'commit') {

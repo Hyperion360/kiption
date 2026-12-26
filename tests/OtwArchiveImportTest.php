@@ -615,7 +615,7 @@ final class OtwArchiveImportTest extends TestCase
                 self::fail("{$mode} accepted a newer export");
             } catch (\RuntimeException $e) {
                 self::assertStringContainsString('a different export file', $e->getMessage());
-                self::assertStringContainsString('pre-import-', $e->getMessage());
+                self::assertStringContainsString('the oldest pre-import-', $e->getMessage(), 'every run saves a copy; later ones already hold the import');
             }
         }
         self::assertNull($this->row('SELECT 1 x FROM stories WHERE title = ?', ['Second']), 'nothing from the refused file');
