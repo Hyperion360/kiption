@@ -52,8 +52,8 @@ final class NavController
         if ($gate instanceof Response) return $gate;
         [$label, $url, $error] = $this->input();
         if ($error !== null) return new Response($this->form(null, $error), 422);
-        $this->db->query('INSERT INTO nav_links (label, url, position, is_hidden) VALUES (?,?,?,?)',
-            [$label, $url, $this->position(), $this->hidden()]);
+        $this->db->query('INSERT INTO nav_links (label, url, position, is_hidden, show_in_header) VALUES (?,?,?,?,?)',
+            [$label, $url, $this->position(), $this->hidden(), $this->header()]);
         \App\ActivityLog::by($this->db, $this->session, 'nav.create', $label);
         $this->rebuild();
         return \App\Saved::to('/nav', \App\CachePurge::savedCode($this->app, 'added'));
@@ -68,8 +68,8 @@ final class NavController
         if ($row === null) return new Response(\App\Lang::t('error.not_found'), 404);
         [$label, $url, $error] = $this->input();
         if ($error !== null) return new Response($this->form($row, $error), 422);
-        $this->db->query('UPDATE nav_links SET label = ?, url = ?, position = ?, is_hidden = ? WHERE id = ?',
-            [$label, $url, $this->position(), $this->hidden(), (int) $id]);
+        $this->db->query('UPDATE nav_links SET label = ?, url = ?, position = ?, is_hidden = ?, show_in_header = ? WHERE id = ?',
+            [$label, $url, $this->position(), $this->hidden(), $this->header(), (int) $id]);
         \App\ActivityLog::by($this->db, $this->session, 'nav.update', $label);
         $this->rebuild();
         return \App\Saved::to('/nav', \App\CachePurge::savedCode($this->app));
@@ -103,7 +103,7 @@ final class NavController
         if ($label === '' || mb_strlen($label) > 40) {
             return [$label, $url, \App\Lang::t('nav.err_label')];
         }
-        if (!preg_match('#^/(?:[a-z0-9_-]+(?:/[a-z0-9_-]+)*)?$#', $url)) {
+        if (!NavLinks::validUrl($url)) {
             return [$label, $url, \App\Lang::t('nav.err_url')];
         }
         return [$label, $url, null];
@@ -119,13 +119,19 @@ final class NavController
         return $this->request->postStr('is_hidden') === '1' ? 1 : 0;
     }
 
+    private function header(): int
+    {
+        return $this->request->postStr('show_in_header') === '1' ? 1 : 0;
+    }
+
     private function find(string $id): ?array
     {
         if (!ctype_digit($id)) return null;
-        $row = $this->db->one('SELECT id, label, url, position, is_hidden FROM nav_links WHERE id = ?', [(int) $id]);
+        $row = $this->db->one('SELECT id, label, url, position, is_hidden, show_in_header FROM nav_links WHERE id = ?', [(int) $id]);
         return $row === null ? null : [
             'id' => (int) $row['id'], 'label' => (string) $row['label'], 'url' => (string) $row['url'],
             'position' => (int) $row['position'], 'is_hidden' => (int) $row['is_hidden'],
+            'show_in_header' => (int) $row['show_in_header'],
         ];
     }
 
@@ -152,8 +158,13 @@ final class NavController
             'theme' => \App\Theme::current($this->request),
             'request' => $this->request,
             'navFile' => (string) $this->app->config('nav_file', ''),
-            'rows' => $this->db->all('SELECT id, label, url, position, is_hidden FROM nav_links ORDER BY position, id'),
+            'rows' => $this->db->all('SELECT id, label, url, position, is_hidden, show_in_header FROM nav_links ORDER BY position, id'),
             'row' => $row, 'error' => $error,
+            'fields' => $error === null ? $row : [
+                'label' => $this->request->postStr('label'), 'url' => $this->request->postStr('url'),
+                'position' => $this->request->postStr('position'), 'is_hidden' => $this->hidden(),
+                'show_in_header' => $this->header(),
+            ],
             'csrf' => $this->session->csrfToken(), 'loggedIn' => true, 'isAdmin' => true,
         ]);
     }

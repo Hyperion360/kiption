@@ -52,7 +52,7 @@ final class LookLayoutTest extends TestCase
             'uploads' => ['dir' => $this->root . '/upl'],
             'site_name' => 'Kiption', 'base_url' => 'https://archive.example', 'items_per_page' => 20,
             'skin' => $skin,
-            'nav_file' => $appDir . '/nav.json',
+            'nav_file' => $this->root . '/nav.json',
             'app_dir' => $this->root . '/app',
             'features_dir' => $appDir . '/Features',
             'public_dir' => $this->root . '/public',
@@ -78,6 +78,32 @@ final class LookLayoutTest extends TestCase
         \App\Features::init(new Database('sqlite:' . $this->path), []);
         Store::put($values);
         return $values;
+    }
+
+    public function test_custom_header_order_and_mobile_links_across_skins(): void
+    {
+        $this->db->query("INSERT INTO nav_links (label, url, position, show_in_header) VALUES
+            ('Authors', '/browse/authors', 0, 1), ('Later', '/later', 6, 1),
+            ('Events & More', '/events', 1, 1), ('Duplicate', '/events', 3, 1),
+            ('Third', '/third', 8, 1), ('Ordinary', '/ordinary', 2, 0)");
+        \App\NavLinks::rebuild($this->db, $this->root . '/nav.json');
+        $member = (int) $this->db->one("SELECT id FROM users WHERE penname = 'betafriend'")['id'];
+        foreach (['default', 'classic', 'manuscript'] as $skin) {
+            foreach ([false, true] as $signedIn) {
+                $client = new TestClient($this->app($skin));
+                if ($signedIn) $client->actingAs($member);
+                $body = $client->get('/browse')->body;
+                $head = explode('</header>', $body, 2)[0];
+                $menu = explode('id="menu"', $body, 2)[1] ?? '';
+                foreach ([$head, $menu] as $section) {
+                    $this->assertMatchesRegularExpression('~href="/browse/authors".*href="/events".*Events &amp; More.*href="/later".*href="/third"~s', $section, $skin);
+                    $this->assertSame(1, substr_count($section, 'href="/events"'), $skin);
+                }
+                $this->assertStringNotContainsString('href="/ordinary"', $head, $skin);
+                $this->assertStringContainsString('href="/ordinary"', $menu, $skin);
+                $this->assertStringContainsString('<details class="nav-extra"', $head, $skin);
+            }
+        }
     }
 
     public function test_no_link_until_a_look_is_saved(): void

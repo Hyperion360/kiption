@@ -56,9 +56,10 @@
     <?php if (($tagline = \App\Settings::get('slogan')) !== ''): ?><span class="tagline"><?= $this->e($tagline) ?></span><?php endif; ?>
     <nav class="site-nav" aria-label="<?= $this->e(\App\Lang::t('nav.site_label')) ?>">
       <a href="/browse"><?= \App\Lang::t('nav.browse') ?></a>
-      <?php $navOn = \App\NavLinks::builtIns($navFile ?? ''); ?>
+      <?php $headerLinks = \App\NavLinks::header($navFile ?? ''); $navOn = \App\NavLinks::builtIns($navFile ?? ''); ?>
       <?php if ($navOn['/browse/recent']): ?><a href="/browse/recent"><?= \App\Lang::t('nav.recent') ?></a><?php endif; ?>
       <?php if ($navOn['/browse/authors']): ?><a class="nav-wide" href="/browse/authors"><?= \App\Lang::t('nav.authors') ?></a><?php endif; ?>
+<?= $this->render('header_links', ['headerLinks' => $headerLinks]) ?>
       <?php if ($navOn['/series'] && \App\Settings::on('series_on')): ?><a class="nav-wide" href="/series"><?= \App\Lang::t('nav.series') ?></a><?php endif; ?>
       <a class="nav-inline-search" href="/search"><?= \App\Lang::t('nav.search') ?></a>
     </nav>
@@ -105,7 +106,7 @@
     <a class="sheet-handle" href="#sheet-close" aria-hidden="true" tabindex="-1"></a>
     <a class="sheet-done" href="#sheet-close"><?= \App\Lang::t('common.done') ?></a>
     <?php $menuRead = ['/browse' => \App\Lang::t('nav.browse'), '/browse/recent' => \App\Lang::t('nav.recent'),
-                       '/browse/authors' => \App\Lang::t('nav.authors'), '/series' => \App\Lang::t('nav.series'),
+                       '/browse/authors' => \App\Lang::t('nav.authors')] + $headerLinks + ['/series' => \App\Lang::t('nav.series'),
                        '/search' => \App\Lang::t('nav.search')];
        $menuSeen = $menuRead + ['/story/new' => '', '/account' => '', '/messages' => '', '/notifications' => '', '/auth/login' => ''];
        foreach (['/browse/recent', '/browse/authors', '/series'] as $u) { // hidden built-ins stay in $menuSeen so a nav row cannot bring them back
@@ -123,7 +124,7 @@
       <?php endif; ?>
       <span class="sheet-group"><?= \App\Lang::t('nav.read') ?></span>
       <?php foreach ($menuRead as $menuUrl => $menuLabel): ?>
-      <a href="<?= $menuUrl ?>"><?= $menuLabel ?></a>
+      <a href="<?= $this->e($menuUrl) ?>"><?= $this->e($menuLabel) ?></a>
       <?php endforeach; ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($menuSeen[$l['url']])) continue; ?>
       <a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a>

@@ -9,7 +9,7 @@ final class NavLinks
 {
     public static function rebuild(Database $db, string $file): void
     {
-        $rows = $db->all('SELECT label, url FROM nav_links WHERE is_hidden = 0 ORDER BY position, id');
+        $rows = $db->all('SELECT label, url, show_in_header FROM nav_links WHERE is_hidden = 0 ORDER BY position, id');
         @mkdir(dirname($file), 0775, true);
         $tmp = $file . '.' . uniqid('', true) . '.tmp';
         file_put_contents($tmp, json_encode($rows, JSON_UNESCAPED_SLASHES));
@@ -17,8 +17,38 @@ final class NavLinks
         BrowsePanel::rebuild($db, BrowsePanel::fileFor($file)); // the header's Browse panel data rides every nav rebuild
     }
 
+    public static function validUrl(string $url): bool
+    {
+        return preg_match('#^/(?:[a-z0-9_-]+(?:/[a-z0-9_-]+)*)?$#D', $url) === 1;
+    }
+
+    public static function fixedHeaderUrl(string $url): bool
+    {
+        return in_array($url, ['/', '/browse', '/browse/recent', '/browse/authors', '/series', '/search',
+            '/account', '/auth/login', '/auth/register', '/story/new', '/notifications', '/messages'], true);
+    }
+
+    /** Keep the first promoted link per path, in the operator's order.
+     *  Older artifacts have no placement flag and retain the original header.
+     *  @return array<string, string> url => label */
+    public static function header(string $file): array
+    {
+        $links = [];
+        foreach (self::read($file) as $r) {
+            if (!in_array($r['show_in_header'] ?? null, [1, '1', true], true)) continue;
+            if (!self::validUrl($r['url']) || self::fixedHeaderUrl($r['url'])) continue;
+            $links[$r['url']] ??= $r['label'];
+        }
+        return $links;
+    }
+
     /** @return array<int, array{label: string, url: string}> */
     public static function all(string $file): array
+    {
+        return array_map(static fn(array $r): array => ['label' => $r['label'], 'url' => $r['url']], self::read($file));
+    }
+
+    private static function read(string $file): array
     {
         // Finding 1, probed: @file_get_contents('') THROWS ValueError (not
         // suppressible); is_file('') is a safe false. The empty string is the
@@ -31,7 +61,7 @@ final class NavLinks
         $out = [];
         foreach ($decoded as $r) {
             if (isset($r['label'], $r['url']) && is_string($r['label']) && is_string($r['url'])) {
-                $out[] = ['label' => $r['label'], 'url' => $r['url']];
+                $out[] = $r;
             }
         }
         return $out;

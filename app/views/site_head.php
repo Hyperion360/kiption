@@ -7,7 +7,8 @@
    outside click and the / shortcut. Anonymous pages are cached as static
    bytes, so a guest gets no member state here; a signed-in request gets its
    counts from the session row SessionGuard already read (no query).
-   Takes loggedIn, csrf, navFile, request, navOn. */
+   Takes loggedIn, csrf, navFile, request, navOn, headerLinks. */
+$headerLinks ??= \App\NavLinks::header($navFile ?? '');
 $member = $loggedIn ?? false;
 $inbox = $member ? \App\SessionGuard::unreadNotifications() + (\App\Features::on('pms') ? \App\SessionGuard::unreadMessages() : 0) : 0;
 $penname = $member ? \App\SessionGuard::penname() : '';
@@ -23,6 +24,7 @@ $initial = $member && \App\SessionGuard::initial() !== '' ? \App\SessionGuard::i
       </details>
       <?php if ($navOn['/browse/recent']): ?><a href="/browse/recent"><?= \App\Lang::t('nav.recent') ?></a><?php endif; ?>
       <?php if ($navOn['/browse/authors']): ?><a href="/browse/authors"><?= \App\Lang::t('nav.authors') ?></a><?php endif; ?>
+<?= $this->render('header_links', ['headerLinks' => $headerLinks]) ?>
       <?php if ($member): ?><a class="nav-account" href="/account"><?= \App\Lang::t('nav.library') ?></a>
       <?php elseif ($navOn['/series'] && \App\Settings::on('series_on')): ?><a href="/series"><?= \App\Lang::t('nav.series') ?></a><?php endif; ?>
     </nav>

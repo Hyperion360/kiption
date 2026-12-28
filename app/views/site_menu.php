@@ -4,7 +4,8 @@
    Write and the theme control; a member gets the profile row, four tiles, the
    Post button, the Read list, staff entries, theme and Log out. The desktop
    bar owns all of this from 1024px, where the sheet stays hidden.
-   Takes loggedIn, csrf, navFile, request, navOn. */
+   Takes loggedIn, csrf, navFile, request, navOn, headerLinks. */
+$headerLinks ??= \App\NavLinks::header($navFile ?? '');
 $member = $loggedIn ?? false;
 $penname = $member ? \App\SessionGuard::penname() : '';
 $initial = $member && \App\SessionGuard::initial() !== '' ? \App\SessionGuard::initial() : '•';
@@ -12,11 +13,12 @@ $inbox = $member ? \App\SessionGuard::unreadNotifications() + (\App\Features::on
 $menuRead = ['/browse' => \App\Lang::t('nav.browse')];
 if ($navOn['/browse/recent']) $menuRead['/browse/recent'] = \App\Lang::t('nav.way_recent');
 if ($navOn['/browse/authors']) $menuRead['/browse/authors'] = \App\Lang::t('nav.authors');
+$menuRead += $headerLinks;
 if ($navOn['/series'] && \App\Settings::on('series_on')) $menuRead['/series'] = \App\Lang::t('nav.series');
-if (\App\Features::on('toplists')) $menuRead['/top'] = \App\Lang::t('top.heading');
-if (\App\Features::on('lists')) $menuRead['/lists'] = \App\Lang::t('foot.lists');
-if (\App\Features::on('challenges')) $menuRead['/challenges'] = \App\Lang::t('challenges.index');
-if (\App\Features::on('news')) $menuRead['/news'] = \App\Lang::t('news.heading');
+if (\App\Features::on('toplists')) $menuRead['/top'] ??= \App\Lang::t('top.heading');
+if (\App\Features::on('lists')) $menuRead['/lists'] ??= \App\Lang::t('foot.lists');
+if (\App\Features::on('challenges')) $menuRead['/challenges'] ??= \App\Lang::t('challenges.index');
+if (\App\Features::on('news')) $menuRead['/news'] ??= \App\Lang::t('news.heading');
 $menuSeen = $menuRead + ['/search' => '', '/story/new' => '', '/account' => '', '/messages' => '', '/notifications' => '', '/auth/login' => '',
                          '/browse/recent' => '', '/browse/authors' => '', '/series' => '', '/feed' => ''];
 $categoryCount = count(\App\BrowsePanel::read(\App\BrowsePanel::fileFor($navFile ?? ''))['categories']);
@@ -51,15 +53,15 @@ $categoryCount = count(\App\BrowsePanel::read(\App\BrowsePanel::fileFor($navFile
     <nav aria-label="<?= $this->e(\App\Lang::t('nav.site_label')) ?>">
       <span class="sheet-group"><?= \App\Lang::t('nav.read') ?></span>
 <?php $menuMore = []; foreach ($menuRead as $menuUrl => $menuLabel):
-        if ($member && !in_array($menuUrl, ['/browse', '/browse/recent', '/browse/authors', '/series'], true)) { $menuMore[$menuUrl] = $menuLabel; continue; } ?>
-      <a href="<?= $menuUrl ?>"><span><?= $menuLabel ?></span><?php if ($menuUrl === '/browse' && $categoryCount > 0 && !$member): ?><small><?= \App\Lang::t('nav.categories_count', ['n' => $categoryCount]) ?></small><?php endif; ?></a>
+        if ($member && !isset($headerLinks[$menuUrl]) && !in_array($menuUrl, ['/browse', '/browse/recent', '/browse/authors', '/series'], true)) { $menuMore[$menuUrl] = $menuLabel; continue; } ?>
+      <a href="<?= $this->e($menuUrl) ?>"><span><?= $this->e($menuLabel) ?></span><?php if ($menuUrl === '/browse' && $categoryCount > 0 && !$member): ?><small><?= \App\Lang::t('nav.categories_count', ['n' => $categoryCount]) ?></small><?php endif; ?></a>
 <?php endforeach; ?>
 <?php if ($member): $menuLinks = []; foreach (\App\NavLinks::all($navFile ?? '') as $l) { if (!isset($menuSeen[$l['url']])) $menuLinks[$l['url']] = $l['label']; } ?>
 <?php if ($menuMore || $menuLinks): ?>
       <details class="sheet-more">
         <summary><span><?= \App\Lang::t('nav.more') ?></span></summary>
 <?php foreach ($menuMore as $menuUrl => $menuLabel): ?>
-        <a href="<?= $menuUrl ?>"><span><?= $menuLabel ?></span></a>
+        <a href="<?= $this->e($menuUrl) ?>"><span><?= $this->e($menuLabel) ?></span></a>
 <?php endforeach; foreach ($menuLinks as $menuUrl => $menuLabel): ?>
         <a href="<?= $this->e($menuUrl) ?>"><span><?= $this->e($menuLabel) ?></span></a>
 <?php endforeach; ?>

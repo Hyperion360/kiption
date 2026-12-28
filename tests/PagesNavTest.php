@@ -119,6 +119,30 @@ final class PagesNavTest extends TestCase
         $this->assertSame(403, $this->client($this->memberId())->post('/nav/create', ['label' => 'X', 'url' => '/x', 'position' => '1', 'is_hidden' => ''])->status, 'CSRF-before-auth 403');
     }
 
+    public function test_admin_can_promote_hide_and_demote_a_link_without_changing_its_address(): void
+    {
+        $admin = $this->client($this->adminId());
+        $file = $this->navFile();
+        file_put_contents($file, '[{"label":"Older link","url":"/older"}]');
+        $this->assertSame([], \App\NavLinks::header($file));
+        $input = ['label' => 'Events & More', 'position' => '3', 'show_in_header' => '1'];
+        $bad = $admin->postWithToken('/nav/create', $input + ['url' => '//other']);
+        $this->assertSame(422, $bad->status);
+        $this->assertStringContainsString('name="show_in_header" value="1" checked', $bad->body);
+        $input['url'] = '/events';
+        $this->assertSame(302, $admin->postWithToken('/nav/create', $input)->status);
+        $id = (int) $this->db->one("SELECT id FROM nav_links WHERE url = '/events'")['id'];
+        $this->assertSame(['/events' => 'Events & More'], \App\NavLinks::header($file));
+        $this->assertStringContainsString('name="show_in_header" value="1" checked', $admin->get('/nav/edit/' . $id)->body);
+        $this->assertSame(302, $admin->postWithToken('/nav/update/' . $id, $input + ['is_hidden' => '1'])->status);
+        $this->assertSame([], \App\NavLinks::header($file));
+        $this->assertSame([], \App\NavLinks::all($file));
+        unset($input['show_in_header']);
+        $this->assertSame(302, $admin->postWithToken('/nav/update/' . $id, $input)->status);
+        $this->assertSame([], \App\NavLinks::header($file));
+        $this->assertSame([['label' => 'Events & More', 'url' => '/events']], \App\NavLinks::all($file));
+    }
+
     public function test_nav_edit_update_delete_and_hidden_flag(): void
     {
         $db = $this->db();
