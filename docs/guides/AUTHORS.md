@@ -111,6 +111,29 @@ accept `http://` and `https://`. Summaries and story metadata are plain
 text, not markdown. Word counts are computed from the markdown source
 with markup syntax excluded, so formatting never inflates your stats.
 
+## Comics
+
+When the archive allows images in chapters, the story form has a Comic
+field. Choose Scroll Down, Left to Right, or Right to Left (Manga) to
+make the story a comic. Your choice is the view readers see first; they
+can switch to another. Leave it at "Not a comic" for prose.
+
+Each chapter of a comic is an episode, and each image in it is a page,
+in the order you place them. Put every image on its own line. Text
+between images appears between the pages.
+
+Paste images into the chapter editor, or drag them in. The formatted
+editor asks for a short description of each new image before it uploads
+it. An image written in markdown can go without one: `![](address)`
+is read out as "Episode 1, page 1 of 3".
+
+Two limits apply to uploads: thirty in fifteen minutes, and one hundred
+images in your library across all your stories.
+
+Comics show no word count, and downloads leave out the comic pages. If
+the archive turns chapter images off, a comic reads as ordinary chapters
+until they are turned back on.
+
 ## Coauthors
 
 The story owner adds coauthors by penname from the story form. Coauthors

@@ -64,6 +64,29 @@ turn pages instead, and Shift plus an arrow stays the browser's
 (text selection). Every destination is a URL the server rendered; the
 script invents none.
 
+## Comics
+
+A story marked as a comic opens in its own reader, one episode at a
+time. The View control offers three layouts:
+
+- **Scroll Down** shows the episode as one long strip.
+- **Left to Right** shows one page at a time.
+- **Right to Left (Manga)** shows one page at a time, with the turns
+  reversed.
+
+A comic opens in the view its creator chose. Pick another and the
+choice is kept on this device, in its own cookie, for every comic you
+read. A page's number also switches between the strip and single pages
+and keeps your place.
+
+In the two page views, swipe or use Previous and Next. With scripting
+enabled, the arrow keys and a tap near either edge of the page also turn
+it, always in the reading direction, and this device remembers the page
+you reached in each episode. All three views work without scripting.
+
+Progress counts pages, not words, so a comic shows an episode and a
+percent with no minutes left. Downloads leave out the comic pages.
+
 ## Keeping your place
 
 - **Reading progress** records itself as you open chapters (members
