@@ -3584,7 +3584,7 @@ html[data-mode="pages"] .reader.comic .reader-main .prose { column-width: auto; 
 .comic-slide > img { flex: 1; min-height: 0; object-fit: contain; }
 .comic-slide > .comic-missing { flex: 1; }
 .comic-words, .comic-last { overflow-y: auto; }
-.comic-words > .prose { flex: 1 0 auto; width: 100%; max-width: var(--read-width); margin-inline: auto; padding: 16px 20px; box-sizing: border-box; }
+.comic-words > .prose { flex: none; width: 100%; max-width: var(--read-width); margin: auto; padding: 16px 20px; box-sizing: border-box; }
 .comic-last .chapter-end { width: 100%; margin-block: auto; }
 .comic-turn { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: 100%; max-width: 560px; margin-inline: auto; padding-inline: 16px; box-sizing: border-box; }
 .comic-turn a { display: inline-flex; align-items: center; min-height: 44px; }
