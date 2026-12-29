@@ -56,7 +56,7 @@ final class OtwArchiveExportTest extends TestCase
         }
     }
 
-    public function testPrivateAndAdminHiddenBookmarksNeverEnterTheBundle(): void // P6
+    public function testAdminHiddenBookmarksNeverLeaveAndPrivateOnesStayApart(): void // P6
     {
         $src = new OtwSource();
         [, $pseud] = $src->user('writer');
@@ -68,8 +68,9 @@ final class OtwArchiveExportTest extends TestCase
 
         [$rows, $raw] = $this->bundle($src);
 
-        self::assertCount(1, $rows['favorite']);
-        self::assertStringNotContainsString('SENTINEL', $raw);
+        self::assertStringNotContainsString('SENTINEL-HIDDEN', $raw);
+        self::assertSame(['public one'], array_column($rows['favorite'], 'notes'));
+        self::assertSame(['SENTINEL-PRIVATE'], array_column($rows['private_bookmark'], 'notes'));
     }
 
     public function testDeletedUnreviewedSpamUnapprovedAndHiddenCommentsStayBehind(): void // P7
