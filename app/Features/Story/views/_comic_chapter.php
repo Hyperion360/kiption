@@ -56,8 +56,8 @@
     <?php if ($next !== null): $nextTitle = trim((string) ($titles[(int) $next] ?? '')); ?>
     <div class="next-chapter">
       <a href="<?= $this->e($nextRead) ?>">
-        <span class="ch-kicker"><?= $this->e(\App\Lang::t('comic.episode', ['n' => (int) $next])) ?><?php if ($nextTitle !== ''): ?><span class="visually-hidden">.</span><?php endif; ?></span>
-        <?php if ($nextTitle !== ''): ?><span class="next-title"><?= $this->e($nextTitle) ?></span><?php endif; ?>
+        <?php if ($nextTitle !== ''): ?><span class="ch-kicker"><?= $this->e(\App\Lang::t('comic.episode', ['n' => (int) $next])) ?><span class="visually-hidden">.</span></span><?php endif; ?>
+        <span class="next-title"><?= $this->e(\App\Comic::name($nextTitle, (int) $next)) ?></span>
       </a>
     </div>
     <?php endif; ?>

@@ -106,6 +106,15 @@ final class ComicTest extends TaxonomyCase
         $this->assertSame('/story/fragment/salt/2', $x->evaluate('string(//div[contains(@class,"reader ")]/@data-next-url)'));
     }
 
+    public function test_an_untitled_next_episode_is_linked_by_its_number(): void
+    {
+        $slug = $this->comic();
+        $this->db->query("UPDATE chapters SET title = '' WHERE position = 2");
+        $x = $this->xp($this->client()->get('/story/read/' . $slug . '/1')->body);
+        $this->assertSame('Episode 2', $x->evaluate('normalize-space(//div[@class="next-chapter"]//span[@class="next-title"])'));
+        $this->assertSame(0, $x->query('//div[@class="next-chapter"]//span[@class="ch-kicker"]')->length);
+    }
+
     public function test_the_fragment_carries_the_next_episode_in_scroll_form(): void
     {
         $r = $this->client()->get('/story/fragment/' . $this->comic('rtl') . '/2');
