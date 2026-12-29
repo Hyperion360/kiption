@@ -654,6 +654,16 @@ normalized to UTC and stored in one canonical form, for example
 Scheduling overrides direct-publish rights: even a validated author's
 chapter waits when a date is set.
 
+A date never replaces review. While chapters pass the moderation queue,
+what a member without direct-publish rights schedules waits there, and
+approving it before its time keeps the date: `release:due` publishes it
+then. Changing the title, text or notes of an approved chapter before it
+goes out sends it back to the queue.
+
+Upgrading keeps a waiting schedule only where no writer who needs review
+could have made it. The rest appear in the queue once, including a
+moderator's own schedule on a member's story.
+
 `php bin/kip release:due` releases every due chapter: it flips the
 chapter live, clears the stored date, runs the same notification
 fan-out as a queue approve (follower and favoriter inboxes plus the

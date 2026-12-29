@@ -260,10 +260,10 @@ final class Demo
                 $body = $this->chapterText($s['bank'], $ch['words'], $ch['lead'] ?? [], $ch['tail'] ?? [], $ch['letter'] ?? null);
                 $count = str_word_count(strip_tags($body));
                 $validated = (int) ($ch['validated'] ?? ($s['validated'] ?? 1));
-                $this->db->query('INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, created_at, updated_at, publish_at)
-                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+                $this->db->query('INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, created_at, updated_at, publish_at, release_cleared)
+                                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
                     $storyId, $pos, $ch['title'], $ch['before'] ?? '', $body, $ch['after'] ?? '', $validated, $count,
-                    $s['created'] . 'T08:00:00Z', $s['updated'] . 'T18:30:00Z', $ch['publish_at'] ?? null,
+                    $s['created'] . 'T08:00:00Z', $s['updated'] . 'T18:30:00Z', $ch['publish_at'] ?? null, isset($ch['publish_at']) ? 1 : 0,
                 ]);
                 $this->chapters[$key][] = (int) $this->db->lastInsertId();
                 if ($validated === 1 && !isset($ch['publish_at'])) $words += $count;

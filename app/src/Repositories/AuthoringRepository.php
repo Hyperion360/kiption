@@ -12,7 +12,7 @@ final class AuthoringRepository
      *  must never read as waiting, approvable or removable by staff. */
     public const WAITING_STORY = 's.validated = 0 AND s.is_draft = 0 AND s.deleted_at IS NULL';
     /** A draft (is_draft = 1) is stored with validated = 0, so it must never read as waiting, releasable, approvable or removable by staff. */
-    public const WAITING_CHAPTER = 'ch.validated = 0 AND ch.is_draft = 0 AND s.deleted_at IS NULL AND s.validated = 1';
+    public const WAITING_CHAPTER = 'ch.validated = 0 AND ch.is_draft = 0 AND s.deleted_at IS NULL AND s.validated = 1 AND NOT (ch.release_cleared = 2 AND ch.publish_at IS NOT NULL)';
     public const WAITING_MEMBER = 'us.approved_at IS NULL AND us.email_verified_at IS NOT NULL AND us.is_locked = 0';
 
     /** What is known about author au, packed for the queue row:
@@ -235,7 +235,7 @@ final class AuthoringRepository
                 $live, $storyDraft, $s['restricted'], $s['language'], $s['round_robin'], $s['gift_to'], $s['is_original'], $s['tag_ids'],
                 $s['access_hash'], $s['character_ids'], $s['completed'], $s['suggest'], $s['withdraw']);
             [$chapterId, $position] = $this->insertChapter($storyId, $chapter['title'], $chapter['content'], $chapter['before'], $chapter['after'],
-                $live, $chapter['publish_at'], null, $draft);
+                $live, $chapter['publish_at'], null, $draft, $auto);
             $this->touchStory($storyId);
             if ($hook !== null) $hook($chapterId, $position, $slug);
             $this->db->commit();
@@ -673,7 +673,7 @@ final class AuthoringRepository
         $live = (!$draft && $validated && $publishAt === null);
         $this->db->begin();
         try {
-            [$newId, $newPosition] = $this->insertChapter((int) $story['id'], $title, $content, $before, $after, (bool) $live, $publishAt, $accessHash, $draft);
+            [$newId, $newPosition] = $this->insertChapter((int) $story['id'], $title, $content, $before, $after, (bool) $live, $publishAt, $accessHash, $draft, $validated);
             $this->touchStory($story['id']);
             $suggestOut = [];
             if ((int) $story['is_draft'] === 1) {
@@ -702,14 +702,29 @@ final class AuthoringRepository
     /** The chapter row at the story's next position, inside the caller's
      *  transaction (no begin or commit here). @return array{0: int, 1: int} id, position */
     private function insertChapter(int $storyId, string $title, string $content, string $before, string $after, bool $live,
-                                   ?string $publishAt, ?string $accessHash, bool $draft): array
+                                   ?string $publishAt, ?string $accessHash, bool $draft, bool $auto): array
     {
         $this->db->query(
-            'INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, publish_at, access_hash, is_draft)
-             SELECT ?, COALESCE(MAX(position), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM chapters WHERE story_id = ?',
-            [$storyId, $title, $before, $content, $after, $live ? 1 : 0, \App\Markdown::wordCount($content), $publishAt, $accessHash, $draft ? 1 : 0, $storyId]);
+            'INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, publish_at, access_hash, is_draft, release_cleared)
+             SELECT ?, COALESCE(MAX(position), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM chapters WHERE story_id = ?',
+            [$storyId, $title, $before, $content, $after, $live ? 1 : 0, \App\Markdown::wordCount($content), $publishAt, $accessHash, $draft ? 1 : 0,
+             $this->clearance($auto, $publishAt, $draft), $storyId]);
         $id = (int) $this->db->lastInsertId();
         return [$id, (int) $this->db->one('SELECT position FROM chapters WHERE id = ?', [$id])['position']];
+    }
+
+    /** This instant in the canonical publish_at form, so strings compare as times. */
+    private function now(): string
+    {
+        return gmdate('Y-m-d\TH:i:s\Z');
+    }
+
+    /** chapters.release_cleared, what lets a scheduled chapter go out: 0 not
+     *  yet, 1 scheduled by a writer who publishes without review, 2 approved by
+     *  a moderator (so it also leaves the queue). Only a schedule holds it. */
+    private function clearance(bool $auto, ?string $publishAt, bool $draft, int $earned = 0): int
+    {
+        return $publishAt === null || $draft ? 0 : max($earned, $auto ? 1 : 0);
     }
 
     /** @return array{0: array, 1: array, 2: string, 3: array} */
@@ -726,7 +741,7 @@ final class AuthoringRepository
             // WAL writer after this read makes the write fail, never overwrite.
             $current = $this->db->one(
                 'SELECT ch.id AS chapter_id, ch.title, ch.content, ch.notes_before, ch.notes_after,
-                        ch.publish_at, ch.access_hash, ch.is_draft, s.is_draft AS story_draft,
+                        ch.publish_at, ch.access_hash, ch.is_draft, ch.release_cleared, s.is_draft AS story_draft,
                         CASE WHEN s.access_hash IS NOT NULL OR ch.access_hash IS NOT NULL THEN 1 ELSE 0 END AS recovery_protected
                    FROM chapters ch JOIN stories s ON s.id = ch.story_id
                    WHERE ch.story_id = ? AND ch.position = ?', [$story['id'], $position]
@@ -746,11 +761,14 @@ final class AuthoringRepository
             // author with no schedule, otherwise it waits (queue or release).
             // A chapter that was never a draft keeps its validated state.
             $wasDraft = (int) $current['is_draft'] === 1;
+            // Clearance belongs to the text: a new time keeps it, new words earn it again.
+            $sameText = [$title, $before, $content, $after] === [(string) $current['title'], (string) $current['notes_before'], (string) $current['content'], (string) $current['notes_after']];
+            $cleared = $this->clearance($autoValidate, $publishAt, $draft, $sameText ? (int) $current['release_cleared'] : 0);
             $this->db->query('UPDATE chapters SET title = ?, notes_before = ?, content = ?, notes_after = ?,
-                              word_count = ?, publish_at = ?, access_hash = ?, updated_at = ?, is_draft = ?,
+                              word_count = ?, publish_at = ?, access_hash = ?, updated_at = ?, is_draft = ?, release_cleared = ?,
                               validated = CASE WHEN CAST(? AS INTEGER) = 1 THEN 0 WHEN CAST(? AS INTEGER) = 1 OR (validated = 0 AND publish_at IS NOT NULL) THEN CAST(? AS INTEGER) ELSE validated END
                               WHERE story_id = ? AND position = ?',
-                [$title, $before, $content, $after, \App\Markdown::wordCount($content), $publishAt, $accessValue, date('c'), $draft ? 1 : 0,
+                [$title, $before, $content, $after, \App\Markdown::wordCount($content), $publishAt, $accessValue, date('c'), $draft ? 1 : 0, $cleared,
                  $draft ? 1 : 0, $wasDraft ? 1 : 0, ($autoValidate && $publishAt === null) ? 1 : 0, $story['id'], $position]);
             $this->touchStory($story['id']);
             $suggestOut = [];
@@ -866,7 +884,8 @@ final class AuthoringRepository
              ORDER BY k, e LIMIT 151", [$userId]);
     }
 
-    /** Approve a story and every chapter under it. Returns [slug, cats,
+    /** Approve a story and every chapter under it; a chapter scheduled for
+     *  later keeps its time (see approveChapter). Returns [slug, cats,
      *  seriesSlugs, authorSlug, challengeSlugs] (purge coordinates) or null. */
     public function approveStory(int $storyId): ?array
     {
@@ -876,21 +895,32 @@ final class AuthoringRepository
         $this->db->begin();
         try {
             $this->db->query('UPDATE stories SET validated = 1, updated_at = ? WHERE id = ?', [date('c'), $story['id']]);
-            $this->db->query('UPDATE chapters SET validated = 1 WHERE story_id = ? AND is_draft = 0', [$story['id']]);
+            if (\App\Features::on('releases')) {
+                $this->db->query('UPDATE chapters SET release_cleared = 2 WHERE story_id = ? AND is_draft = 0 AND validated = 0 AND publish_at > ?', [$story['id'], $this->now()]);
+            }
+            $this->db->query('UPDATE chapters SET validated = 1 WHERE story_id = ? AND is_draft = 0 AND NOT (release_cleared = 2 AND publish_at IS NOT NULL)', [$story['id']]);
             $this->db->commit();
             [$seriesSlugs, $authorSlug, $challengeSlugs] = $this->purgeData((int) $story['id'], (int) $story['author_id']);
             return [(string) $story['slug'], $cats, $seriesSlugs, $authorSlug, $challengeSlugs];
         } catch (\Throwable $e) { $this->db->rollBack(); throw $e; }
     }
 
-    /** @return array{0: string, 1: array, 2: array, 3: string, 4: array}|null */
+    /** Approval of a chapter scheduled for later clears it and leaves it for
+     *  releaseDue; the sixth element says so, and nothing is announced yet. With
+     *  releases off nothing would ever release it, so it publishes at once.
+     *  @return array{0: string, 1: array, 2: array, 3: string, 4: array, 5?: bool}|null */
     public function approveChapter(int $chapterId): ?array
     {
         $ch = $this->db->one(
-            'SELECT ch.id, ch.story_id, s.slug, s.author_id FROM chapters ch JOIN stories s ON s.id = ch.story_id
+            'SELECT ch.id, ch.story_id, ch.publish_at, s.slug, s.author_id FROM chapters ch JOIN stories s ON s.id = ch.story_id
              WHERE ch.id = ? AND ch.validated = 0 AND ch.is_draft = 0 AND s.deleted_at IS NULL', [$chapterId]);
         if ($ch === null) return null;
         $cats = $this->categorySlugs((int) $ch['story_id']);
+        if ($ch['publish_at'] !== null && $ch['publish_at'] > $this->now() && \App\Features::on('releases')) {
+            $this->db->query('UPDATE chapters SET release_cleared = 2 WHERE id = ?', [$ch['id']]);
+            [$seriesSlugs, $authorSlug, $challengeSlugs] = $this->purgeData((int) $ch['story_id'], (int) $ch['author_id']);
+            return [(string) $ch['slug'], $cats, $seriesSlugs, $authorSlug, $challengeSlugs, true];
+        }
         $this->db->begin();
         try {
             // The publish_at clear is a no-op on the queue path (it is already
@@ -910,18 +940,19 @@ final class AuthoringRepository
      *  approveChapter, so the notify hooks and the purge coordinates ride
      *  the same flip the moderation queue uses. Idempotent by construction:
      *  the WHERE demands validated = 0 plus a due publish_at, and
-     *  approveChapter clears both. The canonical Y-m-d\TH:i:s\Z storage makes
+     *  approveChapter clears both. Where the site reviews submissions, only a
+     *  cleared chapter is due; the rest wait in the queue. The canonical Y-m-d\TH:i:s\Z storage makes
      *  the lexicographic compare against strftime's %f-instant exact.
      *  @return array<int, array{0: string, 1: array, 2: array, 3: string, 4: int}>
      *  per row: story slug, category slugs, series slugs, author profile
      *  slug, story id (the arm's purge + fan-out coordinates) */
-    public function releaseDue(): array
+    public function releaseDue(bool $reviewRequired = true): array
     {
         $due = $this->db->all(
             "SELECT ch.id, ch.story_id FROM chapters ch JOIN stories s ON s.id = ch.story_id
              WHERE ch.validated = 0 AND ch.is_draft = 0 AND ch.publish_at IS NOT NULL
                AND ch.publish_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-               AND s.deleted_at IS NULL");
+               AND s.deleted_at IS NULL" . ($reviewRequired ? ' AND ch.release_cleared > 0' : ''));
         $released = [];
         foreach ($due as $row) {
             $coords = $this->approveChapter((int) $row['id']);

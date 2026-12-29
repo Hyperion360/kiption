@@ -89,7 +89,7 @@ final class QueueController
         if ($coords !== null) {
             $this->purge($coords[0], $coords[1], $coords[2], $coords[3], $coords[4]);
             \App\CachePurge::run($this->app, $this->db); // the edge holds public pages for hours; removals must leave it too
-            if ($op === 'approve') $this->notifyPublish($coords[0]);
+            if ($op === 'approve' && empty($coords[5])) $this->notifyPublish($coords[0]); // a later release announces itself
             \App\ActivityLog::by($this->db, $this->session, 'queue.chapter_' . $op, 'chapter ' . (int) $id . ' of ' . $coords[0]);
         }
         return \App\Saved::to('/queue', $op === 'approve' ? 'approved' : 'removed');

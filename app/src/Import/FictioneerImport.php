@@ -406,7 +406,7 @@ final class FictioneerImport
             $position = $this->positionFor($mapped, $storyWpId, (int) $item['id']);
             $created = FictioneerMapper::iso($item['date']) ?? date('c');
             $this->db->query(
-                'INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, created_at, updated_at, publish_at, access_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'INSERT INTO chapters (story_id, position, title, notes_before, content, notes_after, validated, word_count, created_at, updated_at, publish_at, access_hash, release_cleared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$mapped, $position, $item['title'],
                  $this->prose((string) ($item['meta']['fictioneer_chapter_foreword'] ?? '')),
                  $content,
@@ -415,7 +415,8 @@ final class FictioneerImport
                  \App\Markdown::wordCount($content),
                  $created, FictioneerMapper::iso($item['modified']) ?? $created,
                  $vis === 'scheduled' ? $created : null, // a future post's GMT date IS its scheduled instant
-                 $locked ? password_hash($item['password'], PASSWORD_DEFAULT) : null]);
+                 $locked ? password_hash($item['password'], PASSWORD_DEFAULT) : null,
+                 $vis === 'scheduled' ? 1 : 0]); // already scheduled on the source site, brought in by the operator
             $id = (int) $this->db->lastInsertId();
             $this->chapterMap[(int) $item['id']] = $id;
             $this->record(FictioneerMapper::CHAPTER, $this->key((string) $item['id']), 'chapters', $id);
