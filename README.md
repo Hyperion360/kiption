@@ -540,6 +540,12 @@ Registration supports four modes (`registration_mode` in `config.php`):
 `open` (immediate), `verify` (email link, 24h; an expired link clears the
 never-activated account), `approval` (an admin approves in the validation
 queue), and `invite` (codes created in the admin panel, consumed once).
+In `verify` mode a new member lands on a Check Your Email page (resend, or
+change a mistyped address), and the emailed link shows one button that
+confirms and signs them in, in whichever browser opens it. To send people
+back to a page of your own after that, list it in `signup_destinations` in
+`config.php` (`['series' => '/series/new']`) and link to
+`/auth/register?to=series`. Only listed paths on your site are followed.
 Pennames are 3-30 characters, lowercase. Chapter text and author notes are
 markdown: *italic*, **bold**, `---` scene breaks, quotes, and https links;
 raw HTML cannot be stored. Members post through the validation queue

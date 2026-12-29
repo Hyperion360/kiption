@@ -61,34 +61,90 @@ final class UserRepository
     }
 
     /** @return string raw verify token (hex), stored hashed */
-    public function createVerification(string $email): string
+    public function createVerification(string $email, ?string $destination = null): string
     {
         $raw = bin2hex(random_bytes(32));
         $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$email]);
-        $this->db->query('INSERT INTO email_verifications (email, token_hash, expires_at) VALUES (?, ?, ?)',
-            [$email, hash('sha256', $raw), date('c', time() + 86400)]);
+        $this->db->query('INSERT INTO email_verifications (email, token_hash, expires_at, destination) VALUES (?, ?, ?, ?)',
+            [$email, hash('sha256', $raw), date('c', time() + 86400), $destination]);
         return $raw;
     }
 
-    /** Consume a verification token. True when the account became verified.
-     *  An EXPIRED token deletes the never-activated account so the email can re-register. */
-    public function consumeVerification(string $rawToken): bool
+    /** Whose confirmation link this is, without using it. Null once the account
+     *  is verified by any route, so an old link can never sign anyone in. */
+    public function verification(string $rawToken): ?array
     {
-        $row = $this->db->one('SELECT * FROM email_verifications WHERE token_hash = ?', [hash('sha256', $rawToken)]);
-        if ($row === null) return false;
+        return $this->db->one('SELECT u.penname, v.expires_at FROM email_verifications v
+            JOIN users u ON u.email = v.email AND u.email_verified_at IS NULL WHERE v.token_hash = ?',
+            [hash('sha256', $rawToken)]);
+    }
+
+    /** The unconfirmed account that still has a confirmation outstanding. */
+    public function pendingSignup(int $userId): ?array
+    {
+        return $this->db->one('SELECT u.email, v.destination FROM users u
+            JOIN email_verifications v ON v.email = u.email WHERE u.id = ? AND u.email_verified_at IS NULL', [$userId]);
+    }
+
+    /** Use a confirmation link. Returns the newly verified user row with the
+     *  link's `destination`, else null.
+     *  An EXPIRED token deletes the never-activated account so the email can re-register. */
+    public function consumeVerification(string $rawToken): ?array
+    {
+        $hash = hash('sha256', $rawToken);
+        $row = $this->db->one('SELECT * FROM email_verifications WHERE token_hash = ?', [$hash]);
+        if ($row === null) return null;
         $this->db->begin();
         try {
             if (strtotime((string) $row['expires_at']) < time()) {
                 $this->db->query('DELETE FROM users WHERE email = ? AND email_verified_at IS NULL', [$row['email']]);
                 $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$row['email']]);
                 $this->db->commit();
-                return false;
+                return null;
             }
-            $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$row['email']]);
-            $this->db->query('UPDATE users SET email_verified_at = ? WHERE email = ? AND email_verified_at IS NULL',
-                [date('c'), $row['email']]);
+            // The row counts are the single-use proof: of two parallel submits
+            // only one signs in.
+            $burned = $this->db->query('DELETE FROM email_verifications WHERE token_hash = ?', [$hash])->rowCount();
+            $verified = $burned === 1 ? $this->db->query('UPDATE users SET email_verified_at = ? WHERE email = ? AND email_verified_at IS NULL',
+                [date('c'), $row['email']])->rowCount() : 0;
+            $user = $verified === 1 ? $this->findByEmail((string) $row['email']) : null;
             $this->db->commit();
-            return true;
+            return $user === null ? null : $user + ['destination' => $row['destination']];
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Why a pending account cannot move to $email, or null when it can. */
+    public function readdressRefusal(int $userId, string $email): ?string
+    {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || \App\AccountSecurity::isReservedEmail($email)) {
+            return 'That email address is not valid.';
+        }
+        $taken = $this->db->one('SELECT 1 AS x FROM users WHERE LOWER(email) = LOWER(?) AND id != ?', [$email, $userId]);
+        return $taken === null ? null : \App\Lang::t('auth.check.err_taken');
+    }
+
+    /** Move an unconfirmed account to a new address and retire every link
+     *  mailed to the old one. False when the address was taken meanwhile. */
+    public function readdress(int $userId, string $old, string $new): bool
+    {
+        $this->db->begin();
+        try {
+            $moved = $this->db->query('UPDATE users SET email = ? WHERE id = ? AND email = ? AND email_verified_at IS NULL',
+                [$new, $userId, $old])->rowCount();
+            if ($moved === 1) {
+                $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$old]);
+                $this->db->query('DELETE FROM password_resets WHERE email = ?', [$old]);
+                $this->db->query('DELETE FROM login_links WHERE user_id = ?', [$userId]);
+            }
+            $this->db->commit();
+            return $moved === 1;
+        } catch (\PDOException $e) {
+            $this->db->rollBack();
+            if ((int) ($e->errorInfo[1] ?? 0) === 19) return false; // UNIQUE: someone else got there
+            throw $e;
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;

@@ -174,16 +174,16 @@ final class GuestPostLinkTest extends TestCase
         $this->assertStringContainsString('invitation', $html);
     }
 
-    public function test_register_form_carries_the_reason_and_sends_the_new_member_back_to_sign_in_with_it(): void
+    public function test_register_form_carries_the_reason_and_keeps_it_through_the_email_check(): void
     {
         $client = $this->client();
         $this->assertStringContainsString('name="to" value="post"', $client->get('/auth/register', ['to' => 'post'])->body);
         $this->assertStringNotContainsString('name="to"', $client->get('/auth/register')->body);
-        $form = ['penname' => 'brandnew', 'email' => 'bn@e.test', 'password' => 'password123', 'confirm' => 'password123'];
+        $form = ['penname' => 'brandnew', 'email' => 'bn@e.test', 'password' => 'password123'];
         $res = $client->postWithToken('/auth/store', $form + ['to' => 'post']);
-        $this->assertSame('/auth/login?to=post', $res->headers['Location']);
+        $this->assertSame('/auth/check?to=post', $res->headers['Location']);
         $res = $this->client()->postWithToken('/auth/store', ['penname' => 'second', 'email' => 'sc@e.test', 'to' => 'elsewhere'] + $form);
-        $this->assertSame('/auth/login', $res->headers['Location'], 'only the literal post is honoured');
+        $this->assertSame('/auth/check', $res->headers['Location'], 'only a listed destination is honoured');
     }
 
     public function test_register_says_why_only_when_the_guest_came_to_post(): void

@@ -47,7 +47,7 @@ final class RegisterTest extends TestCase
     private function form(array $overrides = []): array
     {
         return array_merge([
-            'penname' => 'newperson', 'email' => 'n@e.test', 'password' => 'password123', 'confirm' => 'password123',
+            'penname' => 'newperson', 'email' => 'n@e.test', 'password' => 'password123',
         ], $overrides);
     }
 
@@ -91,8 +91,9 @@ final class RegisterTest extends TestCase
         $this->assertStringContainsString('verify your email', $login->body);
 
         $token = $this->verifyTokenFromMail();
-        $res = $client->get('/auth/verify/' . $token);
-        $this->assertSame(302, $res->status);
+        $this->assertSame(200, $client->get('/auth/verify/' . $token)->status);
+        $res = $client->postWithToken('/auth/activate', ['token' => $token]);
+        $this->assertSame(302, $res->status, $res->body);
         $row = $this->db->one("SELECT * FROM users WHERE email = 'v@e.test'");
         $this->assertNotNull($row['email_verified_at']);
         $login = $client->post('/auth/attempt', ['email' => 'v@e.test', 'password' => 'password123']);
@@ -152,10 +153,8 @@ final class RegisterTest extends TestCase
         // a case change is the same mailbox: sign-in links match emails case-insensitively
         $res = $client->post('/auth/store', $this->form(['email' => 'DEMO@Example.test']));
         $this->assertStringContainsString('Email is already registered', $res->body);
-        $res = $client->post('/auth/store', $this->form(['password' => 'short', 'confirm' => 'short']));
+        $res = $client->post('/auth/store', $this->form(['password' => 'short']));
         $this->assertStringContainsString('at least 8 characters', $res->body);
-        $res = $client->post('/auth/store', $this->form(['confirm' => 'different']));
-        $this->assertStringContainsString('Passwords do not match', $res->body);
     }
 
     public function test_register_view_is_noindexed(): void

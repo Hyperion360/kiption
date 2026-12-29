@@ -62,7 +62,7 @@ final class HeadlineCaseTest extends TestCase
     private const LABELS = [
         'taxonomy.back', 'categories.back', 'ratings.back', 'templates.back', 'wrangling.back', 'text.back', 'posting.back', 'reader.back_to_story',
         'user.contact_back', 'feed.whole_archive', 'feed.by_category', 'feed.atom', 'feed.rss', 'home.all_recent', 'auth.login.forgot',
-        'auth.register.penname', 'auth.register.confirm_password', 'auth.register.invite_code', 'auth.reset.new_password',
+        'auth.register.penname', 'auth.check.heading', 'auth.check.resend', 'auth.check.change_heading', 'auth.check.new_email', 'auth.check.change', 'auth.verify.heading', 'auth.verify.submit', 'auth.register.invite_code', 'auth.reset.new_password',
         'auth.register.leave_empty', 'auth.forgot.send', 'account.penname_save', 'account.support_save', 'account.email_save',
         'account.password_save', 'account.save_prefs', 'browse.beta_reader', 'user.beta_reader', 'browse.filter_wip', 'story.wip',
         'story.round_robin', 'story.registered_only', 'story.you_left_kudos', 'story.leave_kudos', 'story.recommend', 'story.recommend_remove',
