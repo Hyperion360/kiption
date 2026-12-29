@@ -105,7 +105,7 @@ final class SignupFlowTest extends TestCase
         $this->register($this->client(), ['to' => 'https://evil.test']);
         $this->assertNull($this->db->one("SELECT destination FROM email_verifications")['destination']);
         $client = $this->client();
-        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')]);
+        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
         $this->assertSame('/', $res->headers['Location']);
     }
 
@@ -151,18 +151,73 @@ final class SignupFlowTest extends TestCase
         $this->assertNull($this->user()['email_verified_at'], 'a mail scanner fetching the link confirms nothing');
     }
 
-    public function test_the_button_in_another_browser_signs_in_and_opens_the_destination(): void
+    public function test_the_button_in_the_registering_browser_keeps_the_password_and_asks_for_nothing(): void
+    {
+        $client = $this->client();
+        $this->register($client);
+        $hash = $this->user()['password_hash'];
+        $token = $this->mailed('verify/');
+        $this->assertStringNotContainsString('name="password"', $client->get('/auth/verify/' . $token)->body);
+        $res = $client->postWithToken('/auth/activate', ['token' => $token]);
+        $this->assertSame('/series/new', $res->headers['Location']);
+        $this->assertSame($hash, $this->user()['password_hash']);
+        $this->assertSame((int) $this->user()['id'], (int) $client->session->get('user_id'));
+    }
+
+    public function test_another_browser_must_choose_a_password_before_anything_changes(): void
     {
         $this->register($this->client());
-        $phone = $this->client();
+        $hash = $this->user()['password_hash'];
         $token = $this->mailed('verify/');
-        $res = $phone->postWithToken('/auth/activate', ['token' => $token]);
+        $owner = $this->client();
+        $this->assertStringContainsString('name="password"', $owner->get('/auth/verify/' . $token)->body);
+        foreach ([[], ['password' => 'short']] as $data) {
+            $res = $owner->postWithToken('/auth/activate', ['token' => $token] + $data);
+            $this->assertSame(422, $res->status);
+            $this->assertStringContainsString('name="password"', $res->body);
+            $this->assertStringContainsString('at least 8 characters', $res->body);
+        }
+        $this->assertNull($this->user()['email_verified_at']);
+        $this->assertSame($hash, $this->user()['password_hash']);
+        $this->assertNull($owner->session->get('user_id'));
+    }
+
+    public function test_confirming_from_another_browser_retires_the_registrants_password_and_sessions(): void
+    {
+        // Someone registers with another person's address and their own password.
+        $registrant = $this->client();
+        $this->register($registrant);
+        $registrant->session->set('user_id', (int) $this->user()['id']);
+        $registrant->session->set('pwd_epoch', substr($this->user()['password_hash'], 0, \Kip\Auth::EPOCH_LEN));
+        $this->assertTrue(\App\SessionGuard::valid($this->db, $registrant->session));
+
+        $owner = $this->client();
+        $token = $this->mailed('verify/');
+        $res = $owner->postWithToken('/auth/activate', ['token' => $token, 'password' => 'owners-own-secret']);
         $this->assertSame(302, $res->status, $res->body);
         $this->assertSame('/series/new', $res->headers['Location']);
-        $this->assertSame((int) $this->user()['id'], (int) $phone->session->get('user_id'));
         $this->assertNotNull($this->user()['email_verified_at']);
-        $again = $this->client()->postWithToken('/auth/activate', ['token' => $token]);
+        $this->assertTrue(\App\SessionGuard::valid($this->db, $owner->session));
+        $this->assertFalse(\App\SessionGuard::valid($this->db, $registrant->session), 'earlier sessions end');
+
+        $old = $this->client();
+        $old->postWithToken('/auth/attempt', ['email' => 'n@e.test', 'password' => 'password123']);
+        $this->assertNull($old->session->get('user_id'), 'the first password no longer works');
+        $new = $this->client();
+        $new->postWithToken('/auth/attempt', ['email' => 'n@e.test', 'password' => 'owners-own-secret']);
+        $this->assertNotNull($new->session->get('user_id'));
+        $again = $this->client()->postWithToken('/auth/activate', ['token' => $token, 'password' => 'owners-own-secret']);
         $this->assertSame(410, $again->status, 'the link works once');
+    }
+
+    public function test_a_browser_holding_an_older_password_for_the_same_account_id_is_not_trusted(): void
+    {
+        // The account id alone is not proof: the password changed since signup.
+        $client = $this->client();
+        $this->register($client);
+        $this->db->query("UPDATE users SET password_hash = ?", [password_hash('someone-elses', PASSWORD_DEFAULT)]);
+        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')]);
+        $this->assertSame(422, $res->status);
     }
 
     public function test_a_locked_account_is_confirmed_but_not_signed_in(): void
@@ -170,7 +225,7 @@ final class SignupFlowTest extends TestCase
         $this->register($this->client());
         $this->db->query("UPDATE users SET is_locked = 1 WHERE email = 'n@e.test'");
         $client = $this->client();
-        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')]);
+        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
         $this->assertSame(403, $res->status);
         $this->assertNull($client->session->get('user_id'));
     }
@@ -197,7 +252,7 @@ final class SignupFlowTest extends TestCase
         $second = $this->mailed('verify/');
         $this->assertNotSame($first, $second);
         $this->assertSame(410, $this->client()->get('/auth/verify/' . $first)->status);
-        $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $second])->headers['Location']);
+        $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $second, 'password' => 'password456'])->headers['Location']);
     }
 
     public function test_resend_stops_at_the_per_address_mail_limit(): void
@@ -222,7 +277,7 @@ final class SignupFlowTest extends TestCase
         $this->assertNull($this->user('typo@e.test'));
         $this->assertNotNull($this->user('right@e.test'));
         $this->assertSame(410, $this->client()->get('/auth/verify/' . $old)->status);
-        $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')])->headers['Location']);
+        $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456'])->headers['Location']);
     }
 
     public function test_change_email_refuses_a_bad_or_taken_address(): void
@@ -241,7 +296,7 @@ final class SignupFlowTest extends TestCase
     {
         $client = $this->client();
         $this->register($client);
-        $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')]);
+        $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
         $res = $client->postWithToken('/auth/readdress', ['email' => 'late@e.test']);
         $this->assertSame('/auth/login', $res->headers['Location'], 'confirmed elsewhere: sign in');
         $this->assertNotNull($this->user());
@@ -321,7 +376,7 @@ final class SignupFlowTest extends TestCase
     public function test_the_story_form_reason_survives_the_whole_trip(): void
     {
         $this->register($this->client(), ['to' => 'post']);
-        $res = $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')]);
+        $res = $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
         $this->assertSame('/story/new', $res->headers['Location']);
     }
 }

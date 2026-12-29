@@ -74,7 +74,7 @@ final class UserRepository
      *  is verified by any route, so an old link can never sign anyone in. */
     public function verification(string $rawToken): ?array
     {
-        return $this->db->one('SELECT u.penname, v.expires_at FROM email_verifications v
+        return $this->db->one('SELECT u.id, u.penname, u.password_hash, v.expires_at FROM email_verifications v
             JOIN users u ON u.email = v.email AND u.email_verified_at IS NULL WHERE v.token_hash = ?',
             [hash('sha256', $rawToken)]);
     }
@@ -87,9 +87,10 @@ final class UserRepository
     }
 
     /** Use a confirmation link. Returns the newly verified user row with the
-     *  link's `destination`, else null.
+     *  link's `destination`, else null. $newHash replaces the password in the
+     *  same write that verifies.
      *  An EXPIRED token deletes the never-activated account so the email can re-register. */
-    public function consumeVerification(string $rawToken): ?array
+    public function consumeVerification(string $rawToken, ?string $newHash = null): ?array
     {
         $hash = hash('sha256', $rawToken);
         $row = $this->db->one('SELECT * FROM email_verifications WHERE token_hash = ?', [$hash]);
@@ -105,8 +106,8 @@ final class UserRepository
             // The row counts are the single-use proof: of two parallel submits
             // only one signs in.
             $burned = $this->db->query('DELETE FROM email_verifications WHERE token_hash = ?', [$hash])->rowCount();
-            $verified = $burned === 1 ? $this->db->query('UPDATE users SET email_verified_at = ? WHERE email = ? AND email_verified_at IS NULL',
-                [date('c'), $row['email']])->rowCount() : 0;
+            $verified = $burned === 1 ? $this->db->query('UPDATE users SET email_verified_at = ?, password_hash = COALESCE(?, password_hash) WHERE email = ? AND email_verified_at IS NULL',
+                [date('c'), $newHash, $row['email']])->rowCount() : 0;
             $user = $verified === 1 ? $this->findByEmail((string) $row['email']) : null;
             $this->db->commit();
             return $user === null ? null : $user + ['destination' => $row['destination']];

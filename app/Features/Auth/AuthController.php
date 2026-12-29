@@ -101,7 +101,7 @@ final class AuthController
                     // unconfirmed account would let its expiry delete that account.
                     $pending = \App\ReadOnlyMode::on() ? null : $this->users->pendingSignup((int) $user['id']);
                     if ($pending !== null) {
-                        $this->rememberPending((int) $user['id']);
+                        $this->rememberPending($user);
                         return $this->checkView($pending['email'], $this->to() ?? $pending['destination'], 200,
                             ['error' => \App\Lang::t('auth.err_unverified')]);
                     }
@@ -145,6 +145,7 @@ final class AuthController
         $after = $this->session->get('after_signin');
         $this->session->forget('after_signin');
         $this->session->forget('pending_signup');
+        $this->session->forget('pending_epoch');
         $redirect = Response::redirect($this->destinations()->path($to) ?? ($after === '/story/new' ? '/story/new' : '/'));
         if ($userId === 0) return $redirect;
         $prefs = $this->db->one('SELECT lang, theme FROM user_prefs WHERE user_id = ?', [$userId]);
@@ -264,7 +265,7 @@ final class AuthController
         $to = $this->to();
         if ($mode !== 'verify') return Response::redirect('/auth/login' . self::toQuery($to));
         $user = $this->users->findByEmail($email);
-        $this->rememberPending((int) ($user['id'] ?? 0));
+        $this->rememberPending($user ?? []);
         if (!$this->sendVerification($email, $to)) {
             // The narrow race: the bucket filled between the preflight and the
             // send, so the account exists but its mail went nowhere. The page
@@ -276,10 +277,20 @@ final class AuthController
     }
 
     /** A fresh session id first, so a planted one cannot act for the new account. */
-    private function rememberPending(int $userId): void
+    private function rememberPending(array $user): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
-        $this->session->set('pending_signup', $userId);
+        $this->session->set('pending_signup', (int) ($user['id'] ?? 0));
+        $this->session->set('pending_epoch', substr((string) ($user['password_hash'] ?? ''), 0, Auth::EPOCH_LEN));
+    }
+
+    /** Whether this browser started the signup with the password the account
+     *  still has. Anyone can register someone else's address, so a browser
+     *  that cannot show this sets a new password before confirming. */
+    private function registeredHere(array $account): bool
+    {
+        return (int) $this->session->get('pending_signup', 0) === (int) $account['id']
+            && hash_equals(substr((string) $account['password_hash'], 0, Auth::EPOCH_LEN), (string) $this->session->get('pending_epoch', ''));
     }
 
     /** Mint a confirmation link (retiring the last one) and mail it. */
@@ -375,18 +386,27 @@ final class AuthController
      *  in any browser. */
     public function verify(string $token): Response
     {
-        $pending = $this->users->verification($token);
-        if ($pending !== null && strtotime($pending['expires_at']) < time()) {
-            $this->users->consumeVerification($token); // frees the address
-            $pending = null;
-        }
-        return $this->verifyView($token, $pending['penname'] ?? null);
+        $account = $this->liveVerification($token);
+        return $account === null ? $this->verifyView($token, null)
+            : $this->verifyView($token, $account['penname'], !$this->registeredHere($account));
     }
 
     #[Post]
     public function activate(): Response
     {
-        $user = $this->users->consumeVerification($this->request->postStr('token'));
+        $token = $this->request->postStr('token');
+        $account = $this->liveVerification($token);
+        if ($account === null) return $this->verifyView('', null);
+        // A new hash also ends every session and sign-in link made under the old one.
+        $newHash = null;
+        if (!$this->registeredHere($account)) {
+            $password = $this->request->postStr('password');
+            if (strlen($password) < 8) {
+                return $this->verifyView($token, $account['penname'], true, \App\Lang::t('auth.err_short'));
+            }
+            $newHash = password_hash($password, PASSWORD_DEFAULT);
+        }
+        $user = $this->users->consumeVerification($token, $newHash);
         if ($user === null) return $this->verifyView('', null);
         // The member just became email-verified; in verify mode registration
         // already approved them, so this is the moment they join the directory.
@@ -397,14 +417,25 @@ final class AuthController
         return $this->redirectWithPrefCookies((int) $user['id'], $user['destination']);
     }
 
-    private function verifyView(string $token, ?string $penname): Response
+    /** The account a confirmation link would confirm, or null. An expired
+     *  link is consumed on sight, which frees the address. */
+    private function liveVerification(string $token): ?array
+    {
+        $account = $this->users->verification($token);
+        if ($account === null || strtotime($account['expires_at']) >= time()) return $account;
+        $this->users->consumeVerification($token);
+        return null;
+    }
+
+    private function verifyView(string $token, ?string $penname, bool $choosePassword = false, ?string $error = null): Response
     {
         $title = \App\Lang::t('auth.verify.heading');
         $html = $this->render('auth/verify', ['title' => $title,
             'head' => $this->head()->withTitle($title)->withCanonical('/auth/verify')->withNoindex(),
-            'csrf' => $this->session->csrfToken(), 'token' => $token, 'penname' => $penname]);
+            'csrf' => $this->session->csrfToken(), 'token' => $token, 'penname' => $penname,
+            'choosePassword' => $choosePassword, 'error' => $error]);
         // Like magic(): the address holds a live credential.
-        return (new Response($html, $penname === null ? 410 : 200))
+        return (new Response($html, $penname === null ? 410 : ($error !== null ? 422 : 200)))
             ->withHeader('Referrer-Policy', 'no-referrer')
             ->withHeader('Cache-Control', 'private, no-store');
     }

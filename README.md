@@ -542,7 +542,9 @@ never-activated account), `approval` (an admin approves in the validation
 queue), and `invite` (codes created in the admin panel, consumed once).
 In `verify` mode a new member lands on a Check Your Email page (resend, or
 change a mistyped address), and the emailed link shows one button that
-confirms and signs them in, in whichever browser opens it. To send people
+confirms and signs them in. In a browser other than the one that signed up,
+it first asks for a new password, so nobody keeps access to an account made
+with an address that is not theirs. To send people
 back to a page of your own after that, list it in `signup_destinations` in
 `config.php` (`['series' => '/series/new']`) and link to
 `/auth/register?to=series`. Only listed paths on your site are followed.
