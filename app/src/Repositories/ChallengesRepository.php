@@ -145,7 +145,7 @@ final class ChallengesRepository
              UNION ALL
              SELECT '1' AS k, s.slug a, s.title b, ci.position c, CAST(ci.id AS TEXT) d,
                     CAST(ci.confirmed AS TEXT) e, CAST((SELECT COUNT(*) FROM chapters cch WHERE cch.story_id = s.id AND cch.validated = 1) AS TEXT) f,
-                    s.updated_at g, CAST(s.word_count AS TEXT) h, NULL i, NULL j, NULL n
+                    s.updated_at g, CAST(s.word_count AS TEXT) h, s.comic_view i, NULL j, NULL n
              FROM challenge_items ci
              JOIN challenges ch ON ch.id = ci.challenge_id
              JOIN stories s ON s.id = ci.story_id
@@ -172,7 +172,7 @@ final class ChallengesRepository
         foreach (array_slice($rows, 1) as $r) {
             $items[] = ['slug' => $r['a'], 'title' => $r['b'], 'position' => (int) $r['c'],
                 'item_id' => (int) $r['d'], 'confirmed' => (int) $r['e'],
-                'chapter_count' => (int) $r['f'], 'updated_at' => $r['g'], 'word_count' => (int) $r['h']];
+                'chapter_count' => (int) $r['f'], 'updated_at' => $r['g'], 'word_count' => (int) $r['h'], 'comic' => \App\Comic::active($r['i'])];
         }
         return ['challenge' => $challenge, 'items' => $items];
     }

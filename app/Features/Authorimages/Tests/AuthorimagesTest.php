@@ -94,6 +94,23 @@ final class AuthorimagesTest extends TestCase
         $this->assertFileExists($this->root . '/upl/' . basename($j['src']));
     }
 
+    public function test_an_upload_records_the_stored_size(): void
+    {
+        $j = json_decode($this->send($this->client($this->alice), $this->png())->body, true);
+        $row = $this->db->one('SELECT bytes, width, height FROM author_images WHERE id = ?', [$j['id']]);
+        $this->assertSame(filesize($this->root . '/upl/' . basename($j['src'])), (int) $row['bytes']);
+        $this->assertSame([1, 1], [(int) $row['width'], (int) $row['height']]);
+    }
+
+    public function test_imported_images_stay_outside_the_hand_upload_limit(): void
+    {
+        for ($i = 0; $i < \App\Features\Authorimages\AuthorimagesController::LIBRARY_MAX; $i++) {
+            $this->db->query('INSERT INTO author_images (owner_id, path, content_sha256, upload_key, created_at) VALUES (?, ?, ?, ?, ?)',
+                [$this->alice, sprintf('/uploads/%016x.png', $i), 'x', 'import:' . $i, date('c')]);
+        }
+        $this->assertSame(200, $this->send($this->client($this->alice), $this->png())->status);
+    }
+
     public function test_retry_with_the_same_key_returns_the_same_file_even_when_the_switch_is_off(): void
     {
         $first = json_decode($this->send($this->client($this->alice), $this->png())->body, true);

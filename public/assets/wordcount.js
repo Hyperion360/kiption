@@ -14,7 +14,7 @@
   function wordCount(md) {
     var t = String(md).replace(/\r\n?/g, '\n');
     t = t.replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, ' ');
-    t = t.replace(/!?\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g, '$1');
+    t = t.replace(/!?\[([^\]]*)\]\((?:https?:\/\/[^\s)]+|\/uploads\/[0-9a-f]{16}\.(?:png|jpe?g|webp|gif))\)/g, '$1');
     var m = t.match(WORD);
     return m ? m.length : 0;
   }

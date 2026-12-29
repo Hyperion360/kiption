@@ -40,14 +40,14 @@ final class ChapterImages
     }
 
     /** The language key of the first refusal, or null when the text may be saved. */
-    public static function refusal(Database $db, int $userId, string $stored, string $submitted, bool $imagesOn): ?string
+    public static function refusal(Database $db, int $userId, string $stored, string $submitted, bool $imagesOn, bool $altRequired = true): ?string
     {
         if (self::hasUnresolved($submitted)) return 'chapter.err_image_pending';
         $added = self::added($stored, $submitted);
         if ($added === []) return null;
         if (!$imagesOn) return 'chapter.err_image_off';
         foreach ($added as $n) {
-            if (trim($n['alt']) === '') return 'chapter.err_image_alt';
+            if ($altRequired && trim($n['alt']) === '') return 'chapter.err_image_alt';
         }
         // One statement for the whole save, however many images it adds: how many of the distinct
         // sources sit in this author's library, against how many were asked for.

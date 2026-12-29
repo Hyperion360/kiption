@@ -59,3 +59,20 @@ test('T on a phone opens the Text sheet through the hash', () => {
   assert.equal(p.location.hash, '#text');
   assert.deepEqual(p.clicks, []);
 });
+
+for (const [name, classes, mode, turns] of [
+  ['a comic page strip keeps the arrows for turning pages', ['comic', 'comic-paged'], null, false],
+  ['a scrolling comic ignores the text reader pages mode', ['comic'], 'pages', true],
+]) {
+  test(name, () => {
+    const location = { hash: '', search: '', href: '' };
+    const reader = { dataset: { next: '/story/read/salt/2' }, classList: { contains: c => classes.includes(c) } };
+    const listeners = {};
+    vm.runInNewContext(source, {
+      window: { Kip: { init: fn => fn(), $: sel => (sel === '[data-js-module~="keys"]' ? reader : null) }, location },
+      document: { documentElement: { getAttribute: () => mode }, addEventListener: (t, fn) => { listeners[t] = fn; } },
+    });
+    listeners.keydown({ key: 'ArrowRight', target: { nodeType: 1, tagName: 'BODY', closest: () => null }, preventDefault() {} });
+    assert.equal(location.href, turns ? '/story/read/salt/2' : '');
+  });
+}

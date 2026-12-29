@@ -72,8 +72,8 @@ final class StoryRepositoryTest extends TestCase
         $story = (new StoryRepository($this->db))->findStoryBySlug('the-rabbit-hole');
         $toc = json_decode((string) $story['chapters_blob'], true);
         $this->assertSame([
-            ['position' => 1, 'title' => 'Down', 'word_count' => 100],
-            ['position' => 2, 'title' => 'Through', 'word_count' => 100],
+            ['position' => 1, 'title' => 'Down', 'word_count' => 100, 'pages' => null, 'at' => null],
+            ['position' => 2, 'title' => 'Through', 'word_count' => 100, 'pages' => null, 'at' => null],
         ], $toc);
     }
 
@@ -84,7 +84,7 @@ final class StoryRepositoryTest extends TestCase
         $story = (new StoryRepository($this->db))->findStoryBySlug('the-rabbit-hole');
         $toc = json_decode((string) $story['chapters_blob'], true);
         $this->assertCount(3, $toc);
-        $this->assertSame(['position' => 3, 'title' => 'A|B~C', 'word_count' => 444], $toc[2]);
+        $this->assertSame(['position' => 3, 'title' => 'A|B~C', 'word_count' => 444, 'pages' => null, 'at' => null], $toc[2]);
     }
 
     /** The derived-table shape is load-bearing: SQLite drops a bare ORDER BY

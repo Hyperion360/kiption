@@ -29,7 +29,10 @@
      // The ratings join's warning arrives in the row (D3): empty renders the
      // comp's "No major warnings" assurance, a set one renders verbatim.
      $warning = trim((string) ($story['warning_text'] ?? '')); ?>
-<article class="story-page">
+<?php $comic = !empty($comic);
+     $first = $chapters !== [] ? (int) $chapters[0]['position'] : null;
+     $episodes = $comic ? \App\Lang::t(count($chapters) === 1 ? 'comic.episodes_one' : 'comic.episodes_n', ['n' => count($chapters)]) : ''; ?>
+<article class="story-page<?= $comic ? ' is-comic' : '' ?>">
   <div class="story-hero">
     <div class="story-side">
     <aside class="story-cover">
@@ -42,12 +45,15 @@
       <?php endif; ?>
     </aside>
     <div class="story-actions">
+      <?php if ($comic && $last === null && $first !== null): ?>
+      <a class="continue-cta" href="/story/read/<?= $this->e($story['slug']) ?>/<?= $first ?>"><span class="continue-label"><?= \App\Lang::t('comic.read_first', ['n' => $first]) ?></span></a>
+      <?php endif; ?>
       <?php if ($last !== null): ?>
       <a class="continue-cta" href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $last ?>">
         <span class="continue-label"><?= \App\Lang::t('reader.continue') ?></span>
-        <span class="continue-sub"><?= \App\Features\Reader\ChapterLabel::hasLabel($hereTitle)
+        <span class="continue-sub"><?= $comic ? \App\Lang::t('comic.continue_sub', ['n' => (int) $last, 'pct' => $readPct]) : (\App\Features\Reader\ChapterLabel::hasLabel($hereTitle)
             ? \App\Lang::t('reader.continue_sub_line', ['line' => $this->e(\App\Features\Reader\ChapterLabel::line($hereTitle, (int) $last)), 'pct' => $readPct])
-            : \App\Lang::t('reader.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $last), 'title' => $this->e($hereTitle !== '' ? $hereTitle : \App\Lang::t('story.chapter_n', ['n' => (int) $last])), 'pct' => $readPct]) ?></span></a>
+            : \App\Lang::t('reader.continue_sub', ['roman' => \App\Features\Reader\Roman::numeral((int) $last), 'title' => $this->e($hereTitle !== '' ? $hereTitle : \App\Lang::t('story.chapter_n', ['n' => (int) $last])), 'pct' => $readPct])) ?></span></a>
       <?php endif; ?>
       <?php /* The comp's three action cells (D3): kudos, favorite, later.
            Guests get the kudos form (guest kudos are keyed by IP) and login
@@ -144,15 +150,16 @@
            desktop widths. */ ?>
       <div class="byline"><?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $story['profile_slug'], 'name' => $story['penname']]) ?><?php foreach ($coauthors as $co): ?>, <?= $this->render('user/_author_link', ['slug' => $co['p'], 'name' => $co['n']]) ?><?php endforeach; ?><?php if (!empty($csrf) && empty($isAuthor) && !\App\ReadOnlyMode::locked()): ?><?php if ((int) $following_author === 1): ?> · <span class="follow-state"><?= \App\Lang::t('story.you_follow_author') ?></span><?php else: ?> · <form method="post" action="/follow/author/<?= (int) $story['author_id'] ?>" class="inline"><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="follow-btn"><?= \App\Lang::t('story.follow_author') ?></button></form><?php endif; ?><?php endif; ?><?php if (!empty($csrf) && (!empty($isAuthor) || !empty($amCoauthor) || ($viewerRole ?? '') === 'admin') && !\App\ReadOnlyMode::locked()): ?> · <a class="story-edit-link" href="/story/edit/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.edit_link') ?></a><?php endif; ?></div>
       <?php /* one markup, two presentations: the meta line shows below 1024px, the stats dl from 1024px up. The reading time is public (word_count at 250 wpm); the member-only minutes-left note joins it. */ ?>
-      <p class="meta meta-line"><?= $this->e($story['rating_label']) ?> · <?= number_format((int) $story['word_count']) ?> <?= \App\Lang::t('story.words') ?> · <?= \App\Lang::t('reader.chapters_n', ['n' => count($chapters)]) ?> · <?= \App\Lang::t('story.read_time', ['time' => $readTime]) ?><?php /* a finished story (0 min) says so through its 100% marker, not "about 0 min left" */ if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?> · <?= \App\Lang::t('reader.about_left', ['min' => (int) $progress['minutes_left']]) ?><?php endif; ?>
+      <p class="meta meta-line"><?= $this->e($story['rating_label']) ?> · <?php if ($comic): ?><?= $episodes ?><?php else: ?><?= number_format((int) $story['word_count']) ?> <?= \App\Lang::t('story.words') ?> · <?= \App\Lang::t('reader.chapters_n', ['n' => count($chapters)]) ?> · <?= \App\Lang::t('story.read_time', ['time' => $readTime]) ?><?php /* a finished story (0 min) says so through its 100% marker, not "about 0 min left" */ if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?> · <?= \App\Lang::t('reader.about_left', ['min' => (int) $progress['minutes_left']]) ?><?php endif; ?><?php endif; ?>
         <?php if ((int) $story['is_adult'] === 1): ?><span class="badge"><?= \App\Lang::t('story.adult') ?></span><?php endif; ?>
         <?php if ((int) $story['is_restricted'] === 1): ?><span class="badge"><?= \App\Lang::t('story.registered_only') ?></span><?php endif; ?>
         <?php if ($story['round_robin']): ?><span class="badge"><?= \App\Lang::t('story.round_robin') ?></span><?php endif; ?>
         <?php if (($story['language'] ?? '') !== ''): ?><span class="badge"><?= $this->e($story['language']) ?></span><?php endif; ?></p>
       <dl class="story-stats">
         <div><dt><?= \App\Lang::t('story.rating') ?></dt><dd><?= $this->e($story['rating_label']) ?></dd></div>
+        <?php if ($comic): ?><div><dt><?= \App\Lang::t('story.chapters') ?></dt><dd><?= $episodes ?></dd></div><?php else: ?>
         <div><dt><?= \App\Lang::t('story.words_label') ?></dt><dd><?= number_format((int) $story['word_count']) ?></dd></div>
-        <div><dt><?= \App\Lang::t('reader.time_left') ?></dt><dd><?= $this->e($readTime) ?></dd></div>
+        <div><dt><?= \App\Lang::t('reader.time_left') ?></dt><dd><?= $this->e($readTime) ?></dd></div><?php endif; ?>
         <?php if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?><div><dt><?= \App\Lang::t('story.time_left_label') ?></dt><dd><?= \App\Lang::t('reader.min_left', ['n' => (int) $progress['minutes_left']]) ?></dd></div><?php endif; ?>
         <div><dt><?= \App\Lang::t('story.kudos_label') ?></dt><dd><?= number_format((int) $kudos_count) ?></dd></div>
         <div><dt><?= \App\Lang::t('story.reviews_heading') ?></dt><dd><?= number_format((int) $review_count) ?></dd></div>
@@ -195,18 +202,19 @@
       </nav>
       <?php endif; ?>
     </div>
+    <?php if ($comic && \App\Features::on('exports')): ?><p class="meta"><?= \App\Lang::t('comic.export_note') ?></p><?php endif; ?>
     <?php /* T2/D3 print "6,904 words"; M1 prints the bare count. The unit
          rides a custom property so the pinned count span stays bare. */ ?>
-    <ol class="chapter-list" style="--words-unit:'<?= $this->e(str_replace(["'", '\\'], '', ' ' . \App\Lang::t('story.words'))) ?>'">
+    <ol class="chapter-list"<?php if (!$comic): ?> style="--words-unit:'<?= $this->e(str_replace(["'", '\\'], '', ' ' . \App\Lang::t('story.words'))) ?>'"<?php endif; ?>>
       <?php foreach ($chapters as $c):
           $pos = (int) $c['position'];
           $cur = $last !== null && $pos === (int) $last;
           $isRead = $last !== null && $pos < (int) $last; ?>
       <li class="<?= $cur ? 'is-current' : ($isRead ? 'is-read' : '') ?>">
         <a href="/story/read/<?= $this->e($story['slug']) ?>/<?= $pos ?>"<?= $cur ? ' aria-current="page"' : '' ?>>
-          <span class="ch-num"><?= \App\Features\Reader\Roman::numeral($pos) ?></span>
-          <span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?><?php if ($cur): ?><span class="ch-here"><?= \App\Lang::t('story.you_are_here', ['pct' => $readPct]) ?></span><?php endif; ?><?php if (isset($c['gate'])): ?> <span class="badge"><?= $this->e($c['gate']['badge']) ?></span><?php endif; ?></span>
-          <span class="ch-meta"><?php if ($isRead): ?><?= \App\Lang::t('story.read_label') ?><?php else: ?><?= number_format((int) $c['word_count']) ?><?php endif; ?></span>
+          <span class="ch-num"><?= $comic ? $pos : \App\Features\Reader\Roman::numeral($pos) ?></span>
+          <span class="ch-title"><?= $this->e($comic ? \App\Comic::name((string) $c['title'], $pos) : \App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?><?php if ($cur): ?><span class="ch-here"><?= \App\Lang::t('story.you_are_here', ['pct' => $readPct]) ?></span><?php endif; ?><?php if (isset($c['gate'])): ?> <span class="badge"><?= $this->e($c['gate']['badge']) ?></span><?php endif; ?></span>
+          <span class="ch-meta"><?php if ($isRead): ?><?= \App\Lang::t('story.read_label') ?><?php else: ?><?= $comic ? $this->e(\App\Dates::format((string) ($c['at'] ?? ''), false)) : number_format((int) $c['word_count']) ?><?php endif; ?></span>
         </a></li>
       <?php endforeach; ?>
     </ol>

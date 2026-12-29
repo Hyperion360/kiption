@@ -38,7 +38,9 @@ final class StoryController
         ksort($chapters);
         unset($story['chapters_blob']);
         $story = self::withTrueTotal($story, $chapters);
+        $comic = self::asComic($story, $chapters);
         $progress = $this->progressOf($story, $chapters);
+        if ($comic && $progress !== null) $progress['minutes_left'] = null;
         $bookmarks = $this->bookmarksOf($story);
         $seriesLinks = json_decode((string) $story['series_blob'], true) ?: [];
         unset($story['series_blob']);
@@ -97,6 +99,7 @@ final class StoryController
             'navFile' => (string) $this->app->config('nav_file', ''),
             'path' => $this->request->path,
             'story' => $story,
+            'comic' => $comic,
             'chapters' => array_values($chapters),
             'kudos_count' => (int) $story['kudos_count'],
             'kudos_by_me' => (int) $story['kudos_by_me'],
@@ -173,7 +176,9 @@ final class StoryController
         $head = $head->withJsonLd($this->bookJsonLd($head, $story, [
             ['@type' => 'CreativeWork', 'position' => $position, 'name' => $chapterTitle],
         ]));
-        $rendered = $this->view->render('story/read', [
+        $asked = $ctx['comic'] ? ($this->request->get['view'] ?? null) : null;
+        $comicData = $ctx['comic'] ? $this->comicData($story, $chapters, $position, $asked) : [];
+        $rendered = $this->view->render($ctx['comic'] ? 'story/comic' : 'story/read', $comicData + [
             'title' => $readTitle,
             'head' => $head,
             'theme' => \App\Theme::current($this->request),
@@ -220,9 +225,11 @@ final class StoryController
         }
         // Same deindex wrap as the story view: an external canonical strips the
         // chapter page from the index too, or half the story stays indexable.
-        return $head->noindex
-            ? (new Response($rendered, 200))->withHeader('X-Robots-Tag', 'noindex')
-            : $rendered;
+        $keep = in_array($asked, \App\Comic::VIEWS, true); // a view picked in the sheet is remembered on this device
+        if (!$head->noindex && !$keep) return $rendered;
+        $response = new Response($rendered, 200);
+        if ($head->noindex) $response = $response->withHeader('X-Robots-Tag', 'noindex');
+        return $keep ? $response->withHeader('Set-Cookie', \App\Cookie::pref(\App\Comic::COOKIE, $asked)) : $response;
     }
 
     /** The reader fragment (comp M3, infinite scroll): GET
@@ -270,7 +277,9 @@ final class StoryController
         }
         // The response body is exactly one chapter unit: the partial the read
         // page shares, rendered bare (no layout, no reader chrome).
-        $rendered = $this->view->render('story/_chapter', [
+        // Appending is the Scroll Down view, whatever this device kept.
+        $comicData = $ctx['comic'] ? $this->comicData($story, $chapters, $position, 'scroll') : [];
+        $rendered = $this->view->render($ctx['comic'] ? 'story/_comic_chapter' : 'story/_chapter', $comicData + [
             'story' => $story,
             'chapter' => [
                 'title' => $story['ch_title'], 'notes_before' => $story['ch_notes_before'],
@@ -326,7 +335,40 @@ final class StoryController
             $row['gate'] = ['badge' => $mark['badge'], 'stored' => $row['word_count']];
             $row['word_count'] = $mark['words'];
         }
+        if (isset($c['pages'])) $row['pages'] = (int) $c['pages'];
+        if (isset($c['at'])) $row['at'] = (string) $c['at'];
         return $row;
+    }
+
+    /** A comic's progress counts pages: each episode's image count stands where its word count would, so the story
+     *  span, the percentage and the resume point work unchanged. */
+    private static function asComic(array &$story, array &$chapters): bool
+    {
+        if (!\App\Comic::active($story['comic_view'] ?? null)) return false;
+        $pages = 0;
+        foreach ($chapters as &$c) {
+            $c['word_count'] = $c['pages'] ?? 0;
+            $pages += $c['word_count'];
+        }
+        unset($c);
+        $story['word_count'] = $pages;
+        return true;
+    }
+
+    /** What the comic reader and its fragment render beyond the ordinary chapter data.
+     *  @return array<string, mixed> */
+    private function comicData(array $story, array $chapters, int $position, mixed $asked): array
+    {
+        $kept = $this->request->cookies[\App\Comic::COOKIE] ?? null;
+        $default = (string) $story['comic_view'];
+        $direction = in_array($kept, ['ltr', 'rtl'], true) ? $kept : ($default === 'rtl' ? 'rtl' : 'ltr');
+        return [
+            'view' => \App\Comic::view($asked, $kept, $default),
+            'default' => $default,
+            'turn' => $direction,
+            'date' => (string) ($chapters[$position]['at'] ?? $story['created_at']),
+            'episode' => \App\Comic::episode((string) $story['ch_content'], $position, (string) ($this->app->config('uploads')['dir'] ?? '')),
+        ];
     }
 
     /** The stored story total counts what a gated chapter's row holds; swap in
@@ -396,9 +438,10 @@ final class StoryController
         }
         // A gated chapter's page holds a teaser: nothing scrolls into one or out
         // of one, and reading it is not reading the chapter.
+        $comic = self::asComic($story, $chapters);
         $gated = isset($chapters[$position]['gate']);
         $stop = $gated || ($next !== null && isset($chapters[$next]['gate']));
-        return ['story' => $story, 'chapters' => $chapters, 'prev' => $prev, 'next' => $next, 'gated' => $gated, 'stop' => $stop];
+        return ['story' => $story, 'chapters' => $chapters, 'prev' => $prev, 'next' => $next, 'gated' => $gated, 'stop' => $stop, 'comic' => $comic];
     }
 
     /** The post-password gate (Fictioneer parity): a locked story or
@@ -713,7 +756,7 @@ final class StoryController
             if (!\App\SaveKeys::valid($key)) return $this->json(['error' => \App\Lang::t('chapter.err_save_key')], 422);
             $hash = hash('sha256', json_encode(['story-create', $title, $summary, $notes, $ratingId, $categoryIds, $completed, $restricted, $language,
                 $roundRobin, $isOriginal, $giftTo, $tagIds, hash('sha256', $accessPassword), $accessClear, $characterIds, $suggest, $withdraw,
-                $chapterTitle, $content, $before, $after, $rawPublishAt, $draft], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+                $chapterTitle, $content, $before, $after, $rawPublishAt, $draft, \App\Comic::posted($this->request->post)], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
             if (($seen = $keys->lookup($key, $hash)) !== null) {
                 return isset($seen['redirect']) ? $this->json(['redirect' => $seen['redirect']]) : $this->json(['error' => \App\Lang::t('chapter.err_save_key_reused')], 409);
             }
@@ -728,8 +771,10 @@ final class StoryController
             return $this->refuseNew(\App\Lang::t('story.err_locked_category'), 'categories', 'ed-f-category');
         }
         if (!$draft && trim($content) === '') return $this->refuseNew(\App\Lang::t('chapter.err_text'), '', 'ed-f-content');
-        if (($err = \App\ChapterChecks::wordLimitError($content)) !== null) return $this->refuseNew($err, '', 'ed-f-content');
-        if (($err = \App\ChapterChecks::imageError($this->db, $this->uid(), '', $content) ?? \App\ChapterChecks::missingImageError($this->app, $content, $draft)) !== null) return $this->refuseNew($err, '', 'ed-f-content');
+        $view = \App\Comic::posted($this->request->post);
+        $comic = \App\Settings::on('chapter_images_on') && in_array($view, \App\Comic::VIEWS, true);
+        if (($err = \App\ChapterChecks::wordLimitError($content, $comic)) !== null) return $this->refuseNew($err, '', 'ed-f-content');
+        if (($err = \App\ChapterChecks::imageError($this->db, $this->uid(), '', $content, $comic) ?? \App\ChapterChecks::missingImageError($this->app, $content, $draft)) !== null) return $this->refuseNew($err, '', 'ed-f-content');
         try {
             $publishAt = \App\ChapterChecks::canonicalPublishAt($rawPublishAt);
         } catch (\InvalidArgumentException) {
@@ -737,7 +782,8 @@ final class StoryController
         }
         $auto = $this->autoValidates();
         $landed = '';
-        $hook = function (int $chapterId, int $position, string $slug) use ($draft, $auto, $publishAt, $keys, $key, $hash, &$landed): void {
+        $hook = function (int $chapterId, int $position, string $slug) use ($draft, $auto, $publishAt, $keys, $key, $hash, $view, &$landed): void {
+            if ($view !== null) \App\Comic::save($this->db, $slug, $view);
             $landed = $draft ? \App\Saved::url('/chapter/edit/' . $slug . '/' . $position, 'draft')
                 : '/story/edit/' . $slug . '?submitted=' . ($auto ? ($publishAt !== null ? 'scheduled' : 'live') : 'held');
             if ($key !== null) $keys->record($key, $hash, $chapterId, 'story-create', $landed);
@@ -779,9 +825,19 @@ final class StoryController
         if ($this->authoring()->lockedViolation($this->uid(), $categoryIds, null)) {
             return $this->rejectedForm(null, \App\Lang::t('story.err_locked_category'));
         }
-        [$id, $slug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut] = $this->authoring()->createStory(
-            $this->uid(), $title, $summary, $notes, $ratingId, $categoryIds, $this->autoValidates(), $restricted, $language, $roundRobin, $giftTo, $isOriginal, $tagIds,
-            $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT), $characterIds, $completed, $suggest, $withdraw);
+        // A new comic's choice lands with its story or not at all.
+        $view = \App\Comic::posted($this->request->post);
+        $this->db->begin();
+        try {
+            [$id, $slug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut] = $this->authoring()->createStory(
+                $this->uid(), $title, $summary, $notes, $ratingId, $categoryIds, $this->autoValidates(), $restricted, $language, $roundRobin, $giftTo, $isOriginal, $tagIds,
+                $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT), $characterIds, $completed, $suggest, $withdraw);
+            if ($view !== null) \App\Comic::save($this->db, $slug, $view);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
         $this->staticCache()->purgeStory($slug, $cats, $seriesSlugs, $authorSlug, [], $challengeSlugs);
         $this->staticCache()->purgeAuthors(); // a self-published story changes the directory's story counts (delete's rider)
         \App\ActivityLog::record($this->db, $this->uid(), 'story.create', $title);
@@ -829,9 +885,10 @@ final class StoryController
             $wasOpen = ($old['access_hash'] ?? null) === null || (string) $old['access_hash'] === '';
         }
         try {
-            [$newSlug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut] = $this->authoring()->updateStory(
-                $slug, $this->uid(), $title, $summary, $notes, $ratingId, $categoryIds, $completed, $restricted, $language,
-                $roundRobin, $giftTo, $canonicalUrl, $crosspostUrl, $isOriginal, $tagIds, $accessPassword, $accessClear, $characterIds, $suggest, $withdraw);
+            [$newSlug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut] = \App\Comic::savingView($this->db, $slug, \App\Comic::posted($this->request->post),
+                fn(): array => $this->authoring()->updateStory(
+                    $slug, $this->uid(), $title, $summary, $notes, $ratingId, $categoryIds, $completed, $restricted, $language,
+                    $roundRobin, $giftTo, $canonicalUrl, $crosspostUrl, $isOriginal, $tagIds, $accessPassword, $accessClear, $characterIds, $suggest, $withdraw));
         } catch (\RuntimeException) {
             return new Response(\App\Lang::t('error.not_found'), 404);
         }
@@ -976,8 +1033,10 @@ final class StoryController
     {
         $coauthors = [];
         $gateValue = null;
+        $comicView = '';
         foreach ($rows as $r) {
             if ($r['k'] === 'gate') $gateValue = $r['b'];
+            if ($r['k'] === 'comic') $comicView = (string) $r['b'];
         }
         foreach ($rows as $r) {
             if ($r['k'] === 'co') $coauthors[] = ['id' => (int) $r['a'], 'penname' => (string) $r['b']];
@@ -996,6 +1055,7 @@ final class StoryController
             'round_robin' => (int) $story['p'],
             'is_original' => (int) ($story['r'] ?? 0),
             'gift_to' => (string) ($story['q'] ?? ''),
+            'comic_view' => $comicView,
             'canonical_url' => (string) ($story['n'] ?? ''),
             'crosspost_url' => (string) ($story['o'] ?? ''),
         ];

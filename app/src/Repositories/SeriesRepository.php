@@ -112,7 +112,7 @@ final class SeriesRepository
              UNION ALL
              SELECT '1' AS k, s.slug a, s.title b, si.position c, CAST(si.id AS TEXT) d,
                     CAST(si.confirmed AS TEXT) e, CAST((SELECT COUNT(*) FROM chapters ch WHERE ch.story_id = s.id AND ch.validated = 1) AS TEXT) f,
-                    s.updated_at g, CAST(s.word_count AS TEXT) h, NULL i, NULL j,
+                    s.updated_at g, CAST(s.word_count AS TEXT) h, s.comic_view i, NULL j,
                     NULL l
              FROM series_items si
              JOIN series ser ON ser.id = si.series_id
@@ -146,7 +146,7 @@ final class SeriesRepository
         foreach (array_slice($rows, 1) as $r) {
             $items[] = ['slug' => $r['a'], 'title' => $r['b'], 'position' => (int) $r['c'],
                 'item_id' => (int) $r['d'], 'confirmed' => (int) $r['e'],
-                'chapter_count' => (int) $r['f'], 'updated_at' => $r['g'], 'word_count' => (int) $r['h']];
+                'chapter_count' => (int) $r['f'], 'updated_at' => $r['g'], 'word_count' => (int) $r['h'], 'comic' => \App\Comic::active($r['i'])];
         }
         return ['series' => $series, 'items' => $items];
     }

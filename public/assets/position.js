@@ -40,7 +40,7 @@
        report their own span (the deck-wide scrollLeft/span readout stalled
        or jumped once infinite scroll stacked unequal decks). */
     var fraction = function (a) {
-      if (main && document.documentElement.getAttribute('data-mode') === 'pages') {
+      if (main && !main.closest('.comic') && document.documentElement.getAttribute('data-mode') === 'pages') {
         var deck = a && a.querySelector('.prose');
         if (deck) {
           var mr = main.getBoundingClientRect();

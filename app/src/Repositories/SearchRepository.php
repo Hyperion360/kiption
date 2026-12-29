@@ -66,7 +66,7 @@ final class SearchRepository
 
     private function selectList(): string
     {
-        return 's.id,s.slug,s.title,s.summary,s.completed,s.word_count,s.updated_at,s.created_at,
+        return 's.id,s.slug,s.title,s.summary,s.completed,s.word_count,s.updated_at,s.created_at,s.comic_view,
             s.author_id,s.rating_id,s.language,u.penname,' . UserRepository::CARD_PROFILE_SLUG . ',r.label AS rating_label';
     }
 

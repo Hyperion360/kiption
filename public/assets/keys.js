@@ -43,8 +43,12 @@
            wait for Escape to close it. */
         if (claimed(e.target) || openSheet()) { return; }
         /* Shift+Arrow extends a text selection, and the pages-mode deck
-           turns pages with the arrows: both stay the browser's. */
-        var arrows = !(e.shiftKey || document.documentElement.getAttribute('data-mode') === 'pages');
+           turns pages with the arrows: both stay the browser's. A comic's page
+           strip turns with them too (comic.js), and a comic ignores the
+           pages-mode setting. */
+        var comic = reader.classList.contains('comic');
+        var arrows = !(e.shiftKey || reader.classList.contains('comic-paged')
+          || (!comic && document.documentElement.getAttribute('data-mode') === 'pages'));
         if (key === 'j' || (key === 'arrowright' && arrows)) { go(reader.dataset.next); handled = true; }
         else if (key === 'k' || (key === 'arrowleft' && arrows)) { go(reader.dataset.prev); handled = true; }
         else if (key === 't') {

@@ -76,7 +76,7 @@ final class StoryInput
     {
         $text = static fn (string $name): string => is_scalar($post[$name] ?? '') ? (string) ($post[$name] ?? '') : '';
         $fields = ['title' => $text($titleKey)];
-        foreach (['summary', 'notes', 'rating_id', 'language', 'gift_to', 'canonical_url', 'crosspost_url'] as $name) {
+        foreach (['summary', 'notes', 'rating_id', 'language', 'gift_to', 'canonical_url', 'crosspost_url', 'comic_view'] as $name) {
             $fields[$name] = $text($name);
         }
         foreach (['completed', 'restricted'] as $name) $fields[$name] = isset($post[$name]);

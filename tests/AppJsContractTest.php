@@ -294,12 +294,13 @@ final class AppJsContractTest extends TestCase
     }
 
     /** Arrow keys stay the browser's when Shift is held (text selection) and
-     *  in pages mode (the horizontal deck turns pages with them); J and K
+     *  in pages mode or a comic's page strip (both turn pages with them); J and K
      *  always navigate chapters. */
     public function test_keys_leave_shifted_arrows_and_pages_mode_alone(): void
     {
         $js = (string) file_get_contents(dirname(__DIR__) . '/public/assets/keys.js');
-        $this->assertStringContainsString("e.shiftKey || document.documentElement.getAttribute('data-mode') === 'pages'", $js);
+        $this->assertStringContainsString("e.shiftKey || reader.classList.contains('comic-paged')", $js);
+        $this->assertStringContainsString("(!comic && document.documentElement.getAttribute('data-mode') === 'pages')", $js);
         $this->assertStringContainsString("key === 'j' || (key === 'arrowright' && arrows)", $js);
         $this->assertStringContainsString("key === 'k' || (key === 'arrowleft' && arrows)", $js);
     }

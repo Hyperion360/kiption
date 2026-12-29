@@ -111,6 +111,11 @@ final class AuthoringRepository
              UNION ALL
              SELECT 'gate' AS k, s6.id AS a, ({$value}) AS b" . str_repeat(', NULL', 15) . "
              FROM stories s6 WHERE s6.slug = ?";
+        // A comic's view rides the same way, so the story form can show the choice.
+        $comic = \App\Settings::on('chapter_images_on') ? "
+             UNION ALL
+             SELECT 'comic' AS k, s7.id AS a, s7.comic_view AS b" . str_repeat(', NULL', 15) . "
+             FROM stories s7 WHERE s7.slug = ?" : '';
         return $this->db->all(
             "SELECT 's' AS k, s.id AS a, s.title AS b, s.summary AS c, s.notes AS d,
                     (SELECT GROUP_CONCAT(sc.category_id) FROM story_categories sc WHERE sc.story_id = s.id) AS e,
@@ -132,7 +137,7 @@ final class AuthoringRepository
              SELECT 'co' AS k, cu.id AS a, cu.penname AS b, NULL AS c, cu.id AS d,
                      NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS n, NULL AS o, NULL AS p, NULL AS q, NULL AS l, NULL AS m, NULL AS r
              FROM coauthors c2 JOIN stories s2 ON s2.id = c2.story_id JOIN users cu ON cu.id = c2.user_id
-             WHERE s2.slug = ?" . $tags . $characters . $suggestions . $gate . "
+             WHERE s2.slug = ?" . $tags . $characters . $suggestions . $gate . $comic . "
              ORDER BY k, d",
             // TWELVE binds in text order: the 's' branch's SELECT-list admin scalar
             // first (SELECT-list binds precede WHERE binds), then the 's' WHERE
@@ -141,7 +146,7 @@ final class AuthoringRepository
             // branch's slug, viewer and admin probe (appended LAST).
             // Count the ?s before touching this array.
             [$userId, $slug, $userId, $userId, $userId, $userId, $slug, $slug, $slug, $slug, $userId, $userId,
-                ...($gate === '' ? [] : [$slug])]);
+                ...($gate === '' ? [] : [$slug]), ...($comic === '' ? [] : [$slug])]);
     }
 
     /** The story form's category choices: a locked category (eFiction: admins
@@ -620,7 +625,7 @@ final class AuthoringRepository
         return "json_object(
             'title', s.title, 'summary', s.summary, 'notes', s.notes, 'rating_id', s.rating_id, 'completed', s.completed,
             'restricted', s.is_restricted, 'language', s.language, 'round_robin', s.round_robin, 'gift_to', s.gift_to,
-            'is_original', s.is_original, 'has_password', CASE WHEN s.access_hash IS NOT NULL THEN 1 ELSE 0 END,
+            'is_original', s.is_original, 'comic_view', s.comic_view, 'has_password', CASE WHEN s.access_hash IS NOT NULL THEN 1 ELSE 0 END,
             'admin', (SELECT COUNT(*) FROM users va WHERE va.id = {$u} AND va.role = 'admin'),
             'cat_ids', (SELECT GROUP_CONCAT(sc.category_id) FROM story_categories sc WHERE sc.story_id = s.id),
             'tag_ids', (SELECT GROUP_CONCAT(st.tag_id) FROM story_tags st WHERE st.story_id = s.id),

@@ -53,6 +53,7 @@ interface ChapterGate
      *                     (slug, position, chapterId, isDraft, csrf, value: chapter)
      *   'story_settings'  the story edit page, outside its forms  (slug, csrf, value: story)
      *   'queue'           the moderator queue                     (value: queue)
+     *   'follow'          the end of a comic episode           (slug, position, latest)
      *
      * @param array<string, mixed> $context
      */
