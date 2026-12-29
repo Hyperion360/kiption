@@ -100,6 +100,13 @@ final class Comic
         return \App\Features\Reader\ChapterLabel::hasLabel($title) ? $title : Lang::t('comic.episode_title', ['n' => $episode, 'title' => $title]);
     }
 
+    /** The close of an episode: its number, then its title when it has one. */
+    public static function endLabel(string $title, int $episode): string
+    {
+        $title = trim($title);
+        return $title === '' ? Lang::t('comic.end', ['n' => $episode]) : Lang::t('comic.end_title', ['n' => $episode, 'title' => $title]);
+    }
+
     /** SQL for a chapter's page count: its Markdown images, hosted here or elsewhere. $content is a column the caller
      *  wrote. Listings and the reader share it, so their percentages agree. */
     public static function pagesSql(string $content): string

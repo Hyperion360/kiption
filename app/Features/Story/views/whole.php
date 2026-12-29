@@ -6,7 +6,9 @@
      // pinned by WholeViewTest and stay byte-identical.
      $this->layout('layout');
      $comic = \App\Comic::active($story['comic_view'] ?? null);
-     $roman = static fn (array $c): string => \App\Features\Reader\Roman::numeral((int) $c['position']); ?>
+     $roman = static fn (array $c): string => $comic ? (string) (int) $c['position'] : \App\Features\Reader\Roman::numeral((int) $c['position']);
+     $name = static fn (array $c): string => $comic ? \App\Comic::name((string) $c['title'], (int) $c['position'])
+         : \App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position']); ?>
 <?php /* The whole-work reading view doubles as the print view: the media="print"
    stylesheet is pure CSS plus the browser print command (no JS, no ?print=
    URL variant). The read beacon deliberately does NOT embed here: reads count
@@ -30,17 +32,18 @@
     <h2><?= \App\Lang::t('story.whole_toc') ?></h2>
     <ol class="chapter-list">
       <?php foreach ($chapters as $c): ?>
-      <li><a href="#ch-<?= (int) $c['position'] ?>"><span class="ch-num"><?= $roman($c) ?></span><span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?></span><?php if (!$comic): ?><span class="ch-meta"><?= number_format((int) ($c['word_count'] ?? 0)) ?></span><?php endif; ?></a></li>
+      <li><a href="#ch-<?= (int) $c['position'] ?>"><span class="ch-num"><?= $roman($c) ?></span><span class="ch-title"><?= $this->e($name($c)) ?></span><?php if (!$comic): ?><span class="ch-meta"><?= number_format((int) ($c['word_count'] ?? 0)) ?></span><?php endif; ?></a></li>
       <?php endforeach; ?>
     </ol>
   </nav>
   <?php foreach ($chapters as $i => $c): ?>
   <section class="prose" id="ch-<?= (int) $c['position'] ?>">
-    <?php $kick = \App\Features\Reader\ChapterLabel::kicker((string) $c['title'], (int) $c['position']); if ($kick !== '' && ($i > 0 || \App\Features\Reader\ChapterLabel::hasLabel((string) $c['title']))): /* chapter I's position kicker would repeat the TOC above it; the book's own label never does */ ?><p class="ch-kicker"><?= $this->e($kick) ?></p><?php endif; ?>
-    <h2 class="p-name"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?></h2>
+    <?php $kick = !$comic ? \App\Features\Reader\ChapterLabel::kicker((string) $c['title'], (int) $c['position'])
+        : (trim((string) $c['title']) === '' || \App\Features\Reader\ChapterLabel::hasLabel((string) $c['title']) ? '' : \App\Lang::t('comic.episode', ['n' => (int) $c['position']])); if ($kick !== '' && ($i > 0 || \App\Features\Reader\ChapterLabel::hasLabel((string) $c['title']))): /* chapter I's position kicker would repeat the TOC above it; the book's own label never does */ ?><p class="ch-kicker"><?= $this->e($kick) ?></p><?php endif; ?>
+    <h2 class="p-name"><?= $this->e($name($c)) ?></h2>
     <?= \App\Markdown::render($c['content'], false, \App\Settings::on('chapter_images_on')) /* markdown at rest; raw HTML cannot be stored */ ?>
   </section>
-  <?php $endLabel = \App\Features\Reader\ChapterLabel::endLabel((string) $c['title'], (int) $c['position']); ?>
+  <?php $endLabel = $comic ? \App\Comic::endLabel((string) $c['title'], (int) $c['position']) : \App\Features\Reader\ChapterLabel::endLabel((string) $c['title'], (int) $c['position']); ?>
   <div class="chapter-end" role="group" aria-label="<?= $this->e($endLabel) ?>">
     <span class="dots" aria-hidden="true"></span>
     <p><?= $this->e($endLabel) ?></p>

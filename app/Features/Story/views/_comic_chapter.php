@@ -9,9 +9,7 @@
      $title = (string) ($chapter['title'] ?? '');
      $name = \App\Comic::name($title, (int) $position);
      $line = \App\Comic::line($title, (int) $position);
-     $endLabel = trim($title) === ''
-         ? \App\Lang::t('comic.end', ['n' => (int) $position])
-         : \App\Lang::t('comic.end_title', ['n' => (int) $position, 'title' => $name]);
+     $endLabel = \App\Comic::endLabel($title, (int) $position);
      $totalPages = (int) $episode['total'];
      $nextAttr = !$paged && $next !== null && empty($scroll_stop) ? ' data-next-url="' . $this->e('/story/fragment/' . $story['slug'] . '/' . (int) $next) . '"' : '';
      $items = [];

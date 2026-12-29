@@ -239,6 +239,17 @@ final class ComicTest extends TaxonomyCase
         }
     }
 
+    public function test_the_whole_work_view_names_episodes(): void
+    {
+        $slug = $this->comic();
+        $this->db->query("UPDATE chapters SET title = '' WHERE position = 2");
+        $body = $this->client()->get('/story/whole/' . $slug)->body;
+        $this->assertStringContainsString('<h2 class="p-name">Episode 2</h2>', $body);
+        $this->assertStringContainsString('End of Episode 2', $body);
+        $this->assertStringNotContainsString('Chapter 2', $body);
+        $this->assertStringNotContainsString('Chapter I', $body);
+    }
+
     public function test_the_comic_choice_and_the_story_write_land_together(): void
     {
         $slug = $this->comic();
