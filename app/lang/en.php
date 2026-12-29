@@ -455,7 +455,7 @@ return [
     'comic.view_page_note' => 'One page at a time.',
     'comic.choice' => '{name}\'s choice.',
     'comic.current' => 'Current',
-    'comic.view_hint' => 'Your choice is kept on this device. To switch and stay on the same page, tap its page number.',
+    'comic.view_hint' => 'Your choice is kept on this device. A page\'s number also switches the view and keeps your place.',
     'comic.pages_ltr' => 'Pages, left to right',
     'comic.pages_rtl' => 'Pages, right to left',
     'comic.text_slide' => 'Text',
