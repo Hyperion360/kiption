@@ -1,8 +1,9 @@
 /* Kiption enhancement layer, comic module. The server renders both comic
  * layouts complete (anchors turn the pages, a swipe scrolls the strip), so
  * this only adds: arrow keys and tap zones that follow the reading
- * direction, the page remembered per episode on this device, and view links
- * that keep the current page. It reads page ids and links the server wrote
+ * direction, the page remembered per episode on this device, view links
+ * that keep the current page, and the progress bar moving as pages turn. It
+ * reads page ids, links, and the episode's percent span the server wrote
  * and sends nothing anywhere. The loader appends this file only when the page
  * carries [data-js-module~="comic"], and window.Kip exists before any module
  * runs. */
@@ -44,6 +45,20 @@
       return found ? { article: found.closest('.h-entry'), id: found.id } : null;
     };
 
+    /* Pages View has no page scroll for the position module to follow, so
+       the bar and the percent move here, across the span the server stamped. */
+    var bar = strip ? Kip.$('.reader-progress', reader) : null;
+    var pct = strip ? Kip.$('.reader-pct', reader) : null;
+    var paint = function () {
+      if (!bar || slides.length < 2) { return; }
+      var start = parseFloat(bar.getAttribute('data-p-start')) || 0;
+      var end = parseFloat(bar.getAttribute('data-p-end')) || 0;
+      var at = Math.round(start + (end - start) * slideAt() / (slides.length - 1));
+      bar.style.setProperty('--p-end', at + '%');
+      bar.setAttribute('aria-valuenow', String(at));
+      if (pct) { pct.textContent = at + '%'; }
+    };
+
     var queued = false;
     var note = function () {
       if (queued) { return; }
@@ -52,6 +67,7 @@
         queued = false;
         var at = current();
         if (at && at.article && at.id) { keep(at.article, at.id); }
+        paint();
       });
     };
 
@@ -61,6 +77,7 @@
     var saved = first && !window.location.hash ? recall(first) : null;
     var target = saved ? document.getElementById(saved) : null;
     if (target) { target.scrollIntoView({ block: 'start', inline: 'start' }); }
+    paint();
     (strip || window).addEventListener('scroll', note, { passive: true });
 
     var turn = function (step) {

@@ -3589,6 +3589,8 @@ html[data-mode="pages"] .reader.comic .reader-main .prose { column-width: auto; 
 .comic-turn { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: 100%; max-width: 560px; margin-inline: auto; padding-inline: 16px; box-sizing: border-box; }
 .comic-turn a { display: inline-flex; align-items: center; min-height: 44px; }
 .comic-turn > :last-child { justify-self: end; }
+/* nothing scrolls the page here, so the fill takes --p-end as it stands; comic.js moves it with the slides */
+.comic-paged .reader-progress::after { animation: none; }
 .comic-rtl .reader-progress::after { background-position: right center; }
 @media (max-width:1023px) {
   .reader.comic .reader-bar { display: flex; inset-inline: 0; width: auto; transform: none; }
