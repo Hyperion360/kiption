@@ -3604,11 +3604,12 @@ html[data-mode="pages"] .reader.comic .reader-main .prose { column-width: auto; 
   .reader.comic-paged { display: flex; --bar: 0px; }
   .reader.comic-paged .sheet { display: none; }
   .reader.comic #view.sheet { display: none; }
-  .reader.comic #view.sheet:target, .reader.comic-paged .sheet:target {
+  .reader.comic #view.sheet:target, .reader.comic-paged #contents.sheet:target {
     display: flex; flex-direction: column; position: fixed; z-index: 40;
-    inset-inline: auto 24px; inset-block: 64px auto; width: 380px; max-height: 80vh; overflow-y: auto;
+    inset-inline: auto 24px; inset-block: 64px auto; width: 380px; min-height: 0; max-height: 80vh; overflow-y: auto;
     background: var(--surface); border: 1px solid var(--line-strong); padding: 8px 24px 24px;
   }
+  .reader.comic-paged #contents .sheet-tabs { margin-inline: 0; padding-inline-end: 72px; min-height: 44px; align-items: flex-end; }
   /* one header row, as on a phone: the title, then Done at its end */
   .reader.comic #view .sheet-done, .reader.comic-paged .sheet .sheet-done { display: inline-flex; position: absolute; inset-block-start: 8px; inset-inline-end: 12px; z-index: 1; }
   .reader.comic #view .sheet-title { display: flex; align-items: center; min-height: 44px; margin-block: 0 4px; padding-inline-end: 72px; }
