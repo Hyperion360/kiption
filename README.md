@@ -540,6 +540,9 @@ Registration supports four modes (`registration_mode` in `config.php`):
 `open` (immediate), `verify` (email link, 24h; an expired link clears the
 never-activated account), `approval` (an admin approves in the validation
 queue), and `invite` (codes created in the admin panel, consumed once).
+In `verify` mode the emailed link confirms the account when it opens in the
+browser that signed up. Any other browser first asks for a new password, so
+nobody keeps access to an account made with an address that is not theirs.
 Pennames are 3-30 characters, lowercase. Chapter text and author notes are
 markdown: *italic*, **bold**, `---` scene breaks, quotes, and https links;
 raw HTML cannot be stored. Members post through the validation queue

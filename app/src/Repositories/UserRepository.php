@@ -70,9 +70,18 @@ final class UserRepository
         return $raw;
     }
 
+    /** The unconfirmed account a confirmation link belongs to, without using it. */
+    public function verification(string $rawToken): ?array
+    {
+        return $this->db->one('SELECT u.id, u.penname, u.password_hash, v.expires_at FROM email_verifications v
+            JOIN users u ON u.email = v.email AND u.email_verified_at IS NULL WHERE v.token_hash = ?',
+            [hash('sha256', $rawToken)]);
+    }
+
     /** Consume a verification token. True when the account became verified.
+     *  $newHash replaces the password in the same write that verifies.
      *  An EXPIRED token deletes the never-activated account so the email can re-register. */
-    public function consumeVerification(string $rawToken): bool
+    public function consumeVerification(string $rawToken, ?string $newHash = null): bool
     {
         $row = $this->db->one('SELECT * FROM email_verifications WHERE token_hash = ?', [hash('sha256', $rawToken)]);
         if ($row === null) return false;
@@ -85,8 +94,8 @@ final class UserRepository
                 return false;
             }
             $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$row['email']]);
-            $this->db->query('UPDATE users SET email_verified_at = ? WHERE email = ? AND email_verified_at IS NULL',
-                [date('c'), $row['email']]);
+            $this->db->query('UPDATE users SET email_verified_at = ?, password_hash = COALESCE(?, password_hash) WHERE email = ? AND email_verified_at IS NULL',
+                [date('c'), $newHash, $row['email']]);
             $this->db->commit();
             return true;
         } catch (\Throwable $e) {

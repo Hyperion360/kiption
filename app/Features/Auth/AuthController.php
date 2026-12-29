@@ -245,6 +245,7 @@ final class AuthController
         (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
         $this->logFor($email, 'auth.register', $mode);
         if ($mode === 'verify') {
+            $this->rememberSignup($this->users->findByEmail($email) ?? []);
             $raw = $this->users->createVerification($email);
             $url = rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/') . '/auth/verify/' . $raw;
             [$subject, $body] = \App\Templates::get($this->db, 'member_verify', 'Verify your account',
@@ -274,14 +275,73 @@ final class AuthController
         return Response::redirect($this->request->postStr('to') === 'post' ? '/auth/login?to=post' : '/auth/login');
     }
 
+    /** Opening the link confirms only in the browser that signed up. Anyone
+     *  can register someone else's address, so any other browser chooses a new
+     *  password first; this also keeps mail scanners from confirming. */
     public function verify(string $token): Response
     {
-        if ($this->users->consumeVerification($token)) {
+        $account = $this->pendingAccount($token);
+        return $account === null || $this->registeredHere($account)
+            ? $this->confirmAccount($token)
+            : $this->verifyView($token, (string) $account['penname']);
+    }
+
+    #[Post]
+    public function activate(): Response
+    {
+        $token = $this->request->postStr('token');
+        $account = $this->pendingAccount($token);
+        if ($account === null) return $this->confirmAccount($token);
+        $password = $this->request->postStr('password');
+        if (strlen($password) < 8) {
+            return $this->verifyView($token, (string) $account['penname'], \App\Lang::t('auth.err_short'));
+        }
+        return $this->confirmAccount($token, password_hash($password, PASSWORD_DEFAULT));
+    }
+
+    /** The unconfirmed account a live link would confirm. Null for a used,
+     *  unknown or expired link, which confirmAccount() then disposes of. */
+    private function pendingAccount(string $token): ?array
+    {
+        $account = $this->users->verification($token);
+        return $account === null || strtotime((string) $account['expires_at']) < time() ? null : $account;
+    }
+
+    /** A fresh session id first, so a planted one cannot act for the new account. */
+    private function rememberSignup(array $user): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+        $this->session->set('pending_signup', (int) ($user['id'] ?? 0));
+        $this->session->set('pending_epoch', substr((string) ($user['password_hash'] ?? ''), 0, Auth::EPOCH_LEN));
+    }
+
+    /** Whether this browser signed up with the password the account still has. */
+    private function registeredHere(array $account): bool
+    {
+        return (int) $this->session->get('pending_signup', 0) === (int) $account['id']
+            && hash_equals(substr((string) $account['password_hash'], 0, Auth::EPOCH_LEN), (string) $this->session->get('pending_epoch', ''));
+    }
+
+    private function confirmAccount(string $token, ?string $newHash = null): Response
+    {
+        if ($this->users->consumeVerification($token, $newHash)) {
             // The member just became email-verified; in verify mode registration
             // already approved them, so this is the moment they join the directory.
             (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
         }
         return Response::redirect('/auth/login?verified=1');
+    }
+
+    private function verifyView(string $token, string $penname, ?string $error = null): Response
+    {
+        $title = \App\Lang::t('auth.verify.heading');
+        $html = $this->render('auth/verify', ['title' => $title,
+            'head' => $this->head()->withTitle($title)->withCanonical('/auth/verify')->withNoindex(),
+            'csrf' => $this->session->csrfToken(), 'token' => $token, 'penname' => $penname, 'error' => $error]);
+        // The page carries a live credential, like magic().
+        return (new Response($html, $error === null ? 200 : 422))
+            ->withHeader('Referrer-Policy', 'no-referrer')
+            ->withHeader('Cache-Control', 'private, no-store');
     }
 
     private function registerError(string $mode, string $error, string $penname, string $email): Response
