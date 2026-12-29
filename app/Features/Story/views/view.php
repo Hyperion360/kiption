@@ -157,7 +157,7 @@
         <?php if (($story['language'] ?? '') !== ''): ?><span class="badge"><?= $this->e($story['language']) ?></span><?php endif; ?></p>
       <dl class="story-stats">
         <div><dt><?= \App\Lang::t('story.rating') ?></dt><dd><?= $this->e($story['rating_label']) ?></dd></div>
-        <?php if ($comic): ?><div><dt><?= \App\Lang::t('story.chapters') ?></dt><dd><?= $episodes ?></dd></div><?php else: ?>
+        <?php if ($comic): ?><div><dt><?= \App\Lang::t('comic.episodes') ?></dt><dd><?= number_format(count($chapters)) ?></dd></div><?php else: ?>
         <div><dt><?= \App\Lang::t('story.words_label') ?></dt><dd><?= number_format((int) $story['word_count']) ?></dd></div>
         <div><dt><?= \App\Lang::t('reader.time_left') ?></dt><dd><?= $this->e($readTime) ?></dd></div><?php endif; ?>
         <?php if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?><div><dt><?= \App\Lang::t('story.time_left_label') ?></dt><dd><?= \App\Lang::t('reader.min_left', ['n' => (int) $progress['minutes_left']]) ?></dd></div><?php endif; ?>
@@ -195,7 +195,7 @@
       <?php endif; ?>
     </div>
   <section class="chapters" aria-labelledby="chapters-h">
-    <div class="section-head"><h2 id="chapters-h"><?= \App\Lang::t('story.chapters') ?></h2>
+    <div class="section-head"><h2 id="chapters-h"><?= \App\Lang::t($comic ? 'comic.episodes' : 'story.chapters') ?></h2>
       <?php if (\App\Features::on('exports')): ?>
       <nav class="section-links">
         <a href="/story/whole/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.whole_link') ?></a> <a href="/story/download/<?= $this->e($story['slug']) ?>/epub"><?= \App\Lang::t('story.download_epub') ?></a> <a href="/story/download/<?= $this->e($story['slug']) ?>/html"><?= \App\Lang::t('story.download_html') ?></a> <a href="/story/download/<?= $this->e($story['slug']) ?>/doc"><?= \App\Lang::t('story.download_doc') ?></a>

@@ -177,6 +177,9 @@ final class ComicTest extends TaxonomyCase
         $this->assertSame('Read Episode 1', $x->evaluate('normalize-space(//a[contains(@class,"continue-cta")])'));
         $meta = $x->evaluate('normalize-space(//p[contains(@class,"meta-line")])');
         $this->assertStringContainsString('2 episodes', $meta);
+        $page = $this->xp($view->body);
+        $this->assertSame('Episodes', $page->evaluate('string(//h2[@id="chapters-h"])'));
+        $this->assertSame('2', $page->evaluate('string(//dl[@class="story-stats"]/div[dt="Episodes"]/dd)'));
         $this->assertStringNotContainsString('words', $meta);
         $this->assertStringNotContainsString('min', $meta);
         $this->assertSame(['1', '2'], array_map(static fn($n) => trim($n->textContent), iterator_to_array($x->query('//ol[@class="chapter-list"]//span[@class="ch-num"]'))));

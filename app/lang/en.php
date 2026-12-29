@@ -437,6 +437,7 @@ return [
     'comic.episode_word' => 'Episode',
     'comic.episodes_one' => '1 episode',
     'comic.episodes_n' => '{n} episodes',
+    'comic.episodes' => 'Episodes',
     'comic.nav_aria' => 'Episodes',
     'comic.page_alt' => 'Episode {e}, page {n} of {total}',
     'comic.page_of' => '{x} of {n}',
