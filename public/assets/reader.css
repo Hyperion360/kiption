@@ -3569,6 +3569,8 @@ body:has(.comic) .site-main { padding: 0; max-width: none; }
 /* text sizing and the paged text deck are for prose chapters, not comics */
 html[data-mode="pages"] .reader.comic .reader-main { overflow-x: visible; }
 html[data-mode="pages"] .reader.comic .reader-main .prose { column-width: auto; height: auto; }
+/* the reader has no gutters, so the links bring their own */
+.comic .chapter-nav { padding-inline: 20px; }
 .comic-follow { max-width: 360px; margin: 8px auto 24px; padding-inline: 20px; }
 .comic-views { list-style: none; margin: 0 0 12px; padding: 0; }
 .comic-views li { border-block-end: 1px solid var(--line); }
