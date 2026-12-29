@@ -38,6 +38,7 @@ $categoryCount = count(\App\BrowsePanel::read(\App\BrowsePanel::fileFor($navFile
       <a href="/notifications"><span><strong><?= \App\Lang::t('nav.inbox') ?></strong><?php if ($inbox > 0): ?><small><?= \App\Lang::t('nav.new_n', ['n' => $inbox]) ?></small><?php endif; ?></span><?php if ($inbox > 0): ?><b class="nav-count"><?= $inbox > 99 ? '99+' : $inbox ?></b><?php endif; ?></a>
       <a href="/account#your-stories"><span><strong><?= \App\Lang::t('account.your_stories') ?></strong><?php if (\App\SessionGuard::ownStories() > 0): ?><small><?= \App\Lang::t(\App\SessionGuard::ownStories() === 1 ? 'nav.stories_n_one' : 'nav.stories_n', ['n' => \App\SessionGuard::ownStories()]) ?></small><?php endif; ?></span></a>
       <a href="/account/settings"><span><strong><?= \App\Lang::t('account.settings') ?></strong><small><?= \App\Lang::t('nav.settings_note') ?></small></span></a>
+<?= \App\Extension\Gate::slot('menu', ['place' => 'sheet']) ?>
     </div>
 <?= $this->render('menu_post', ['class' => 'sheet-post']) ?>
 <?php else: ?>

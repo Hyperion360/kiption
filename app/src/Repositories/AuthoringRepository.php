@@ -1,6 +1,7 @@
 <?php // app/src/Repositories/AuthoringRepository.php
 namespace App\Repositories;
 
+use App\Extension\Gate;
 use Kip\Database;
 
 final class AuthoringRepository
@@ -103,6 +104,13 @@ final class AuthoringRepository
             // The NULL slug binds make the selected concats yield NULL.
             return $this->db->all($taxonomy . $tags . $characters . $suggestions . ' ORDER BY k, d', [$userId, null, null, null, $userId, $userId]);
         }
+        // A gate's story value rides as one more branch, with its own slug bind
+        // appended last; without a gate the statement is unchanged.
+        $value = Gate::expr('story', 's6');
+        $gate = $value === '' ? '' : "
+             UNION ALL
+             SELECT 'gate' AS k, s6.id AS a, ({$value}) AS b" . str_repeat(', NULL', 15) . "
+             FROM stories s6 WHERE s6.slug = ?";
         return $this->db->all(
             "SELECT 's' AS k, s.id AS a, s.title AS b, s.summary AS c, s.notes AS d,
                     (SELECT GROUP_CONCAT(sc.category_id) FROM story_categories sc WHERE sc.story_id = s.id) AS e,
@@ -124,7 +132,7 @@ final class AuthoringRepository
              SELECT 'co' AS k, cu.id AS a, cu.penname AS b, NULL AS c, cu.id AS d,
                      NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS n, NULL AS o, NULL AS p, NULL AS q, NULL AS l, NULL AS m, NULL AS r
              FROM coauthors c2 JOIN stories s2 ON s2.id = c2.story_id JOIN users cu ON cu.id = c2.user_id
-             WHERE s2.slug = ?" . $tags . $characters . $suggestions . "
+             WHERE s2.slug = ?" . $tags . $characters . $suggestions . $gate . "
              ORDER BY k, d",
             // TWELVE binds in text order: the 's' branch's SELECT-list admin scalar
             // first (SELECT-list binds precede WHERE binds), then the 's' WHERE
@@ -132,7 +140,8 @@ final class AuthoringRepository
             // 'tag' branch's slug, then the 'ch' branch's slug, then the 'sug'
             // branch's slug, viewer and admin probe (appended LAST).
             // Count the ?s before touching this array.
-            [$userId, $slug, $userId, $userId, $userId, $userId, $slug, $slug, $slug, $slug, $userId, $userId]);
+            [$userId, $slug, $userId, $userId, $userId, $userId, $slug, $slug, $slug, $slug, $userId, $userId,
+                ...($gate === '' ? [] : [$slug])]);
     }
 
     /** The story form's category choices: a locked category (eFiction: admins
@@ -314,7 +323,12 @@ final class AuthoringRepository
     {
         $story = $this->ownStory($slug, $userId);
         $cats = $this->categorySlugs((int) $story['id']);
-        $this->db->query('UPDATE stories SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', [date('c'), $story['id']]);
+        $this->db->begin();
+        try {
+            Gate::beforeDelete($this->db, 'story', (int) $story['id']);
+            $this->db->query('UPDATE stories SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', [date('c'), $story['id']]);
+            $this->db->commit();
+        } catch (\Throwable $e) { $this->db->rollBack(); throw $e; }
         [$seriesSlugs, $authorSlug, $challengeSlugs] = $this->purgeData((int) $story['id'], (int) $story['author_id']);
         return [$slug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs];
     }
@@ -579,7 +593,7 @@ final class AuthoringRepository
             "SELECT s.id AS story_id, s.title AS story_title, s.slug, ch.title, ch.notes_before, ch.content, ch.notes_after, ch.publish_at, ch.position,
                     ch.id AS chapter_id, ch.access_hash, ch.is_draft, ch.validated AS chapter_validated, s.is_draft AS story_draft, ch.updated_at AS saved_at,
                     CASE WHEN s.access_hash IS NOT NULL OR ch.access_hash IS NOT NULL THEN 1 ELSE 0 END AS recovery_protected,
-                    CASE WHEN s.is_draft = 1 THEN " . $this->draftStoryJson($userId) . " END AS story_json,
+                    CASE WHEN s.is_draft = 1 THEN " . $this->draftStoryJson($userId) . " END AS story_json" . Gate::column('chapter', 'ch', 'gate') . Gate::column('story', 's', 'gate_story') . ",
                     (SELECT json_group_array(json_object('position', c.position, 'title', c.title, 'words', c.word_count, 'publish_at', c.publish_at, 'draft', c.is_draft))
                      FROM (SELECT position, title, word_count, publish_at, is_draft FROM chapters WHERE story_id = s.id ORDER BY position) c) AS contents_json
              FROM stories s {$chapterJoin}
@@ -795,6 +809,10 @@ final class AuthoringRepository
         $story = $this->ownStory($slug, $userId);
         $this->db->begin();
         try {
+            if (Gate::current() !== null) {
+                $doomed = $this->db->one('SELECT id FROM chapters WHERE story_id = ? AND position = ?', [$story['id'], $position]);
+                if ($doomed !== null) Gate::beforeDelete($this->db, 'chapter', (int) $doomed['id']);
+            }
             // Bookmarks go first, inside the same transaction: a bare chapter
             // delete would strand member rows whose fold LEFT JOIN then
             // yields a null position (un-removable; bookmarkRemove cannot
@@ -843,7 +861,7 @@ final class AuthoringRepository
     public function queueRows(int $userId): array
     {
         return $this->db->all(
-            "SELECT '0gate' AS k, u.id AS a, u.penname AS b, u.role AS c, NULL AS d, NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS m, NULL AS n, NULL AS o, NULL AS p, NULL AS q
+            "SELECT '0gate' AS k, u.id AS a, u.penname AS b, u.role AS c, " . (Gate::expr('queue', 'u') === '' ? 'NULL' : '(' . Gate::expr('queue', 'u') . ')') . " AS d, NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS m, NULL AS n, NULL AS o, NULL AS p, NULL AS q
              FROM users u WHERE u.id = ? AND u.role IN ('moderator', 'admin')
              UNION ALL
              SELECT 'story', s.id, s.title, s.slug, au.penname, s.updated_at, " . self::AUTHOR_FACTS . ", substr(s.summary, 1, 600) || CASE WHEN length(s.summary) > 600 THEN '...' ELSE '' END, s.word_count, " . self::STORY_PANE . "
@@ -937,9 +955,17 @@ final class AuthoringRepository
         $story = $this->db->one('SELECT id, slug, author_id FROM stories WHERE id = ? AND deleted_at IS NULL AND validated = 0 AND is_draft = 0', [$storyId]);
         if ($story === null) return null;
         $cats = $this->categorySlugs((int) $story['id']);
-        // The conditions ride the write too: a second moderator removing the same story at the same moment changes no row, so only one caller mails the author.
-        $changed = $this->db->query('UPDATE stories SET deleted_at = ? WHERE id = ? AND validated = 0 AND is_draft = 0 AND deleted_at IS NULL', [date('c'), $story['id']])->rowCount();
-        if ($changed !== 1) return null;
+        $this->db->begin();
+        try {
+            Gate::beforeDelete($this->db, 'story', (int) $story['id']);
+            // The conditions ride the write too: a second moderator removing the same story at the same moment changes no row, so only one caller mails the author.
+            $changed = $this->db->query('UPDATE stories SET deleted_at = ? WHERE id = ? AND validated = 0 AND is_draft = 0 AND deleted_at IS NULL', [date('c'), $story['id']])->rowCount();
+            if ($changed !== 1) {
+                $this->db->rollBack();
+                return null;
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) { $this->db->rollBack(); throw $e; }
         [$seriesSlugs, $authorSlug, $challengeSlugs] = $this->purgeData((int) $story['id'], (int) $story['author_id']);
         return [(string) $story['slug'], $cats, $seriesSlugs, $authorSlug, $challengeSlugs];
     }
@@ -954,6 +980,7 @@ final class AuthoringRepository
         $cats = $this->categorySlugs((int) $ch['story_id']);
         $this->db->begin();
         try {
+            Gate::beforeDelete($this->db, 'chapter', (int) $ch['id']);
             // Same stranding guard as deleteChapter (review CRITICAL); the
             // chapter here is unvalidated so bookmarks on it should not
             // exist, but validation states can flip.

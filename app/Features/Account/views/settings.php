@@ -122,6 +122,7 @@
   </form>
   <p><a href="/account/delete"><?= \App\Lang::t('account.delete_link') ?></a></p>
   </div>
+<?= \App\Extension\Gate::slot('account') ?>
   <?php if (\App\Features::on('mute')): ?>
   <h2 class="section-label"><?= \App\Lang::t('account.muted') ?></h2>
   <?php if ($muted === []): ?><p class="empty-state"><?= \App\Lang::t('account.nobody_muted') ?></p>

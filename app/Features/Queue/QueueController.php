@@ -37,6 +37,7 @@ final class QueueController
             'navFile' => (string) $this->app->config('nav_file', ''),
             'path' => $this->request->path,
             'rows' => $rows,
+            'gateQueue' => \App\Extension\Gate::slot('queue', ['value' => $moderator['d'] ?? null]),
             'tab' => (string) ($this->request->get['tab'] ?? ''),
             'item' => (int) ($this->request->get['item'] ?? 0),
             'presets' => self::PRESETS, 'memberPresets' => self::MEMBER_PRESETS,

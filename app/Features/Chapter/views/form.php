@@ -511,3 +511,4 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
   <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
 </form>
 <?php endif; ?>
+<?= $gateEditor ?? '' ?>

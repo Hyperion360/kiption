@@ -1,0 +1,78 @@
+<?php // app/src/Extension/ChapterGate.php
+namespace App\Extension;
+
+use Kip\Database;
+
+/**
+ * The chapter_gate extension point. An installation names a class in
+ * config['chapter_gate'] to decide that some chapters are not ordinary ones;
+ * with no class named, nothing here runs and every page is unchanged.
+ *
+ * The class is built once with the config array: __construct(array $config).
+ * It must be autoloadable when the config names it.
+ *
+ * A "gated" chapter is one whose sql('chapter', ...) value is not NULL.
+ *
+ * Pages stay at one content query: a gate never queries while rendering.
+ * It hands over SQL expressions, which are folded into the page's own
+ * statement, and gets the values back in mark(), slot(), and redirect().
+ */
+interface ChapterGate
+{
+    /**
+     * A SQL expression evaluated for the row under $alias, or '' for nothing.
+     * No bound parameters and no trailing comma. It returns one scalar.
+     *
+     *   'chapter'  chapters row; NULL for an ordinary chapter
+     *   'story'    stories row
+     *   'profile'  users row on the author profile
+     *   'queue'    users row of the signed-in moderator
+     */
+    public function sql(string $slot, string $alias): string;
+
+    /**
+     * How a gated chapter shows in the story page and contents.
+     *
+     * @return array{badge: string, words: int} badge is plain text; words is
+     *         the chapter's true word count
+     */
+    public function mark(string $value): array;
+
+    /**
+     * Trusted HTML for a named place (the gate escapes its own output), or ''.
+     * The one exception is 'export_label': plain text, added to the title of a
+     * free export when the story has a gated chapter.
+     *
+     *   'story'           story page, after the chapter list      (value: story)
+     *   'profile'         author profile                          (value: profile)
+     *   'menu'            the member menu, twice per page: an <a> tile for
+     *                     place 'sheet', an <li> for place 'dropdown'  (place)
+     *   'account'         account settings
+     *   'your_stories'    the Your Stories section
+     *   'editor'          beside the chapter editor, outside its form
+     *                     (slug, position, chapterId, isDraft, csrf, value: chapter)
+     *   'story_settings'  the story edit page, outside its forms  (slug, csrf, value: story)
+     *   'queue'           the moderator queue                     (value: queue)
+     *
+     * @param array<string, mixed> $context
+     */
+    public function slot(string $name, array $context): string;
+
+    /**
+     * A local URL to send the writer to instead, or null to carry on.
+     *
+     *   'edit'         a gated chapter's editor and its update (slug, position, value: chapter)
+     *   'new_chapter'  before the New Chapter form (slug, value: story, query);
+     *                  return null once the query shows the question was answered
+     *
+     * @param array<string, mixed> $context
+     */
+    public function redirect(string $slot, array $context): ?string;
+
+    /**
+     * Runs inside the delete or removal transaction, before the change, on the
+     * same connection. $kind is 'account', 'story', or 'chapter'; $id is that
+     * row's id. Throwing aborts the whole operation.
+     */
+    public function beforeDelete(Database $db, string $kind, int $id): void;
+}

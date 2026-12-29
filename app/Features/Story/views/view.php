@@ -205,12 +205,13 @@
       <li class="<?= $cur ? 'is-current' : ($isRead ? 'is-read' : '') ?>">
         <a href="/story/read/<?= $this->e($story['slug']) ?>/<?= $pos ?>"<?= $cur ? ' aria-current="page"' : '' ?>>
           <span class="ch-num"><?= \App\Features\Reader\Roman::numeral($pos) ?></span>
-          <span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?><?php if ($cur): ?><span class="ch-here"><?= \App\Lang::t('story.you_are_here', ['pct' => $readPct]) ?></span><?php endif; ?></span>
+          <span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?><?php if ($cur): ?><span class="ch-here"><?= \App\Lang::t('story.you_are_here', ['pct' => $readPct]) ?></span><?php endif; ?><?php if (isset($c['gate'])): ?> <span class="badge"><?= $this->e($c['gate']['badge']) ?></span><?php endif; ?></span>
           <span class="ch-meta"><?php if ($isRead): ?><?= \App\Lang::t('story.read_label') ?><?php else: ?><?= number_format((int) $c['word_count']) ?><?php endif; ?></span>
         </a></li>
       <?php endforeach; ?>
     </ol>
   </section>
+<?= \App\Extension\Gate::slot('story', ['value' => $story['gate_story'] ?? null, 'slug' => $story['slug'], 'csrf' => $csrf ?? null]) ?>
   <?php if (!empty($csrf) && ($viewerRole ?? '') === 'admin'): ?>
   <section class="owner-tools form-card" aria-labelledby="owner-tools">
     <p class="form-card-title" id="owner-tools"><?= \App\Lang::t('story.owner_tools') ?></p>

@@ -170,6 +170,7 @@ final class AccountSecurity
         if ($this->isLastAdmin($userId)) return 'account.err_last_admin';
         $this->db->begin();
         try {
+            \App\Extension\Gate::beforeDelete($this->db, 'account', $userId);
             if ($keepStories) {
                 $anon = $this->anonymousId();
                 $this->db->query('UPDATE stories SET author_id = ? WHERE author_id = ?', [$anon, $userId]);

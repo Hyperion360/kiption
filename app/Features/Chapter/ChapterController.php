@@ -2,6 +2,7 @@
 namespace App\Features\Chapter;
 use Kip\{App, Database, Http\Request, Http\Response, Session, View};
 use Kip\Routing\{Auth as AuthAttr, Post};
+use App\Extension\Gate;
 use App\Repositories\AuthoringRepository;
 
 final class ChapterController
@@ -21,12 +22,17 @@ final class ChapterController
     public function new(string $slug): Response|string
     {
         if (\App\Posting::paused($this->db, $this->uid())) return \App\Posting::stopPage($this->view, $this->request, $this->app);
+        if (Gate::current() !== null && ($row = $this->formRow($slug, null)) !== null) {
+            $to = Gate::redirect('new_chapter', ['slug' => $slug, 'value' => $row['gate_story'] ?? null, 'query' => $this->request->get]);
+            if ($to !== null) return Response::redirect($to);
+        }
         return $this->form($slug, null, null);
     }
 
     #[AuthAttr]
     public function edit(string $slug, int $position): Response|string
     {
+        if (($to = $this->gatedEditUrl($slug, $position)) !== null) return Response::redirect($to);
         return $this->form($slug, $position, null);
     }
 
@@ -97,6 +103,8 @@ final class ChapterController
     public function update(string $slug, int $position): Response|string
     {
         if ($this->formRow($slug, $position) === null) return $this->notFound();
+        // A gated chapter is not written here, whoever posts to it.
+        if (($to = $this->gatedEditUrl($slug, $position)) !== null) return $this->saved($to);
         [$title, $content, $before, $after, $rawPublishAt] = $this->chapterInput();
         if (($replay = $this->replay('update', $slug, $position)) !== null) return $replay;
         $answers = null;
@@ -349,6 +357,13 @@ final class ChapterController
         return \App\ChapterChecks::imageError($this->db, $this->uid(), $stored, $submitted);
     }
 
+    /** Where a gated chapter is edited instead, or null for the normal editor. */
+    private function gatedEditUrl(string $slug, int $position): ?string
+    {
+        $value = $this->formRow($slug, $position)['gate'] ?? null;
+        return $value === null ? null : Gate::redirect('edit', ['slug' => $slug, 'position' => $position, 'value' => (string) $value]);
+    }
+
     private function formRow(string $slug, ?int $position): ?array
     {
         $key = $slug . ':' . ($position === null ? 'new' : (string) $position);
@@ -413,6 +428,10 @@ final class ChapterController
             $extra += ['mode' => 'draft-story', 'openRow' => $this->openRow, 'focusField' => $this->focusField, 'moreOpen' => $this->openRow === 'more',
                 'suggestRefused' => is_array($lines) ? $lines : []];
             if ($error !== null) $vars['story']['story_title'] = trim((string) ($this->request->post['story_title'] ?? ''));
+        }
+        if ($position !== null && Gate::current() !== null) {
+            $extra['gateEditor'] = Gate::slot('editor', ['slug' => $slug, 'position' => $position, 'chapterId' => (int) $baseRow['chapter_id'],
+                'isDraft' => (int) ($baseRow['is_draft'] ?? 0) === 1, 'csrf' => $this->session->csrfToken(), 'value' => $baseRow['gate'] ?? null]);
         }
         $html = $this->view->render('chapter/form', $vars + $extra);
         return $error === null ? $html : new Response($html, $status, $headers);

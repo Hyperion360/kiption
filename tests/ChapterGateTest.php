@@ -1,0 +1,321 @@
+<?php // tests/ChapterGateTest.php
+namespace App\Tests;
+
+use App\Extension\Gate;
+use App\Repositories\AuthoringRepository;
+use App\Tests\Support\FakeGate;
+use Kip\App;
+use Kip\Database;
+use Kip\Http\Request;
+use Kip\Testing\TestClient;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Large;
+use PHPUnit\Framework\TestCase;
+
+/** The chapter_gate extension point: off by default, fail-closed when named. */
+#[Large]
+final class ChapterGateTest extends TestCase
+{
+    private const SECOND = 'quillsecondbody';
+    private string $path = '';
+    private Database $db;
+    private int $storyId = 0;
+
+    protected function setUp(): void
+    {
+        $this->path = \App\Tests\Support\SchemaTemplate::seededPath('kiption-gate-');
+        $this->db = new Database('sqlite:' . $this->path);
+        (new \Kip\Migrations\Migrator($this->db, \App\Tests\Support\AppLayout::migrations()))->migrate();
+        $this->db->query('INSERT INTO stories (title, slug, summary, author_id, rating_id, validated, word_count) VALUES (?, ?, ?, 1, (SELECT id FROM ratings LIMIT 1), 1, 9)', ['Gated Fixture', 'gx', 's.']);
+        $this->storyId = (int) $this->db->lastInsertId();
+        foreach ([[1, 'One'], [2, 'Early Two'], [3, 'Early Three']] as [$pos, $title]) {
+            $this->db->query('INSERT INTO chapters (story_id, position, title, content, validated, word_count) VALUES (?, ?, ?, ?, 1, 3)',
+                [$this->storyId, $pos, $title, $pos === 2 ? self::SECOND . ' teaser here.' : 'Some words here.']);
+        }
+        \App\Settings::apply($this->config());
+        \App\Features::init($this->db, []);
+        FakeGate::reset();
+        Gate::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        Gate::reset();
+        FakeGate::reset();
+        \App\Features::reset();
+        unset($this->db);
+        @unlink($this->path); @unlink($this->path . '-wal'); @unlink($this->path . '-shm');
+    }
+
+    private function config(): array
+    {
+        return [
+            'app_dir' => dirname(__DIR__) . '/app',
+            'env' => 'prod',
+            'views' => dirname(__DIR__) . '/app/views',
+            'db' => ['dsn' => 'sqlite:' . $this->path],
+            'log_db' => ['dsn' => 'sqlite::memory:'],
+            'mail' => ['transport' => 'log', 'log_path' => sys_get_temp_dir() . '/kiption-gate-test.log', 'from' => 'noreply@kiption.test'],
+            'uploads' => ['dir' => sys_get_temp_dir() . '/kiption-gate-upl'],
+        ];
+    }
+
+    private function on(): void
+    {
+        Gate::init(['chapter_gate' => FakeGate::class]);
+    }
+
+    private function client(int $uid = 0): TestClient
+    {
+        $c = new TestClient(new App($this->config()));
+        if ($uid !== 0) $c->actingAs($uid);
+        return $c;
+    }
+
+    private function post(string $path, array $data = []): object
+    {
+        $c = $this->client(1);
+        return $c->post($path, $data + ['_token' => $c->csrfToken()]);
+    }
+
+    private function chapterId(int $pos): int
+    {
+        return (int) $this->db->one('SELECT id FROM chapters WHERE story_id = ? AND position = ?', [$this->storyId, $pos])['id'];
+    }
+
+    // ── Loading ────────────────────────────────────────────────────────
+
+    public function test_no_gate_is_the_default(): void
+    {
+        $config = require dirname(__DIR__) . '/config.php';
+        $this->assertArrayHasKey('chapter_gate', $config);
+        $this->assertNull($config['chapter_gate']);
+        Gate::init($config);
+        $this->assertNull(Gate::current());
+    }
+
+    public static function brokenGates(): array
+    {
+        return ['missing class' => ['App\\Nope\\MissingGate'], 'wrong interface' => [\stdClass::class], 'not a string' => [true]];
+    }
+
+    #[DataProvider('brokenGates')]
+    public function test_a_named_gate_that_cannot_load_refuses_to_boot(mixed $class): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('chapter_gate');
+        Gate::init(['chapter_gate' => $class]);
+    }
+
+    public static function entryPoints(): array
+    {
+        return ['front controller' => ['public/index.php', ''], 'bin/kip' => ['bin/kip', 'help']];
+    }
+
+    #[DataProvider('entryPoints')]
+    public function test_entry_points_refuse_to_boot_on_a_broken_gate(string $script, string $args): void
+    {
+        $env = 'KIP_CHAPTER_GATE=' . escapeshellarg('App\\Nope\\MissingGate') . ' KIP_DB_DSN=' . escapeshellarg('sqlite:' . $this->path)
+            . ' KIP_CACHE_DB_DSN=' . escapeshellarg('sqlite::memory:')
+            . ' KIP_STATIC_CACHE_DIR=' . escapeshellarg($this->path . '-static');
+        exec($env . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/' . $script) . ' ' . $args . ' 2>&1', $out, $code);
+        $this->assertNotSame(0, $code, implode("\n", $out));
+        $this->assertStringContainsString('chapter_gate', implode("\n", $out));
+    }
+
+    public function test_the_static_builder_refuses_a_broken_gate(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('chapter_gate');
+        \App\StaticCache\Builder::build($this->config() + ['chapter_gate' => 'App\\Nope\\MissingGate'], $this->path . '-static', );
+    }
+
+    // ── Reading ────────────────────────────────────────────────────────
+
+    public function test_a_gate_that_adds_nothing_leaves_pages_byte_for_byte(): void
+    {
+        $paths = ['/story/view/gx', '/story/read/gx/1', '/story/read/gx/2', '/story/download/gx/html'];
+        $plain = array_map(fn (string $p): string => $this->client()->get($p)->body, $paths);
+        Gate::init(['chapter_gate' => \App\Tests\Support\SilentGate::class]);
+        foreach ($paths as $i => $p) {
+            $this->assertSame($plain[$i], $this->client()->get($p)->body, $p);
+        }
+    }
+
+    public function test_story_page_shows_the_badge_true_word_counts_and_panel(): void
+    {
+        $this->on();
+        $body = $this->client()->get('/story/view/gx')->body;
+        $this->assertStringContainsString('GATEBADGE &lt;tag:' . $this->chapterId(2) . '&gt;', $body);
+        $this->assertStringContainsString('4,321', $body);
+        $this->assertStringContainsString('8,645', $body, 'the story total carries the true counts (9 - 6 + 2 x 4321)');
+        $this->assertStringContainsString('<span data-gate="story">story:gx</span>', $body);
+    }
+
+    public function test_the_reader_stops_infinite_scroll_before_a_gated_chapter(): void
+    {
+        $plain = $this->client()->get('/story/read/gx/1')->body;
+        $this->assertStringContainsString('data-next-url="/story/fragment/gx/2"', $plain);
+        $this->on();
+        foreach (['/story/read/gx/1', '/story/read/gx/2', '/story/fragment/gx/2'] as $p) {
+            $body = $this->client(1)->get($p)->body;
+            $this->assertStringNotContainsString('data-next-url="/', $body, $p);
+        }
+        $first = $this->client()->get('/story/read/gx/1')->body;
+        $this->assertStringContainsString('href="/story/read/gx/2"', $first, 'the ordinary next link stays');
+        $this->assertStringContainsString('GATEBADGE', $first, 'the contents sheet carries the badge');
+    }
+
+    public function test_gated_teasers_stay_out_of_reading_history(): void
+    {
+        $this->on();
+        $count = fn (): int => (int) $this->db->one('SELECT COUNT(*) c FROM reading_history WHERE user_id = 1')['c'];
+        $body = $this->client(1)->get('/story/read/gx/2')->body;
+        $this->assertStringNotContainsString('data-progress-url', $body);
+        $this->assertSame(0, $count());
+        $res = $this->post('/reader/progress/gx/2', ['para' => '1']);
+        $this->assertSame(204, $res->status);
+        $this->assertSame(0, $count());
+        $this->client(1)->get('/story/read/gx/1');
+        $this->assertSame(1, $count(), 'ordinary chapters still record');
+    }
+
+    public function test_the_free_export_takes_the_label_only_when_something_is_gated(): void
+    {
+        $this->on();
+        $this->assertStringContainsString('GATEFREE', $this->client()->get('/story/download/gx/html')->body);
+        $this->db->query("UPDATE chapters SET title = 'Plain' WHERE story_id = ?", [$this->storyId]);
+        $this->assertStringNotContainsString('GATEFREE', $this->client()->get('/story/download/gx/html')->body);
+    }
+
+    // ── Writing ────────────────────────────────────────────────────────
+
+    public function test_a_gated_chapter_edits_somewhere_else(): void
+    {
+        $this->on();
+        $to = '/gate/edit?v=' . rawurlencode('tag:' . $this->chapterId(2));
+        $res = $this->client(1)->get('/chapter/edit/gx/2');
+        $this->assertSame(302, $res->status);
+        $this->assertSame($to, $res->headers['Location']);
+        $res = $this->post('/chapter/update/gx/2', ['title' => 'Early Two', 'content' => 'Overwritten.', 'base_revision' => str_repeat('a', 64)]);
+        $this->assertSame(302, $res->status);
+        $this->assertSame($to, $res->headers['Location']);
+        $this->assertStringContainsString(self::SECOND, (string) $this->db->one('SELECT content FROM chapters WHERE id = ?', [$this->chapterId(2)])['content']);
+        $this->assertSame(200, $this->client(1)->get('/chapter/edit/gx/1')->status);
+    }
+
+    public function test_editor_story_settings_and_new_chapter_entry_points(): void
+    {
+        $this->on();
+        $editor = $this->client(1)->get('/chapter/edit/gx/1')->body;
+        $this->assertStringContainsString('<span data-gate="editor"></span>', $editor);
+        $this->assertSame('gx', FakeGate::$seen['editor']['slug']);
+        $this->assertSame(1, FakeGate::$seen['editor']['position']);
+        $this->assertSame($this->chapterId(1), FakeGate::$seen['editor']['chapterId']);
+        $this->assertNotSame('', FakeGate::$seen['editor']['csrf']);
+        $this->assertStringContainsString('<span data-gate="story_settings">story:gx</span>', $this->client(1)->get('/story/edit/gx')->body);
+        $res = $this->client(1)->get('/chapter/new/gx');
+        $this->assertSame('/gate/new/gx', $res->headers['Location'] ?? null);
+        $this->assertSame('story:gx', FakeGate::$seen['redirect_new_chapter']['value']);
+        $this->assertSame(200, $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->status);
+    }
+
+    public function test_menu_account_your_stories_profile_and_queue_slots(): void
+    {
+        $this->on();
+        $slug = (string) $this->db->one('SELECT profile_slug FROM users WHERE id = 1')['profile_slug'];
+        $account = $this->client(1)->get('/account')->body;
+        $this->assertStringContainsString('data-gate="menu"', $account);
+        $this->assertStringContainsString('data-gate="your_stories"', $account);
+        $this->assertStringContainsString('data-gate="account"', $this->client(1)->get('/account/settings')->body);
+        $profile = $this->client()->get('/user/view/' . rawurlencode($slug))->body;
+        $this->assertStringContainsString('<span data-gate="profile">profile:1</span>', $profile);
+        $this->assertStringNotContainsString('data-gate="menu"', $profile, 'no member slot on a guest page');
+        $this->db->query("UPDATE users SET role = 'admin' WHERE id = 1");
+        $this->assertStringContainsString('<span data-gate="queue">queue:2</span>', $this->client(1)->get('/queue')->body);
+    }
+
+    public static function budgetPages(): array
+    {
+        return [['/story/view/gx', 0], ['/story/read/gx/1', 0], ['/story/read/gx/1', 1], ['/story/read/gx/2', 1],
+            ['/chapter/edit/gx/1', 1], ['/story/edit/gx', 1], ['/queue', 1], ['/user/view/{me}', 0]];
+    }
+
+    #[DataProvider('budgetPages')]
+    public function test_one_content_query_with_the_gate(string $path, int $uid): void
+    {
+        $this->db->query("UPDATE users SET role = 'admin' WHERE id = 1");
+        $path = str_replace('{me}', rawurlencode((string) $this->db->one('SELECT profile_slug FROM users WHERE id = 1')['profile_slug']), $path);
+        $count = function () use ($path, $uid): int {
+            $c = $this->client($uid);
+            $db = (new \ReflectionProperty(TestClient::class, 'app'))->getValue($c)->container->make(Database::class);
+            $n = 0;
+            \App\Tests\Support\QueryTap::on($db, function () use (&$n): void { $n++; });
+            $this->assertSame(200, $c->get($path)->status, $path);
+            \App\Tests\Support\QueryTap::off($db);
+            return $n;
+        };
+        $plain = $count();
+        $this->on();
+        // Never more statements; a gated teaser drops the progress write.
+        $this->assertLessThanOrEqual($plain, $count(), $path);
+    }
+
+    // ── Deleting ───────────────────────────────────────────────────────
+
+    public function test_delete_hooks_run_for_chapters_stories_and_accounts(): void
+    {
+        $this->on();
+        $repo = new AuthoringRepository($this->db);
+        [$one, $two, $three] = [$this->chapterId(1), $this->chapterId(2), $this->chapterId(3)];
+        $repo->deleteChapter('gx', 3, 1);
+        $this->db->query('UPDATE chapters SET validated = 0 WHERE id = ?', [$two]); // only a queued chapter can be rejected
+        $repo->removeChapter($two);
+        $repo->deleteStory('gx', 1);
+        $this->db->query('UPDATE stories SET deleted_at = NULL, validated = 0 WHERE id = ?', [$this->storyId]);
+        $repo->removeStory($this->storyId);
+        $this->assertSame([['chapter', $three], ['chapter', $two], ['story', $this->storyId], ['story', $this->storyId]], FakeGate::$deleted);
+    }
+
+    public function test_delete_hooks_run_on_account_removal_and_report_takedown(): void
+    {
+        $this->on();
+        $this->db->query("UPDATE users SET role = 'admin', is_admin = 1 WHERE id = 1");
+        $uid = [];
+        foreach (['leaver', 'removed'] as $name) {
+            $this->db->query('INSERT INTO users (email, password_hash, penname, profile_slug, email_verified_at, approved_at) VALUES (?, ?, ?, ?, ?, ?)',
+                [$name . '@example.test', password_hash('pw-123456789', PASSWORD_DEFAULT), $name, $name, date('c'), date('c')]);
+            $uid[$name] = (int) $this->db->lastInsertId();
+        }
+        $this->db->query('INSERT INTO reports (reporter_id, story_id, reason) VALUES (?, ?, ?)', [$uid['leaver'], $this->storyId, 'Spam']);
+        $report = (int) $this->db->lastInsertId();
+        $c = $this->client($uid['leaver']);
+        $fixture = 'pw-123456789';
+        $c->post('/account/destroy', ['stories' => 'keep', 'current_password' => $fixture, '_token' => $c->csrfToken()]);
+        $this->assertSame(302, $this->post('/adminmembers/destroy/' . $uid['removed'], ['stories' => 'remove'])->status);
+        $this->assertSame(302, $this->post('/report/takedown/' . $report, ['reason' => 'x'])->status);
+        $this->assertSame([['account', $uid['leaver']], ['account', $uid['removed']], ['story', $this->storyId]], FakeGate::$deleted);
+    }
+
+    public function test_a_refusing_gate_keeps_everything(): void
+    {
+        $this->on();
+        FakeGate::$refuseDelete = true;
+        $this->db->query('UPDATE chapters SET validated = 0 WHERE id = ?', [$this->chapterId(2)]);
+        $repo = new AuthoringRepository($this->db);
+        foreach ([fn () => $repo->deleteChapter('gx', 3, 1), fn () => $repo->removeChapter($this->chapterId(2)), fn () => $repo->deleteStory('gx', 1),
+            function () use ($repo): void {
+                $this->db->query('UPDATE stories SET validated = 0 WHERE id = ?', [$this->storyId]);
+                $repo->removeStory($this->storyId);
+            }] as $delete) {
+            try {
+                $delete();
+                $this->fail('the refusal must surface');
+            } catch (\RuntimeException $e) {
+                $this->assertSame('gate refuses this delete', $e->getMessage());
+            }
+        }
+        $this->assertSame(3, (int) $this->db->one('SELECT COUNT(*) c FROM chapters WHERE story_id = ?', [$this->storyId])['c']);
+        $this->assertNull($this->db->one('SELECT deleted_at FROM stories WHERE id = ?', [$this->storyId])['deleted_at']);
+    }
+}

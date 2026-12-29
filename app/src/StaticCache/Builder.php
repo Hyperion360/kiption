@@ -1,5 +1,6 @@
 <?php // app/src/StaticCache/Builder.php
 namespace App\StaticCache;
+use App\Extension\Gate;
 use App\Features;
 use App\Seo\Sitemap;
 use Kip\App;
@@ -17,9 +18,13 @@ final class Builder
         // state; the finally-reset leaves Features exactly as it was found
         // (uninit fail-open), so callers and later suites see no bleed.
         Features::init($db, $config['features'] ?? []);
+        $gate = Gate::current();
         try {
+            // A config that names a gate loads it; one without the key keeps the caller's.
+            if (array_key_exists('chapter_gate', $config)) Gate::init($config);
             return self::enumerate($config, $cacheDir, $db);
         } finally {
+            Gate::restore($gate);
             Features::reset();
         }
     }

@@ -70,6 +70,9 @@ return [
     'features' => ['news' => true, 'comments' => true, 'contact' => true, 'stats' => true, 'lists' => true, 'search' => true, 'toplists' => true, 'exports' => true, 'feeds' => true, 'directory' => true, 'digest' => true, 'analytics' => true, 'challenges' => true, 'releases' => true, 'roundrobin' => true, 'pms' => true, 'mute' => true, 'wrangling' => true, 'peruserlang' => true, 'perusertheme' => true], // flag deploy defaults; feature_flags DB rows are the runtime surface
     'maintenance' => is_file($dataDir . '/maintenance.lock') || (bool) getenv('KIP_MAINTENANCE'), // the committed-import marker lives with the data, shared across releases
     'maintenance_allow' => [],
+    // Optional class implementing App\Extension\ChapterGate. Unset: no chapter is
+    // treated differently. A named class that cannot load stops the boot.
+    'chapter_gate' => getenv('KIP_CHAPTER_GATE') ?: null,
     'static_cache' => ['enabled' => true, 'dir' => getenv('KIP_STATIC_CACHE_DIR') ?: $publicDir . '/cache'], // KIP_STATIC_CACHE_DIR: tests/imports point pages:build at a throwaway dir
     'public_dir' => $publicDir, // web-served root: sitemap/robots regeneration target (never derived from the cache dir, env-free like app_dir)
     'nav_file' => getenv('KIP_NAV_FILE') ?: $dataDir . '/nav.json', // KIP_NAV_FILE: tests/imports point the nav artifact at a throwaway path
