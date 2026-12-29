@@ -158,3 +158,10 @@ To test by hand:
   they finish a sentence.
 - Known and deliberate: email subjects stay in sentence case. A site-text
   override saved before this change keeps its old casing until reset.
+
+## Kiption Cloud migration wording (2026-12-29)
+
+`README.md` now says Kiption Cloud starts at $9 a month and that yearly
+plans include the eFiction migration, matching the live pricing page. It
+replaces "paid tiers". Wording only. The full suite was not run to the end
+for this change: it was stopped after about two hours.

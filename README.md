@@ -55,8 +55,8 @@ writable storage where SQLite WAL works, private files outside the web
 root, HTTPS, cron, and working mail; see docs/hosting-matrix.md for the
 full matrix, the measured browser-upgrade boundary, and the unsupported
 list. If you would rather not run a server at all, Kiption Cloud hosts
-archives for you, including eFiction migration on paid tiers; see
-https://cloud.kiption.com.
+archives for you from $9 a month, and yearly plans include eFiction
+migration; see https://cloud.kiption.com.
 
 The app ships no content policy: what an archive accepts is the operator's
 call, and the seeded content-policy page is theirs to edit. The hosted
@@ -1044,8 +1044,8 @@ rows; there is no per-reader data to show because none is collected.
 Old host first: if your host cannot run the exporter (it needs PHP 8.0+)
 or the archive sits on hosting you are leaving anyway, do not modernize
 the host — [Kiption Cloud](https://cloud.kiption.com) hosts the archive
-and performs the eFiction migration on its paid tiers (a database dump
-plus your story files is all it needs), and individual writers who just
+and yearly plans include the eFiction migration (a database dump plus
+your story files is all it needs). Individual writers who just
 want a home for their fic can post free at
 [kiption.com](https://kiption.com).
 
