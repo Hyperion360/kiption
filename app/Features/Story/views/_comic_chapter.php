@@ -19,6 +19,8 @@
      foreach ($episode['items'] as $item) $items[] = $item;
      if (($chapter['notes_after'] ?? '') !== '') $items[] = ['id' => 'e' . (int) $position . 'na', 'html' => \App\Markdown::render($chapter['notes_after']), 'class' => 'chapter-meta'];
      $end = 'e' . (int) $position . 'end';
+     // Pages View opens the next episode at its first slide, a note before page one included, not where it was left.
+     $nextRead = $next === null ? '' : $base . (int) $next . ($paged ? '#e' . (int) $next : '');
      $page = function (array $p): string {
          if ($p['missing']) return '<span class="comic-missing">' . $this->e(\App\Lang::t('comic.missing')) . '</span>';
          return '<img src="' . $this->e($p['src']) . '" alt="' . $this->e($p['alt']) . '"'
@@ -53,7 +55,7 @@
     </div>
     <?php if ($next !== null): $nextTitle = trim((string) ($titles[(int) $next] ?? '')); ?>
     <div class="next-chapter">
-      <a href="<?= $this->e($base . (int) $next . ($paged ? '#e' . (int) $next . 'p1' : '')) ?>">
+      <a href="<?= $this->e($nextRead) ?>">
         <span class="ch-kicker"><?= $this->e(\App\Lang::t('comic.episode', ['n' => (int) $next])) ?><?php if ($nextTitle !== ''): ?><span class="visually-hidden">.</span><?php endif; ?></span>
         <?php if ($nextTitle !== ''): ?><span class="next-title"><?= $this->e($nextTitle) ?></span><?php endif; ?>
       </a>
@@ -62,7 +64,7 @@
   </div>
 <?php $chapterEnd = (string) ob_get_clean(); ?>
 <div class="chapter-unit" data-read-url="<?= $this->e($unitRead) ?>"<?= $nextAttr ?>>
-  <article class="h-entry" data-episode="<?= (int) $position ?>" data-p-start="<?= (int) $pct_start ?>" data-p-end="<?= (int) $pct_end ?>"<?= $nextAttr ?>>
+  <article class="h-entry" id="e<?= (int) $position ?>" data-episode="<?= (int) $position ?>" data-p-start="<?= (int) $pct_start ?>" data-p-end="<?= (int) $pct_end ?>"<?= $nextAttr ?>>
     <?= $header ?>
     <h1 class="p-name visually-hidden"><?= $this->e($line) ?></h1>
     <?php if ($paged): ?>

@@ -136,7 +136,8 @@ final class ComicTest extends TaxonomyCase
             $this->assertSame('#e1end', $x->evaluate('string(//section[@id="e1p3"]//a[normalize-space()="Next"]/@href)'));
             $this->assertSame('/story/read/salt/1?view=scroll#e1p2', $x->evaluate('string(//section[@id="e1p2"]//a[contains(@class,"comic-num")]/@href)'));
             $this->assertStringNotContainsString('/story/fragment/', $r->body);
-            $this->assertSame('/story/read/salt/2#e2p1', $x->evaluate('string(//section[@id="e1end"]//div[@class="next-chapter"]/a/@href)'));
+            $this->assertSame('e1', $x->evaluate('string(//article[contains(@class,"h-entry")]/@id)'), 'the anchor an episode link lands on');
+            $this->assertSame('/story/read/salt/2#e2', $x->evaluate('string(//section[@id="e1end"]//div[@class="next-chapter"]/a/@href)'));
         }
     }
 
