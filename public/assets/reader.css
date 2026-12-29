@@ -244,6 +244,8 @@ kbd {
 }
 .prose p { margin: 0; }
 html:not([data-paragraphs="spaced"]) .prose p + p { text-indent: 1.4em; }
+/* an indent would push a full-width image past the column */
+html:not([data-paragraphs="spaced"]) .prose p + p:has(> img:first-child) { text-indent: 0; }
 html[data-paragraphs="spaced"] .prose p { margin-block-end: 1em; }
 /* Chapter prose is the reader's own: .e-content on the chapter page and
    section.prose on the whole work. Every other markdown body (a review, a
