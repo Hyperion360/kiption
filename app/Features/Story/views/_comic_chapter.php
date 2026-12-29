@@ -85,7 +85,7 @@
       <?php endforeach; ?>
       <section class="comic-slide comic-last" id="<?= $end ?>" aria-label="<?= $this->e(\App\Lang::t('comic.end_slide')) ?>">
         <?= $chapterEnd ?>
-        <?php if ($items !== []): ?><nav class="comic-turn" aria-label="<?= $this->e(\App\Lang::t('comic.end_slide')) ?>"><a href="#<?= $items[count($items) - 1]['id'] ?>"><?= \App\Lang::t('common.previous') ?></a><span></span><span></span></nav><?php endif; ?>
+        <?php if ($items !== []): ?><nav class="comic-turn" aria-label="<?= $this->e(\App\Lang::t('comic.end_slide')) ?>"><a href="#<?= $items[count($items) - 1]['id'] ?>"><?= \App\Lang::t('common.previous') ?></a><span></span><?php if ($next !== null): ?><a href="<?= $this->e($nextRead) ?>"><?= \App\Lang::t('common.next') ?></a><?php else: ?><span></span><?php endif; ?></nav><?php endif; ?>
       </section>
     </div>
     <?php else: ?>
