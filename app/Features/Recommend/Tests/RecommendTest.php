@@ -186,4 +186,30 @@ final class RecommendTest extends TestCase
         $this->assertSame(404, $this->client($this->memberId)->postWithToken('/recommend/add/no-such-story')->status);
         $this->assertSame(404, $this->client($this->memberId)->postWithToken('/recommend/remove/no-such-story')->status);
     }
+
+    public function test_profile_leaves_out_recommendations_visitors_cannot_open(): void
+    {
+        $slugs = ['draft' => 'validated = 0, is_draft = 1', 'waiting' => 'validated = 0',
+            'gone' => "deleted_at = '2026-01-01T00:00:00Z'", 'members' => 'is_restricted = 1'];
+        foreach ($slugs as $slug => $state) {
+            $this->db->query("INSERT INTO stories (title, slug, summary, author_id, rating_id, validated)
+                VALUES (?, ?, '', ?, (SELECT MIN(id) FROM ratings), 1)", ["Hidden {$slug} title", "hidden-{$slug}", $this->authorId]);
+            $id = (int) $this->db->lastInsertId();
+            $this->db->query("UPDATE stories SET {$state} WHERE id = ?", [$id]);
+            $this->db->query('INSERT INTO recommendations (user_id, story_id, note) VALUES (?, ?, ?)', [$this->memberId, $id, "note on {$slug}"]);
+        }
+        $body = (string) $this->client(0)->get('/user/view/betafriend')->body;
+        foreach (array_keys($slugs) as $slug) {
+            $this->assertStringNotContainsString("Hidden {$slug} title", $body);
+            $this->assertStringNotContainsString("note on {$slug}", $body);
+        }
+    }
+
+    public function test_a_title_cannot_add_a_row_to_the_recommendation_list(): void
+    {
+        $this->db->query("UPDATE stories SET title = ? WHERE slug = 'the-rabbit-hole'", ['Real~~999|Forged row|forged-slug|y~~1']);
+        $this->db->query("INSERT INTO recommendations (user_id, story_id, note) VALUES (?, (SELECT id FROM stories WHERE slug = 'the-rabbit-hole'), '')", [$this->memberId]);
+        $body = (string) $this->client(0)->get('/user/view/betafriend')->body;
+        $this->assertStringNotContainsString('href="/story/view/forged-slug"', $body);
+    }
 }
