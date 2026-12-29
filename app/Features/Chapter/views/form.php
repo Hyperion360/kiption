@@ -84,7 +84,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
   data-writer-check-url="<?= $this->e($writerCheckUrl) ?>"
   data-writer-saved="<?= $saved ? '1' : '0' ?>"
   data-writer-rejected="<?= $failed ? '1' : '0' ?>" method="post" action="<?= $newStory ? '/story/create' : ($isNew
-    ? '/chapter/create/' . $this->e($slug)
+    ? '/chapter/create/' . $this->e($slug . ($newQuery ?? ''))
     : '/chapter/update/' . $this->e($slug) . '/' . (int) $position) ?>">
   <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
 <?php if (!$isNew): ?>
@@ -162,7 +162,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
     <div class="ed-main">
       <div class="ed-col" data-ed-col<?= ($conflict ?? false) ? ' data-ed-conflicted' : '' ?>>
 <?php if ($failed && !($conflict ?? false)): ?>
-        <div class="ed-banner ed-banner-error" role="alert"><span class="ed-banner-mark" aria-hidden="true"></span><div class="ed-banner-body"><strong class="ed-banner-title"><?= $this->e($t($newStory ? 'ed.error_title_story' : 'ed.error_title')) ?></strong><p><?= $this->e($error) ?><?php if ($focusField !== ''): ?> <a class="nojs-only" href="#<?= $this->e($focusField) ?>"><?= $this->e($t('ed.go_to_field')) ?></a><?php endif; ?></p><div class="ed-banner-actions js-only"><?php if ($error === $t('chapter.publish_invalid')): ?><button type="button" class="ed-btn-sm ed-btn-dark" data-ed-act="fix-schedule"><?= $this->e($t('ed.fix_schedule')) ?></button><?php endif; ?><button type="button" class="ed-btn-sm" data-ed-dismiss><?= $this->e($t('ed.dismiss')) ?></button></div></div></div>
+        <div class="ed-banner ed-banner-error" role="alert"><span class="ed-banner-mark" aria-hidden="true"></span><div class="ed-banner-body"><strong class="ed-banner-title"><?= $this->e($t($newStory ? 'ed.error_title_story' : 'ed.error_title')) ?></strong><p><?= $this->e($error) ?><?php if (($gateUrl ?? '') !== ''): ?> <a href="<?= $this->e($gateUrl) ?>" target="_blank" rel="noopener"><?= $this->e($t('chapter.gate_open')) ?></a><?php endif; ?><?php if ($focusField !== ''): ?> <a class="nojs-only" href="#<?= $this->e($focusField) ?>"><?= $this->e($t('ed.go_to_field')) ?></a><?php endif; ?></p><div class="ed-banner-actions js-only"><?php if ($error === $t('chapter.publish_invalid')): ?><button type="button" class="ed-btn-sm ed-btn-dark" data-ed-act="fix-schedule"><?= $this->e($t('ed.fix_schedule')) ?></button><?php endif; ?><button type="button" class="ed-btn-sm" data-ed-dismiss><?= $this->e($t('ed.dismiss')) ?></button></div></div></div>
 <?php endif; ?>
 <?php if ($saved): ?>
         <div class="ed-banner ed-banner-notice" role="status"><span class="ed-banner-mark" aria-hidden="true"></span><div class="ed-banner-body"><p><?= $this->e($notice) ?></p></div></div>

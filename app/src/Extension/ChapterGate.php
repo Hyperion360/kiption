@@ -62,8 +62,11 @@ interface ChapterGate
      * A local URL to send the writer to instead, or null to carry on.
      *
      *   'edit'         a gated chapter's editor and its update (slug, position, value: chapter)
-     *   'new_chapter'  before the New Chapter form (slug, value: story, query);
-     *                  return null once the query shows the question was answered
+     *   'new_chapter'  before the New Chapter form and before its save (slug,
+     *                  value: story, query); return null once the query shows the
+     *                  question was answered. The form posts with the query it
+     *                  was opened with. A refused save keeps the writer's text
+     *                  and links to the URL instead of redirecting.
      *
      * @param array<string, mixed> $context
      */

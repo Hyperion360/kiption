@@ -220,6 +220,104 @@ final class ChapterGateTest extends TestCase
         $this->assertSame(200, $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->status);
     }
 
+    private function chapterCount(): int
+    {
+        return (int) $this->db->one('SELECT COUNT(*) c FROM chapters WHERE story_id = ?', [$this->storyId])['c'];
+    }
+
+    /** A create post to the address the answered New Chapter form submits to. */
+    private function answeredCreate(array $data): object
+    {
+        $c = $this->client(1);
+        return $c->request('POST', '/chapter/create/gx', ['answered' => '1'], $data + ['_token' => $c->csrfToken()]);
+    }
+
+    public static function unansweredSaves(): array
+    {
+        return ['publish' => [[]], 'draft' => [['draft' => '1']]];
+    }
+
+    #[DataProvider('unansweredSaves')]
+    public function test_a_create_post_that_skipped_the_new_chapter_step_keeps_the_text_and_saves_nothing(array $extra): void
+    {
+        $this->on();
+        $res = $this->post('/chapter/create/gx', $extra + ['title' => 'Stale Tab', 'content' => 'Words from a stale tab.']);
+        $this->assertSame(409, $res->status);
+        $this->assertSame(3, $this->chapterCount());
+        $this->assertStringContainsString('Words from a stale tab.', $res->body);
+        $this->assertStringContainsString('value="Stale Tab"', $res->body);
+        $this->assertStringContainsString('href="/gate/new/gx" target="_blank"', $res->body, 'the step opens beside the text');
+        $this->assertSame('story:gx', FakeGate::$seen['redirect_new_chapter']['value']);
+    }
+
+    public function test_a_json_create_that_skipped_the_step_is_refused_with_its_address(): void
+    {
+        $this->on();
+        $c = $this->client(1);
+        $data = ['title' => 'N', 'content' => 'Editor words.', 'save_key' => '11111111-1111-4111-8111-111111111111', '_token' => $c->csrfToken()];
+        $res = $c->post('/chapter/create/gx', $data, ['accept' => 'application/json']);
+        $this->assertSame(409, $res->status);
+        $body = json_decode($res->body, true);
+        $this->assertSame('/gate/new/gx', $body['gate'] ?? null);
+        $this->assertArrayHasKey('error', $body);
+        $this->assertArrayNotHasKey('redirect', $body, 'an editor must not read this as saved');
+        $this->assertSame(3, $this->chapterCount());
+
+        $saved = $c->request('POST', '/chapter/create/gx', ['answered' => '1'], $data, ['accept' => 'application/json']);
+        $this->assertSame(200, $saved->status, $saved->body);
+        $this->assertSame(4, $this->chapterCount());
+        $again = $c->post('/chapter/create/gx', $data, ['accept' => 'application/json']);
+        $this->assertSame($saved->body, $again->body, 'a retry of a saved chapter is replayed, not questioned');
+        $this->assertSame(4, $this->chapterCount());
+    }
+
+    public function test_the_answer_on_the_new_chapter_address_rides_along_to_the_save(): void
+    {
+        $this->on();
+        $form = $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->body;
+        $this->assertStringContainsString('action="/chapter/create/gx?answered=1"', $form);
+        $this->assertStringContainsString('data-writer-check-url="/chapter/new/gx?answered=1"', $form);
+        $refused = $this->answeredCreate(['title' => 'N', 'content' => '']);
+        $this->assertStringContainsString('action="/chapter/create/gx?answered=1"', $refused->body, 'an error page keeps the answer');
+        $res = $this->answeredCreate(['title' => 'N', 'content' => 'Answered words.']);
+        $this->assertSame(302, $res->status);
+        $this->assertSame(4, $this->chapterCount());
+    }
+
+    public function test_a_draft_story_keeps_its_answers_when_the_save_is_refused(): void
+    {
+        $this->on();
+        $this->db->query('UPDATE stories SET is_draft = 1 WHERE id = ?', [$this->storyId]);
+        $res = $this->post('/chapter/create/gx', ['story_title' => 'Renamed Draft', 'content' => 'Draft words.', 'draft' => '1']);
+        $this->assertSame(409, $res->status);
+        $this->assertStringContainsString('Draft words.', $res->body);
+        $this->assertStringContainsString('value="Renamed Draft"', $res->body);
+        $this->assertStringContainsString('href="/gate/new/gx"', $res->body);
+        $this->assertSame(3, $this->chapterCount());
+    }
+
+    public function test_a_create_post_by_a_stranger_stays_not_found(): void
+    {
+        $this->db->query('INSERT INTO users (email, password_hash, penname, profile_slug, email_verified_at, approved_at) VALUES (?, ?, ?, ?, ?, ?)',
+            ['s@example.test', password_hash('pw-123456789', PASSWORD_DEFAULT), 'stranger', 'stranger', date('c'), date('c')]);
+        $uid = (int) $this->db->lastInsertId();
+        $this->on();
+        $c = $this->client($uid);
+        $res = $c->post('/chapter/create/gx', ['title' => 'N', 'content' => 'Words.', '_token' => $c->csrfToken()]);
+        $this->assertSame(404, $res->status);
+        $this->assertArrayNotHasKey('redirect_new_chapter', FakeGate::$seen);
+    }
+
+    public function test_without_a_gate_the_new_chapter_form_and_save_are_unchanged(): void
+    {
+        $form = $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->body;
+        $this->assertStringContainsString('action="/chapter/create/gx"', $form);
+        $this->assertStringContainsString('data-writer-check-url="/chapter/new/gx"', $form);
+        $res = $this->post('/chapter/create/gx', ['title' => 'N', 'content' => 'Plain words.']);
+        $this->assertSame(302, $res->status);
+        $this->assertSame(4, $this->chapterCount());
+    }
+
     public function test_menu_account_your_stories_profile_and_queue_slots(): void
     {
         $this->on();

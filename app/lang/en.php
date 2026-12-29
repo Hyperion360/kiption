@@ -2345,6 +2345,8 @@ return [
     'images.storage_full' => 'Your archive has reached its storage limit. Delete images you no longer use, or ask your site administrator to raise the limit.',
     'admin.err_flag' => 'Unknown feature flag',
     'chapter.err_text' => 'Chapter text is required.',
+    'chapter.gate_first' => 'One step comes before this chapter can be added. Nothing is saved yet, and your text is still here. Open the next step in a new tab, then bring your text to the editor it leads to.',
+    'chapter.gate_open' => 'Open the Next Step',
     'news.err_comment_rate' => 'You already commented on this post within the last hour.',
     'news.err_comment_text' => 'Comment text is required (max 5000 characters).',
     'news.err_body' => 'Body is required.',
