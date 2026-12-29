@@ -29,7 +29,7 @@
      };
      $number = function (array $p, string $to, string $label) use ($unitRead, $totalPages): string {
          return '<a class="comic-num" dir="ltr" href="' . $this->e($unitRead . '?view=' . $to . '#' . $p['id']) . '" aria-label="'
-             . $this->e(\App\Lang::t($label, ['x' => $p['n'], 'n' => $totalPages])) . '">' . $this->e(\App\Lang::t('comic.page_of', ['x' => $p['n'], 'n' => $totalPages])) . '</a>';
+             . $this->e(\App\Lang::t($label, ['x' => $p['n'], 'n' => $totalPages])) . '"><span>' . $this->e(\App\Lang::t('comic.page_of', ['x' => $p['n'], 'n' => $totalPages])) . '</span></a>';
      };
      $header = '<header class="chapter-meta visually-hidden"><a class="u-url" href="/story/view/' . $this->e($story['slug']) . '">' . $this->e($story['title']) . '</a> '
          . $this->e(\App\Lang::t('story.by')) . ' <span class="p-author h-card">' . $this->e($story['penname']) . '</span> | '

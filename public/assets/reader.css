@@ -3561,7 +3561,9 @@ body:has(.comic) .site-main { padding: 0; max-width: none; }
 .comic-num { display: inline-flex; align-items: center; justify-content: center; min-width: 64px; min-height: 44px; color: var(--ink-2); font: 13px var(--sans); font-variant-numeric: tabular-nums; }
 .comic-scroll { max-width: 800px; margin-inline: auto; }
 .comic-page { position: relative; scroll-margin-block-start: 56px; }
-.comic-page .comic-num { position: absolute; inset-block-end: 0; inset-inline-end: 0; background: var(--bg); text-decoration: none; }
+/* the tap area is 64 by 44; only the small label covers the art */
+.comic-page .comic-num { position: absolute; inset-block-end: 0; inset-inline-end: 0; align-items: flex-end; justify-content: flex-end; text-decoration: none; }
+.comic-page .comic-num span { padding: 3px 8px; background: var(--bg); }
 .comic-missing { display: flex; align-items: center; justify-content: center; min-height: 240px; margin: 8px; border: 1px dashed var(--line-strong); font: 14px var(--sans); color: var(--muted); }
 .comic-text { max-width: var(--read-width); margin-inline: auto; padding: 16px 20px; box-sizing: border-box; }
 /* text sizing and the paged text deck are for prose chapters, not comics */
