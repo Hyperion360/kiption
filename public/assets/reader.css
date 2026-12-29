@@ -899,7 +899,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .chapter-list li.is-current a, .chapter-list li.is-current .ch-num { color: var(--accent); }
 .chapter-list li.is-current .ch-title { font-weight: 600; }
 .ch-here { display: block; color: var(--accent); font: 12px/1.5 var(--sans); }
-@media (max-width: 767px) { .chapter-list .ch-title .badge { display: block; width: fit-content; margin-block-start: 4px; } }
+@media (max-width: 767px) { .chapter-list .ch-title .badge { display: block; width: fit-content; margin-block-start: 4px; padding-inline: 6px; letter-spacing: 0; } }
 .ch-meta { font: 12px/1.6 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; padding-inline-end: 4px; }
 /* Reviews: a quiet section under the chapters; the form is the Kip blog's
    white comment card (S3). */
