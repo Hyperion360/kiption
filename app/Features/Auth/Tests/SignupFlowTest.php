@@ -230,6 +230,15 @@ final class SignupFlowTest extends TestCase
         $this->assertNull($client->session->get('user_id'));
     }
 
+    public function test_a_member_refused_after_confirming_keeps_the_destination_on_the_login_form(): void
+    {
+        $this->register($this->client());
+        $this->db->query("UPDATE users SET approved_at = NULL WHERE email = 'n@e.test'");
+        $res = $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t='), 'password' => 'password456']);
+        $this->assertSame(403, $res->status);
+        $this->assertStringContainsString('name="to" value="series"', $res->body);
+    }
+
     public function test_an_expired_link_signs_nobody_in_and_frees_the_address(): void
     {
         $this->register($this->client());

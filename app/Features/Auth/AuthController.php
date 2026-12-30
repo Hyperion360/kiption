@@ -423,7 +423,7 @@ final class AuthController
         // The member just became email-verified; in verify mode registration
         // already approved them, so this is the moment they join the directory.
         (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
-        if (($refusal = $this->refusal($user)) !== null) return $this->refused($refusal);
+        if (($refusal = $this->refusal($user)) !== null) return $this->refused($refusal, $user['destination'] ?? null);
         $this->signIn($user);
         \App\ActivityLog::record($this->db, (int) $user['id'], 'auth.signin');
         return $this->redirectWithPrefCookies((int) $user['id'], $user['destination']);
@@ -462,10 +462,13 @@ final class AuthController
         };
     }
 
-    private function refused(string $error): Response
+    /** $destination is what the emailed link carried, so a later sign-in from
+     *  this form still lands there. */
+    private function refused(string $error, ?string $destination): Response
     {
         return new Response($this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'),
-            'csrf' => $this->session->csrfToken(), 'error' => $error]), 403);
+            'csrf' => $this->session->csrfToken(), 'error' => $error, 'to' => $this->destinations()->key($destination),
+            'registration' => (string) $this->app->config('registration_mode', 'verify')]), 403);
     }
 
     /** Kip\Auth::establishSession's order (private upstream): a new session
@@ -646,7 +649,7 @@ final class AuthController
         // Refuse first: a locked or unapproved member must not burn their
         // password on a valid link only to be refused anyway (after a later
         // unlock they could then never sign in without a reset).
-        if (($refusal = $this->refusal($user)) !== null) return $this->refused($refusal);
+        if (($refusal = $this->refusal($user)) !== null) return $this->refused($refusal, $user['destination'] ?? null);
         // The link went to the account's address, so using it verifies the
         // email, the same as the verification link would.
         if ($user['email_verified_at'] === null) {
