@@ -387,6 +387,18 @@ final class SignupFlowTest extends TestCase
         $this->assertStringNotContainsString($token, implode("\n", $paths));
     }
 
+    public function test_change_email_cannot_be_used_to_probe_addresses_without_limit(): void
+    {
+        $client = $this->client();
+        $this->register($client);
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertSame(422, $client->postWithToken('/auth/readdress', ['email' => 'demo@example.test'])->status, "try $i");
+        }
+        $res = $client->postWithToken('/auth/readdress', ['email' => 'demo@example.test']);
+        $this->assertSame(429, $res->status);
+        $this->assertStringNotContainsString('already registered', $res->body);
+    }
+
     public function test_the_story_form_reason_survives_the_whole_trip(): void
     {
         $this->register($this->client(), ['to' => 'post']);
