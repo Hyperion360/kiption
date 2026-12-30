@@ -65,6 +65,10 @@ return [
     'footer_links' => $footerLinks,   // legal links (label/url pairs) before the copyright span; KIP_FOOTER_LINKS carries them as a JSON string
     'feeds_full_text' => (bool) getenv('KIP_FEEDS_FULL_TEXT') ?: false, // Atom entries carry the first chapter in <content type="html">
     'ai_crawlers' => getenv('KIP_AI_CRAWLERS') === false || (bool) getenv('KIP_AI_CRAWLERS'), // robots.txt stance; KIP_AI_CRAWLERS=0 disallows GPTBot & co
+    // Extra pages that signup and sign in may return a visitor to, as key => path
+    // on this site: link to /auth/register?to={key} or /auth/login?to={key}.
+    // The story form (?to=post) is built in.
+    'signup_destinations' => [],
     'registration_mode' => $deployment['registration_mode'] ?? 'verify',   // open | verify | approval | invite; a browser install starts invite-only
     'validation_required' => true,     // false: authors self-publish
     'features' => ['news' => true, 'comments' => true, 'contact' => true, 'stats' => true, 'lists' => true, 'search' => true, 'toplists' => true, 'exports' => true, 'feeds' => true, 'directory' => true, 'digest' => true, 'analytics' => true, 'challenges' => true, 'releases' => true, 'roundrobin' => true, 'pms' => true, 'mute' => true, 'wrangling' => true, 'peruserlang' => true, 'perusertheme' => true], // flag deploy defaults; feature_flags DB rows are the runtime surface

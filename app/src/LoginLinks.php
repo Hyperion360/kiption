@@ -19,7 +19,7 @@ final class LoginLinks
 
     public function __construct(private Database $db) {}
 
-    public function mint(int $userId, int $ttl): string
+    public function mint(int $userId, int $ttl, ?string $destination = null): string
     {
         $ttl = max(60, min($ttl, self::MAX_TTL));
         $user = $this->db->one('SELECT password_hash FROM users WHERE id = ?', [$userId]);
@@ -28,8 +28,12 @@ final class LoginLinks
         $this->db->begin();
         try {
             $this->db->query('DELETE FROM login_links WHERE user_id = ?', [$userId]);
-            $this->db->query('INSERT INTO login_links (user_id, token_hash, pwd_epoch, expires_at, created_at) VALUES (?, ?, ?, ?, ?)',
-                [$userId, hash('sha256', $token), substr((string) $user['password_hash'], 0, Auth::EPOCH_LEN), date('c', time() + $ttl), date('c')]);
+            // An unconfirmed member who asks for a link without a destination
+            // keeps the one their signup was heading for.
+            $this->db->query('INSERT INTO login_links (user_id, token_hash, pwd_epoch, expires_at, created_at, destination)
+                VALUES (?, ?, ?, ?, ?, COALESCE(?, (SELECT v.destination FROM email_verifications v
+                    JOIN users u ON u.email = v.email WHERE u.id = ? AND u.email_verified_at IS NULL)))',
+                [$userId, hash('sha256', $token), substr((string) $user['password_hash'], 0, Auth::EPOCH_LEN), date('c', time() + $ttl), date('c'), $destination, $userId]);
             $this->db->commit();
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -46,8 +50,8 @@ final class LoginLinks
         return $row !== null && self::live($row);
     }
 
-    /** Burn the link and return its user row, or null when it is unknown,
-     *  used, expired, or older than the current password. */
+    /** Burn the link and return its user row with the link's `destination`,
+     *  or null when it is unknown, used, expired, or older than the current password. */
     public function consume(string $token): ?array
     {
         if (!self::wellFormed($token)) return null;
@@ -64,19 +68,20 @@ final class LoginLinks
             throw $e;
         }
         if ($burned !== 1 || !self::live($row)) return null;
-        return $this->db->one('SELECT * FROM users WHERE id = ?', [$row['user_id']]);
+        $user = $this->db->one('SELECT * FROM users WHERE id = ?', [$row['user_id']]);
+        return $user === null ? null : $user + ['destination' => $row['destination']];
     }
 
     /** A rate-limited self-service request. Claims a throttle slot whether or
      *  not the address has an account; returns the token only when it does. */
-    public function request(string $email, string $ip): ?string
+    public function request(string $email, string $ip, ?string $destination = null): ?string
     {
         $email = mb_strtolower(trim($email));
         // No real address is longer (RFC 5321); refuse before it reaches the attempts table.
         if ($email === '' || strlen($email) > 254) return null;
         if (!$this->claim($email, $ip)) return null;
         $user = $this->db->one('SELECT id FROM users WHERE lower(email) = ?', [$email]);
-        return $user === null ? null : $this->mint((int) $user['id'], self::REQUEST_TTL);
+        return $user === null ? null : $this->mint((int) $user['id'], self::REQUEST_TTL, $destination);
     }
 
     public static function url(string $baseUrl, string $token): string
@@ -86,7 +91,7 @@ final class LoginLinks
 
     private function row(string $hash): ?array
     {
-        return $this->db->one('SELECT l.user_id, l.expires_at, l.pwd_epoch, u.password_hash
+        return $this->db->one('SELECT l.user_id, l.expires_at, l.pwd_epoch, l.destination, u.password_hash
             FROM login_links l JOIN users u ON u.id = l.user_id WHERE l.token_hash = ?', [$hash]);
     }
 

@@ -1013,7 +1013,7 @@ define("KIPTION_PUBLIC_DIR", ' . var_export($public, true) . ');
             'password' => 'password123', 'confirm' => 'password123']);
         $this->assertSame(302, $res->status, substr($res->body, 0, 300));
         $mail = (string) file_get_contents($home . '/data/mail.log');
-        $this->assertStringContainsString('https://archive.example.com/auth/verify/', $mail);
+        $this->assertStringContainsString('https://archive.example.com/auth/verify?t=', $mail);
     }
 
     private function freePort(): int

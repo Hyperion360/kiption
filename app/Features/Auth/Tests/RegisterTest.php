@@ -47,14 +47,14 @@ final class RegisterTest extends TestCase
     private function form(array $overrides = []): array
     {
         return array_merge([
-            'penname' => 'newperson', 'email' => 'n@e.test', 'password' => 'password123', 'confirm' => 'password123',
+            'penname' => 'newperson', 'email' => 'n@e.test', 'password' => 'password123',
         ], $overrides);
     }
 
     private function verifyTokenFromMail(): string
     {
         $log = (string) file_get_contents($this->mailLog);
-        $ok = preg_match_all('#/auth/verify/([0-9a-f]{64})#', $log, $m);
+        $ok = preg_match_all('#/auth/verify\?t=([0-9a-f]{64})#', $log, $m);
         $this->assertGreaterThan(0, $ok, 'verification mail was written');
         return $m[1][count($m[1]) - 1]; // LAST token wins (per-test log, no stale-run contamination)
     }
@@ -91,8 +91,9 @@ final class RegisterTest extends TestCase
         $this->assertStringContainsString('verify your email', $login->body);
 
         $token = $this->verifyTokenFromMail();
-        $res = $client->get('/auth/verify/' . $token);
-        $this->assertSame(302, $res->status);
+        $this->assertSame(200, $client->get('/auth/verify/' . $token)->status);
+        $res = $client->postWithToken('/auth/activate', ['token' => $token]);
+        $this->assertSame(302, $res->status, $res->body);
         $row = $this->db->one("SELECT * FROM users WHERE email = 'v@e.test'");
         $this->assertNotNull($row['email_verified_at']);
         $login = $client->post('/auth/attempt', ['email' => 'v@e.test', 'password' => 'password123']);
@@ -152,10 +153,8 @@ final class RegisterTest extends TestCase
         // a case change is the same mailbox: sign-in links match emails case-insensitively
         $res = $client->post('/auth/store', $this->form(['email' => 'DEMO@Example.test']));
         $this->assertStringContainsString('Email is already registered', $res->body);
-        $res = $client->post('/auth/store', $this->form(['password' => 'short', 'confirm' => 'short']));
+        $res = $client->post('/auth/store', $this->form(['password' => 'short']));
         $this->assertStringContainsString('at least 8 characters', $res->body);
-        $res = $client->post('/auth/store', $this->form(['confirm' => 'different']));
-        $this->assertStringContainsString('Passwords do not match', $res->body);
     }
 
     public function test_register_view_is_noindexed(): void
@@ -198,7 +197,8 @@ final class RegisterTest extends TestCase
         $this->assertSame($hash, $row['password_hash']);
 
         $res = $owner->postWithToken('/auth/activate', ['token' => $token, 'password' => 'owners-own-secret']);
-        $this->assertSame('/auth/login?verified=1', $res->headers['Location'], $res->body);
+        $this->assertSame('/', $res->headers['Location'], $res->body);
+        $this->assertNotNull($this->db->one("SELECT email_verified_at FROM users WHERE email = 'n@e.test'")['email_verified_at']);
         $this->assertFalse($this->signsIn('password123'), 'the first password no longer works');
         $this->assertTrue($this->signsIn('owners-own-secret'));
         // A used link changes nothing.
@@ -206,12 +206,17 @@ final class RegisterTest extends TestCase
         $this->assertFalse($this->signsIn('a-later-secret'));
     }
 
-    public function test_the_registering_browser_confirms_by_opening_the_link(): void
+    public function test_the_registering_browser_confirms_with_one_button_and_no_new_password(): void
     {
         $client = $this->client();
         $client->post('/auth/store', $this->form());
-        $res = $client->get('/auth/verify/' . $this->verifyTokenFromMail());
-        $this->assertSame('/auth/login?verified=1', $res->headers['Location']);
+        $token = $this->verifyTokenFromMail();
+        $page = $client->get('/auth/verify/' . $token);
+        $this->assertSame(200, $page->status);
+        $this->assertStringNotContainsString('name="password"', $page->body);
+        $this->assertNull($this->db->one("SELECT email_verified_at FROM users WHERE email = 'n@e.test'")['email_verified_at'], 'opening the link confirms nothing');
+        $res = $client->postWithToken('/auth/activate', ['token' => $token]);
+        $this->assertSame('/', $res->headers['Location'], $res->body);
         $this->assertTrue($this->signsIn('password123'));
     }
 
@@ -221,7 +226,9 @@ final class RegisterTest extends TestCase
         $client = $this->client();
         $client->post('/auth/store', $this->form());
         $this->db->query('UPDATE users SET password_hash = ? WHERE email = ?', [password_hash('someone-elses', PASSWORD_DEFAULT), 'n@e.test']);
-        $this->assertSame(200, $client->get('/auth/verify/' . $this->verifyTokenFromMail())->status);
+        $token = $this->verifyTokenFromMail();
+        $this->assertStringContainsString('name="password"', $client->get('/auth/verify/' . $token)->body);
+        $this->assertSame(422, $client->postWithToken('/auth/activate', ['token' => $token])->status);
         $this->assertNull($this->db->one("SELECT email_verified_at FROM users WHERE email = 'n@e.test'")['email_verified_at']);
     }
 }

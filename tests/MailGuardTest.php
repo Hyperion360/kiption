@@ -141,7 +141,7 @@ final class MailGuardTest extends TestCase
         $res = $this->client(['registration_mode' => 'verify', 'mail_daily_cap' => 12])
             ->post('/auth/store', ['penname' => 'atcap', 'email' => 'atcap@e.test', 'password' => 'password123', 'confirm' => 'password123']);
         $this->assertSame(302, $res->status, $res->body);
-        $this->assertStringContainsString('/auth/verify/', (string) file_get_contents($this->mailLog), 'critical mail went out at the cap');
+        $this->assertStringContainsString('/auth/verify?t=', (string) file_get_contents($this->mailLog), 'critical mail went out at the cap');
         $this->assertSame(12, $this->sent(), 'the critical send never touched the bulk row');
         $this->assertSame(1, $this->criticalSent(), 'the critical send counted in its own bucket');
     }
@@ -201,7 +201,7 @@ final class MailGuardTest extends TestCase
         $res = $this->client(['registration_mode' => 'verify']) // no mail_daily_cap key: the config default is 0
             ->post('/auth/store', ['penname' => 'nocap', 'email' => 'nocap@e.test', 'password' => 'password123', 'confirm' => 'password123']);
         $this->assertSame(302, $res->status, $res->body);
-        $this->assertStringContainsString('/auth/verify/', (string) file_get_contents($this->mailLog));
+        $this->assertStringContainsString('/auth/verify?t=', (string) file_get_contents($this->mailLog));
         $this->assertSame(0, (int) $this->db->one("SELECT COUNT(*) c FROM mail_sends")['c'], 'cap 0 never touches the counter table');
     }
 

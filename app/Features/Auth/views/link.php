@@ -7,9 +7,10 @@
   <?php if ($state === 'expired'): ?><p class="notice" role="alert"><?= \App\Lang::t('auth.link.expired') ?></p><?php endif; ?>
   <p class="lede"><?= \App\Lang::t('auth.link.lede') ?></p>
   <form method="post" action="/auth/send">
+    <?php if (!empty($to)): ?><input type="hidden" name="to" value="<?= $this->e($to) ?>"><?php endif; ?>
     <label><?= \App\Lang::t('auth.email') ?> <input type="email" name="email" required autocomplete="email"></label>
     <button><?= \App\Lang::t('auth.link.send') ?></button>
   </form>
 <?php endif; ?>
-<p class="auth-links"><a href="/auth/login"><?= \App\Lang::t('auth.back_to_login') ?></a></p>
+<p class="auth-links"><a href="/auth/login<?= empty($to) ? '' : '?to=' . $this->e($to) ?>"><?= \App\Lang::t('auth.back_to_login') ?></a></p>
 </section>

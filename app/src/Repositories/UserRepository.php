@@ -5,6 +5,8 @@ use Kip\Database;
 
 final class UserRepository
 {
+    private const INVALID_EMAIL = 'That email address is not valid.';
+
     /** The author's slug for a story card, or NULL when their profile page
      *  would 404 (the same gate findByProfileSlug applies), so the card shows
      *  a plain name instead of a dead link. Expects `users` aliased as `u`. */
@@ -61,16 +63,17 @@ final class UserRepository
     }
 
     /** @return string raw verify token (hex), stored hashed */
-    public function createVerification(string $email): string
+    public function createVerification(string $email, ?string $destination = null): string
     {
         $raw = bin2hex(random_bytes(32));
         $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$email]);
-        $this->db->query('INSERT INTO email_verifications (email, token_hash, expires_at) VALUES (?, ?, ?)',
-            [$email, hash('sha256', $raw), date('c', time() + 86400)]);
+        $this->db->query('INSERT INTO email_verifications (email, token_hash, expires_at, destination) VALUES (?, ?, ?, ?)',
+            [$email, hash('sha256', $raw), date('c', time() + 86400), $destination]);
         return $raw;
     }
 
-    /** The unconfirmed account a confirmation link belongs to, without using it. */
+    /** Whose confirmation link this is, without using it. Null once the account
+     *  is verified by any route, so an old link can never sign anyone in. */
     public function verification(string $rawToken): ?array
     {
         return $this->db->one('SELECT u.id, u.penname, u.password_hash, v.expires_at FROM email_verifications v
@@ -78,26 +81,73 @@ final class UserRepository
             [hash('sha256', $rawToken)]);
     }
 
-    /** Consume a verification token. True when the account became verified.
-     *  $newHash replaces the password in the same write that verifies.
-     *  An EXPIRED token deletes the never-activated account so the email can re-register. */
-    public function consumeVerification(string $rawToken, ?string $newHash = null): bool
+    /** The unconfirmed account that still has a confirmation outstanding. */
+    public function pendingSignup(int $userId): ?array
     {
-        $row = $this->db->one('SELECT * FROM email_verifications WHERE token_hash = ?', [hash('sha256', $rawToken)]);
-        if ($row === null) return false;
+        return $this->db->one('SELECT u.email, v.destination FROM users u
+            JOIN email_verifications v ON v.email = u.email WHERE u.id = ? AND u.email_verified_at IS NULL', [$userId]);
+    }
+
+    /** Use a confirmation link. Returns the newly verified user row with the
+     *  link's `destination`, else null. $newHash replaces the password in the
+     *  same write that verifies.
+     *  An EXPIRED token deletes the never-activated account so the email can re-register. */
+    public function consumeVerification(string $rawToken, ?string $newHash = null): ?array
+    {
+        $hash = hash('sha256', $rawToken);
+        $row = $this->db->one('SELECT * FROM email_verifications WHERE token_hash = ?', [$hash]);
+        if ($row === null) return null;
         $this->db->begin();
         try {
             if (strtotime((string) $row['expires_at']) < time()) {
                 $this->db->query('DELETE FROM users WHERE email = ? AND email_verified_at IS NULL', [$row['email']]);
                 $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$row['email']]);
                 $this->db->commit();
-                return false;
+                return null;
             }
-            $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$row['email']]);
-            $this->db->query('UPDATE users SET email_verified_at = ?, password_hash = COALESCE(?, password_hash) WHERE email = ? AND email_verified_at IS NULL',
-                [date('c'), $newHash, $row['email']]);
+            // The row counts are the single-use proof: of two parallel submits
+            // only one signs in.
+            $burned = $this->db->query('DELETE FROM email_verifications WHERE token_hash = ?', [$hash])->rowCount();
+            $verified = $burned === 1 ? $this->db->query('UPDATE users SET email_verified_at = ?, password_hash = COALESCE(?, password_hash) WHERE email = ? AND email_verified_at IS NULL',
+                [date('c'), $newHash, $row['email']])->rowCount() : 0;
+            $user = $verified === 1 ? $this->findByEmail((string) $row['email']) : null;
             $this->db->commit();
-            return true;
+            return $user === null ? null : $user + ['destination' => $row['destination']];
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Why a pending account cannot move to $email, or null when it can. */
+    public function readdressRefusal(int $userId, string $email): ?string
+    {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || \App\AccountSecurity::isReservedEmail($email)) {
+            return self::INVALID_EMAIL;
+        }
+        $taken = $this->db->one('SELECT 1 AS x FROM users WHERE LOWER(email) = LOWER(?) AND id != ?', [$email, $userId]);
+        return $taken === null ? null : \App\Lang::t('auth.check.err_taken');
+    }
+
+    /** Move an unconfirmed account to a new address and retire every link
+     *  mailed to the old one. False when the address was taken meanwhile. */
+    public function readdress(int $userId, string $old, string $new): bool
+    {
+        $this->db->begin();
+        try {
+            $moved = $this->db->query('UPDATE users SET email = ? WHERE id = ? AND email = ? AND email_verified_at IS NULL',
+                [$new, $userId, $old])->rowCount();
+            if ($moved === 1) {
+                $this->db->query('DELETE FROM email_verifications WHERE email = ?', [$old]);
+                $this->db->query('DELETE FROM password_resets WHERE email = ?', [$old]);
+                $this->db->query('DELETE FROM login_links WHERE user_id = ?', [$userId]);
+            }
+            $this->db->commit();
+            return $moved === 1;
+        } catch (\PDOException $e) {
+            $this->db->rollBack();
+            if ((int) ($e->errorInfo[1] ?? 0) === 19) return false; // UNIQUE: someone else got there
+            throw $e;
         } catch (\Throwable $e) {
             $this->db->rollBack();
             throw $e;
@@ -112,7 +162,7 @@ final class UserRepository
         }
         $penname = (string) self::normalizePenname($penname);
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || \App\AccountSecurity::isReservedEmail($email)) {
-            return [false, 'That email address is not valid.'];
+            return [false, self::INVALID_EMAIL];
         }
         if (strlen($password) < 8) {
             return [false, \App\Lang::t('auth.err_short')];
@@ -285,9 +335,8 @@ final class UserRepository
      *  correlated columns (profilePage's shelves). The member's
      *  recommendations ride as a correlated SCALAR subquery (never a second
      *  LEFT JOIN: a second one-to-many join onto an already-aggregating query
-     *  fans out rows and cross-corrupts the existing pivots), a JSON array
-     *  decoded by UserController::view, under the same visibility gates as the
-     *  other shelves. Any unlocked
+     *  fans out rows and cross-corrupts the existing pivots), '~~'-joined
+     *  id|title|slug|note rows decoded by UserController::view. Any unlocked
      *  member with a penname is linkable by direct URL; the directory lists
      *  only approved+verified members (plan review finding 17). */
     private function profileSql(string $extra): string
@@ -296,9 +345,9 @@ final class UserRepository
                     (SELECT COUNT(*) FROM stories st WHERE st.deleted_at IS NULL AND st.validated = 1
                        AND st.id IN (' . self::WRITTEN_BY_U . ')) story_count,
                     (SELECT COUNT(*) FROM series ser WHERE ser.owner_id = u.id) series_count,
-                    (SELECT json_group_array(json_object(\'id\', s.id, \'title\', s.title, \'slug\', s.slug, \'note\', r.note))
+                    (SELECT GROUP_CONCAT(s.id || \'|\' || s.title || \'|\' || s.slug || \'|\' || r.note, \'~~\')
                      FROM recommendations r JOIN stories s ON s.id = r.story_id
-                     WHERE r.user_id = u.id AND s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0) AS rec_list,
+                     WHERE r.user_id = u.id) AS rec_list,
                     (SELECT json_group_array(json_object(\'label\', x.label, \'type\', x.type, \'value\', x.value))
                      FROM (SELECT f.label, f.type, v.value FROM profile_field_values v JOIN profile_fields f ON f.id = v.field_id
                            WHERE v.user_id = u.id AND v.value != \'\' ORDER BY f.position, f.id) x) AS field_list' . $extra . '

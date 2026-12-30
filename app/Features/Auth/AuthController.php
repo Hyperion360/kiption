@@ -15,6 +15,7 @@ final class AuthController
      *  site administrator's provider quota. */
     private const MAIL_ADDR_MAX_PER_ADDRESS = 3;
     private const MAIL_ADDR_MAX_PER_IP = 30;
+    private const READDRESS_MAX_PER_SIGNUP = 5;
 
     public function __construct(
         private Auth $auth,
@@ -46,16 +47,26 @@ final class AuthController
     {
         return $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'head' => $this->head()->withTitle(\App\Lang::t('auth.login.heading'))->withCanonical('/auth/login')->withNoindex(),
             'csrf' => $this->session->csrfToken(), 'error' => isset($this->request->get['locked']) ? \App\Lang::t('auth.err_locked') : null,
-            'verified' => isset($this->request->get['verified']),
-            'toPost' => $this->toPost(), 'registration' => (string) $this->app->config('registration_mode', 'verify')]);
+            'to' => $this->to(), 'registration' => (string) $this->app->config('registration_mode', 'verify')]);
     }
 
-    /** A guest who tapped "Post a story" arrives with the literal ?to=post.
-     *  Nothing else is honoured: the value picks a sentence, never a URL. */
-    private function toPost(): bool
+    private function destinations(): \App\SignupDestination
     {
-        return ($this->request->get['to'] ?? null) === 'post'
-            || $this->request->postStr('to') === 'post';
+        return \App\SignupDestination::fromConfig($this->app->config('signup_destinations', []));
+    }
+
+    /** Where this visitor is heading (?to= or the hidden field): a listed key,
+     *  or null. A guest who tapped "Post a story" arrives with ?to=post. */
+    private function to(): ?string
+    {
+        $destinations = $this->destinations();
+        return $destinations->key($this->request->get['to'] ?? null)
+            ?? $destinations->key($this->request->postStr('to'));
+    }
+
+    private static function toQuery(?string $to): string
+    {
+        return $to === null ? '' : '?to=' . $to;
     }
 
     #[Post]
@@ -67,7 +78,7 @@ final class AuthController
             \App\ActivityLog::recordOnce($this->db, null, 'auth.signin_throttled', 'too many attempts');
             return new Response(
                 $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'csrf' => $this->session->csrfToken(),
-                    'toPost' => $this->toPost(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
+                    'to' => $this->to(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
                     'error' => \App\Lang::t('auth.err_throttle')]),
                 429
             );
@@ -81,32 +92,40 @@ final class AuthController
                     $this->auth->logout();
                     \App\ActivityLog::record($this->db, null, 'auth.signin_failed', 'account locked');
                     return $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'csrf' => $this->session->csrfToken(),
-                        'toPost' => $this->toPost(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
+                        'to' => $this->to(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
                         'error' => \App\Lang::t('auth.err_locked')]);
                 }
                 if ($user['email_verified_at'] === null) {
                     $this->auth->logout();
                     \App\ActivityLog::record($this->db, null, 'auth.signin_failed', 'email not confirmed');
+                    // Only while a confirmation is pending: issuing one for any other
+                    // unconfirmed account would let its expiry delete that account.
+                    $pending = \App\ReadOnlyMode::on() ? null : $this->users->pendingSignup((int) $user['id']);
+                    if ($pending !== null) {
+                        $this->rememberPending($user);
+                        return $this->checkView($pending['email'], $this->to() ?? $pending['destination'], 200,
+                            ['error' => \App\Lang::t('auth.err_unverified')]);
+                    }
                     return $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'csrf' => $this->session->csrfToken(),
-                        'toPost' => $this->toPost(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
+                        'to' => $this->to(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
                         'error' => \App\Lang::t('auth.err_unverified')]);
                 }
                 if ($user['approved_at'] === null) {
                     $this->auth->logout();
                     \App\ActivityLog::record($this->db, null, 'auth.signin_failed', 'not approved yet');
                     return $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'csrf' => $this->session->csrfToken(),
-                        'toPost' => $this->toPost(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
+                        'to' => $this->to(), 'registration' => (string) $this->app->config('registration_mode', 'verify'),
                         'error' => \App\Lang::t('auth.err_unapproved')]);
                 }
             }
             \App\ActivityLog::record($this->db, (int) ($user['id'] ?? 0) ?: null, 'auth.signin');
-            return $this->redirectWithPrefCookies((int) ($user['id'] ?? 0));
+            return $this->redirectWithPrefCookies((int) ($user['id'] ?? 0), $this->to());
         }
         // No actor and no typed address: a failed attempt may be a stranger, and the
         // address could be someone else's. (Throttled attempts return above, so a
         // flood cannot grow this log without bound.)
         \App\ActivityLog::record($this->db, null, 'auth.signin_failed', 'wrong email or password');
-        return $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'csrf' => $this->session->csrfToken(), 'toPost' => $this->toPost(), 'registration' => (string) $this->app->config('registration_mode', 'verify'), 'error' => \App\Lang::t('auth.err_wrong')]);
+        return $this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'), 'csrf' => $this->session->csrfToken(), 'to' => $this->to(), 'registration' => (string) $this->app->config('registration_mode', 'verify'), 'error' => \App\Lang::t('auth.err_wrong')]);
     }
 
     /** The cookie-sync seam (phase 12d ruling 1): the prefs row is the source
@@ -119,13 +138,16 @@ final class AuthController
      *  regenerated survives beside them. Flag-off skips the writes (the 12d
      *  off semantics): the stored pref goes inert instead of landing in the
      *  browser's runtime cache. */
-    private function redirectWithPrefCookies(int $userId): Response
+    private function redirectWithPrefCookies(int $userId, ?string $to): Response
     {
-        // A guest sent here from "Post a story" gets the form once, then the
-        // note is gone. Only the one known path is ever honoured.
+        // The destination the request or the emailed link carried comes first.
+        // Otherwise a guest sent here from "Post a story" gets the form once,
+        // then the note is gone. Only listed paths are ever honoured.
         $after = $this->session->get('after_signin');
         $this->session->forget('after_signin');
-        $redirect = Response::redirect($after === '/story/new' ? '/story/new' : '/');
+        $this->session->forget('pending_signup');
+        $this->session->forget('pending_epoch');
+        $redirect = Response::redirect($this->destinations()->path($to) ?? ($after === '/story/new' ? '/story/new' : '/'));
         if ($userId === 0) return $redirect;
         $prefs = $this->db->one('SELECT lang, theme FROM user_prefs WHERE user_id = ?', [$userId]);
         $cookies = [];
@@ -188,7 +210,7 @@ final class AuthController
             'head' => $this->head()->withTitle(\App\Lang::t('auth.register.title'))->withCanonical('/auth/register')->withNoindex(),
             'csrf' => $this->session->csrfToken(),
             'error' => null,
-            'toPost' => $this->toPost(),
+            'to' => $this->to(),
             'mode' => (string) $this->app->config('registration_mode', 'verify'),
             'terms_url' => \App\Notices::termsUrl((string) $this->app->config('signup_terms_url', '')),
         ] + $this->checkFields());
@@ -220,9 +242,6 @@ final class AuthController
             \App\SignupCheck::ANSWER => $this->request->postStr(\App\SignupCheck::ANSWER),
         ]);
         if ($refusal !== null) return $this->registerError($mode, \App\Lang::t($refusal), $penname, $email);
-        if ($password !== $this->request->postStr('confirm')) {
-            return $this->registerError($mode, \App\Lang::t('auth.err_mismatch'), $penname, $email);
-        }
         if (($blocked = \App\Features\Wordfilter\WordFilter::refusal($this->db, $penname)) !== null) return $this->registerError($mode, $blocked, $penname, $email);
         if ($mode === 'verify') {
             // Both gates run BEFORE the account exists, so no account is ever
@@ -244,104 +263,219 @@ final class AuthController
         // paths purge too. A purge with no directory change is a no-op.
         (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
         $this->logFor($email, 'auth.register', $mode);
-        if ($mode === 'verify') {
-            $this->rememberSignup($this->users->findByEmail($email) ?? []);
-            $raw = $this->users->createVerification($email);
-            $url = rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/') . '/auth/verify/' . $raw;
-            [$subject, $body] = \App\Templates::get($this->db, 'member_verify', 'Verify your account',
-                "Welcome to the archive. Confirm your address:\n\n{url}\n\nThe link is valid for 24 hours.");
-            $sent = false;
-            try {
-                $sent = $this->mailer->send($email, $subject, strtr($body, ['{url}' => $url]), \App\MailGuard::CRITICAL);
-            } catch (\Throwable $e) {
-                error_log("Verification mail failed: {$e->getMessage()}");
-            }
-            if (!$sent) {
-                // The narrow race: the bucket filled between the preflight and
-                // the send, so the account exists but its mail went nowhere. The
-                // page says so and points at Forgot Password, whose reset link
-                // also verifies the address (the resend path; no account is
-                // stranded unverified forever).
-                return new Response($this->render('auth/register', [
-                    'title' => \App\Lang::t('auth.register.title'),
-                    'head' => $this->head()->withTitle(\App\Lang::t('auth.register.title'))->withCanonical('/auth/register')->withNoindex(),
-                    'csrf' => $this->session->csrfToken(), 'error' => null, 'mailIssue' => true,
-                    'toPost' => $this->toPost(),
-                    'mode' => $mode,
-                    'terms_url' => \App\Notices::termsUrl((string) $this->app->config('signup_terms_url', '')),
-                ] + $this->checkFields()), 200);
-            }
+        $to = $this->to();
+        if ($mode !== 'verify') return Response::redirect('/auth/login' . self::toQuery($to));
+        $user = $this->users->findByEmail($email);
+        $this->rememberPending($user ?? []);
+        if (!$this->sendVerification($email, $to)) {
+            // The narrow race: the bucket filled between the preflight and the
+            // send, so the account exists but its mail went nowhere. The page
+            // says so, offers Resend, and points at Forgot Password, whose
+            // reset link also verifies the address.
+            return $this->checkView($email, $to, 200, ['mailIssue' => true]);
         }
-        return Response::redirect($this->request->postStr('to') === 'post' ? '/auth/login?to=post' : '/auth/login');
-    }
-
-    /** Opening the link confirms only in the browser that signed up. Anyone
-     *  can register someone else's address, so any other browser chooses a new
-     *  password first; this also keeps mail scanners from confirming. */
-    public function verify(string $token): Response
-    {
-        $account = $this->pendingAccount($token);
-        return $account === null || $this->registeredHere($account)
-            ? $this->confirmAccount($token)
-            : $this->verifyView($token, (string) $account['penname']);
-    }
-
-    #[Post]
-    public function activate(): Response
-    {
-        $token = $this->request->postStr('token');
-        $account = $this->pendingAccount($token);
-        if ($account === null) return $this->confirmAccount($token);
-        $password = $this->request->postStr('password');
-        if (strlen($password) < 8) {
-            return $this->verifyView($token, (string) $account['penname'], \App\Lang::t('auth.err_short'));
-        }
-        return $this->confirmAccount($token, password_hash($password, PASSWORD_DEFAULT));
-    }
-
-    /** The unconfirmed account a live link would confirm. Null for a used,
-     *  unknown or expired link, which confirmAccount() then disposes of. */
-    private function pendingAccount(string $token): ?array
-    {
-        $account = $this->users->verification($token);
-        return $account === null || strtotime((string) $account['expires_at']) < time() ? null : $account;
+        return Response::redirect('/auth/check' . self::toQuery($to));
     }
 
     /** A fresh session id first, so a planted one cannot act for the new account. */
-    private function rememberSignup(array $user): void
+    private function rememberPending(array $user): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
         $this->session->set('pending_signup', (int) ($user['id'] ?? 0));
         $this->session->set('pending_epoch', substr((string) ($user['password_hash'] ?? ''), 0, Auth::EPOCH_LEN));
     }
 
-    /** Whether this browser signed up with the password the account still has. */
+    /** Whether this browser started the signup with the password the account
+     *  still has. Anyone can register someone else's address, so a browser
+     *  that cannot show this sets a new password before confirming. */
     private function registeredHere(array $account): bool
     {
         return (int) $this->session->get('pending_signup', 0) === (int) $account['id']
             && hash_equals(substr((string) $account['password_hash'], 0, Auth::EPOCH_LEN), (string) $this->session->get('pending_epoch', ''));
     }
 
-    private function confirmAccount(string $token, ?string $newHash = null): Response
+    /** Mint a confirmation link (retiring the last one) and mail it. */
+    private function sendVerification(string $email, ?string $to): bool
     {
-        if ($this->users->consumeVerification($token, $newHash)) {
-            // The member just became email-verified; in verify mode registration
-            // already approved them, so this is the moment they join the directory.
-            (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
+        $raw = $this->users->createVerification($email, $to);
+        $url = rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/') . '/auth/verify?t=' . $raw;
+        [$subject, $body] = \App\Templates::get($this->db, 'member_verify', 'Verify your account',
+            "Welcome to the archive. Confirm your address:\n\n{url}\n\nThe link is valid for 24 hours.");
+        try {
+            return $this->mailer->send($email, $subject, strtr($body, ['{url}' => $url]), \App\MailGuard::CRITICAL);
+        } catch (\Throwable $e) {
+            error_log("Verification mail failed: {$e->getMessage()}");
+            return false;
         }
-        return Response::redirect('/auth/login?verified=1');
     }
 
-    private function verifyView(string $token, string $penname, ?string $error = null): Response
+    /** @param array{error?: string, mailIssue?: bool, sent?: bool} $state */
+    private function checkView(string $email, ?string $to, int $status, array $state = []): Response
+    {
+        $title = \App\Lang::t('auth.check.heading');
+        return new Response($this->render('auth/check', $state + ['title' => $title,
+            'head' => $this->head()->withTitle($title)->withCanonical('/auth/check')->withNoindex(),
+            'csrf' => $this->session->csrfToken(), 'email' => $email,
+            'to' => $this->destinations()->key($to)]), $status);
+    }
+
+    /** The signup this browser started and has not confirmed, if any. */
+    private function pending(): ?array
+    {
+        $id = (int) $this->session->get('pending_signup', 0);
+        return $id > 0 ? $this->users->pendingSignup($id) : null;
+    }
+
+    /** No pending signup: confirmed elsewhere (sign in), or never started one. */
+    private function noPending(): Response
+    {
+        return Response::redirect((int) $this->session->get('pending_signup', 0) > 0
+            ? '/auth/login' . self::toQuery($this->to())
+            : '/auth/register' . self::toQuery($this->to()));
+    }
+
+    public function check(): Response
+    {
+        $pending = $this->pending();
+        return $pending === null ? $this->noPending()
+            : $this->checkView($pending['email'], $this->to() ?? $pending['destination'], 200);
+    }
+
+    #[Post]
+    public function resend(): Response
+    {
+        $pending = $this->pending();
+        if ($pending === null) return $this->noPending();
+        return $this->mailPending($pending['email'], $this->to() ?? $pending['destination']);
+    }
+
+    #[Post]
+    public function readdress(): Response
+    {
+        $pending = $this->pending();
+        if ($pending === null) return $this->noPending();
+        $to = $this->to() ?? $pending['destination'];
+        $email = $this->request->postStr('email');
+        // The refusal says whether an address is taken, so tries are counted first.
+        $userId = (int) $this->session->get('pending_signup');
+        if (!(new \App\AttemptLimiter($this->db))->claim('readdress', (string) $userId, $this->request->ip, self::READDRESS_MAX_PER_SIGNUP, self::MAIL_ADDR_MAX_PER_IP)) {
+            return $this->checkView($pending['email'], $to, 429, ['error' => \App\Lang::t('auth.check.err_wait')]);
+        }
+        if (($refusal = $this->users->readdressRefusal($userId, $email)) !== null) {
+            return $this->checkView($pending['email'], $to, 422, ['error' => $refusal]);
+        }
+        return $this->mailPending($pending['email'], $to, $email);
+    }
+
+    /** Mail the pending account a new link, moving it to $newEmail first when
+     *  given. Same per-address and provider limits as registering. */
+    private function mailPending(string $email, ?string $to, ?string $newEmail = null): Response
+    {
+        $target = $newEmail ?? $email;
+        $limit = new \App\AttemptLimiter($this->db);
+        if (!$limit->claim('mail_addr', mb_strtolower($target), $this->request->ip, self::MAIL_ADDR_MAX_PER_ADDRESS, self::MAIL_ADDR_MAX_PER_IP)) {
+            return $this->checkView($email, $to, 429, ['error' => \App\Lang::t('auth.check.err_wait')]);
+        }
+        if (!$this->mailer->criticalFits()) {
+            return $this->checkView($email, $to, 200, ['error' => \App\Lang::t('auth.check.err_busy')]);
+        }
+        if ($newEmail !== null && !$this->users->readdress((int) $this->session->get('pending_signup'), $email, $newEmail)) {
+            return $this->checkView($email, $to, 422, ['error' => \App\Lang::t('auth.check.err_taken')]);
+        }
+        return $this->sendVerification($target, $to)
+            ? $this->checkView($target, $to, 200, ['sent' => true])
+            : $this->checkView($target, $to, 200, ['mailIssue' => true]);
+    }
+
+    /** The emailed confirmation link lands here. Opening it changes nothing
+     *  (mail scanners prefetch links): the button POSTs to activate(). Works
+     *  in any browser. */
+    public function verify(string $token = ''): Response
+    {
+        // ?t= like magic(): the request log records paths only. The path form
+        // still opens links mailed before the change.
+        if ($token === '') {
+            $t = $this->request->get['t'] ?? '';
+            $token = is_string($t) ? $t : '';
+        }
+        $account = $this->liveVerification($token);
+        return $account === null ? $this->verifyView($token, null)
+            : $this->verifyView($token, $account['penname'], !$this->registeredHere($account));
+    }
+
+    #[Post]
+    public function activate(): Response
+    {
+        $token = $this->request->postStr('token');
+        $account = $this->liveVerification($token);
+        if ($account === null) return $this->verifyView('', null);
+        // A new hash also ends every session and sign-in link made under the old one.
+        $newHash = null;
+        if (!$this->registeredHere($account)) {
+            $password = $this->request->postStr('password');
+            if (strlen($password) < 8) {
+                return $this->verifyView($token, $account['penname'], true, \App\Lang::t('auth.err_short'));
+            }
+            $newHash = password_hash($password, PASSWORD_DEFAULT);
+        }
+        $user = $this->users->consumeVerification($token, $newHash);
+        if ($user === null) return $this->verifyView('', null);
+        // The member just became email-verified; in verify mode registration
+        // already approved them, so this is the moment they join the directory.
+        (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
+        if (($refusal = $this->refusal($user)) !== null) return $this->refused($refusal);
+        $this->signIn($user);
+        \App\ActivityLog::record($this->db, (int) $user['id'], 'auth.signin');
+        return $this->redirectWithPrefCookies((int) $user['id'], $user['destination']);
+    }
+
+    /** The account a confirmation link would confirm, or null. An expired
+     *  link is consumed on sight, which frees the address. */
+    private function liveVerification(string $token): ?array
+    {
+        $account = $this->users->verification($token);
+        if ($account === null || strtotime($account['expires_at']) >= time()) return $account;
+        $this->users->consumeVerification($token);
+        return null;
+    }
+
+    private function verifyView(string $token, ?string $penname, bool $choosePassword = false, ?string $error = null): Response
     {
         $title = \App\Lang::t('auth.verify.heading');
         $html = $this->render('auth/verify', ['title' => $title,
             'head' => $this->head()->withTitle($title)->withCanonical('/auth/verify')->withNoindex(),
-            'csrf' => $this->session->csrfToken(), 'token' => $token, 'penname' => $penname, 'error' => $error]);
-        // The page carries a live credential, like magic().
-        return (new Response($html, $error === null ? 200 : 422))
+            'csrf' => $this->session->csrfToken(), 'token' => $token, 'penname' => $penname,
+            'choosePassword' => $choosePassword, 'error' => $error]);
+        // Like magic(): the address holds a live credential.
+        return (new Response($html, $penname === null ? 410 : ($error !== null ? 422 : 200)))
             ->withHeader('Referrer-Policy', 'no-referrer')
             ->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    /** Why this account may not be signed in by an emailed link, or null. */
+    private function refusal(array $user): ?string
+    {
+        return match (true) {
+            (int) $user['is_locked'] === 1 => \App\Lang::t('auth.err_locked'),
+            $user['approved_at'] === null => \App\Lang::t('auth.err_unapproved'),
+            default => null,
+        };
+    }
+
+    private function refused(string $error): Response
+    {
+        return new Response($this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'),
+            'csrf' => $this->session->csrfToken(), 'error' => $error]), 403);
+    }
+
+    /** Kip\Auth::establishSession's order (private upstream): a new session
+     *  id first, so a planted id never carries the signed-in state. */
+    private function signIn(array $user): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+        $this->session->rotateCsrf();
+        $this->session->set('user_id', (int) $user['id']);
+        $this->session->set('pwd_epoch', substr((string) $user['password_hash'], 0, Auth::EPOCH_LEN));
     }
 
     private function registerError(string $mode, string $error, string $penname, string $email): Response
@@ -351,6 +485,7 @@ final class AuthController
             'head' => $this->head()->withTitle(\App\Lang::t('auth.register.title'))->withCanonical('/auth/register')->withNoindex(),
             'csrf' => $this->session->csrfToken(),
             'error' => $error,
+            'to' => $this->to(),
             'mode' => $mode,
             'terms_url' => \App\Notices::termsUrl((string) $this->app->config('signup_terms_url', '')),
             'penname' => $penname, 'email' => $email, 'invite' => $this->request->postStr('invite'),
@@ -464,7 +599,7 @@ final class AuthController
         if (!(new \App\AttemptLimiter($this->db))->claim('mail_addr', mb_strtolower($email), $this->request->ip, self::MAIL_ADDR_MAX_PER_ADDRESS, self::MAIL_ADDR_MAX_PER_IP)) {
             return $this->linkView('sent', 200);
         }
-        $token = (new \App\LoginLinks($this->db))->request($email, $this->request->ip);
+        $token = (new \App\LoginLinks($this->db))->request($email, $this->request->ip, $this->to());
         if ($token !== null) {
             $url = \App\LoginLinks::url((string) $this->app->config('base_url', 'http://localhost:8080'), $token);
             [$subject, $body] = \App\Templates::get($this->db, 'signin_link', ...\App\Templates::pair('signin_link'));
@@ -511,15 +646,7 @@ final class AuthController
         // Refuse first: a locked or unapproved member must not burn their
         // password on a valid link only to be refused anyway (after a later
         // unlock they could then never sign in without a reset).
-        $refusal = match (true) {
-            (int) $user['is_locked'] === 1 => \App\Lang::t('auth.err_locked'),
-            $user['approved_at'] === null => \App\Lang::t('auth.err_unapproved'),
-            default => null,
-        };
-        if ($refusal !== null) {
-            return new Response($this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'),
-                'csrf' => $this->session->csrfToken(), 'error' => $refusal]), 403);
-        }
+        if (($refusal = $this->refusal($user)) !== null) return $this->refused($refusal);
         // The link went to the account's address, so using it verifies the
         // email, the same as the verification link would.
         if ($user['email_verified_at'] === null) {
@@ -528,20 +655,11 @@ final class AuthController
             $changed = $this->db->query('UPDATE users SET email_verified_at = ?, password_hash = ? WHERE id = ? AND email_verified_at IS NULL',
                 [date('c'), password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT), (int) $user['id']])->rowCount();
             if ($changed > 0) (\App\StaticCache\Cache::configured($this->app))->purgeAuthors();
-            $user = $this->db->one('SELECT * FROM users WHERE id = ?', [$user['id']]) ?? $user;
+            $user = ($this->db->one('SELECT * FROM users WHERE id = ?', [$user['id']]) ?? []) + $user;
         }
-        if ($refusal !== null) {
-            return new Response($this->render('auth/login', ['title' => \App\Lang::t('auth.login.heading'),
-                'csrf' => $this->session->csrfToken(), 'error' => $refusal]), 403);
-        }
-        // Kip\Auth::establishSession's order (private upstream): a new session
-        // id first, so a planted id never carries the signed-in state.
-        if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
-        $this->session->rotateCsrf();
-        $this->session->set('user_id', (int) $user['id']);
-        $this->session->set('pwd_epoch', substr((string) $user['password_hash'], 0, Auth::EPOCH_LEN));
+        $this->signIn($user);
         \App\ActivityLog::record($this->db, (int) $user['id'], 'auth.link_used');
-        return $this->redirectWithPrefCookies((int) $user['id']);
+        return $this->redirectWithPrefCookies((int) $user['id'], $user['destination']);
     }
 
     /** Log an account event for the member who owns $email. The address itself is
@@ -567,7 +685,7 @@ final class AuthController
         $title = \App\Lang::t('auth.link.title');
         return new Response($this->render('auth/link', ['title' => $title,
             'head' => $this->head()->withTitle($title)->withCanonical('/auth/link')->withNoindex(),
-            'state' => $state, 'loggedIn' => \App\Viewer::id($this->request, $this->session, $this->db) !== 0]), $status);
+            'state' => $state, 'to' => $this->to(), 'loggedIn' => \App\Viewer::id($this->request, $this->session, $this->db) !== 0]), $status);
     }
 
 }

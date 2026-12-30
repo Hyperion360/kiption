@@ -33,7 +33,7 @@ final class ReadOnlyMode
      *  on arrival (auth/verify finishes a sign-up). A bare name closes the
      *  whole controller. */
     public const CLOSED_PAGES = [
-        'auth/register', 'auth/verify', 'story/new', 'story/edit', 'chapter/new', 'chapter/edit',
+        'auth/register', 'auth/verify', 'auth/check', 'story/new', 'story/edit', 'chapter/new', 'chapter/edit',
         'series/new', 'series/edit', 'lists/new', 'lists/edit', 'challenges/new', 'challenges/edit',
         'review/remove', 'messages/new', 'user/contact', 'account/emailconfirm',
         'images', 'queue', 'tagqueue',
