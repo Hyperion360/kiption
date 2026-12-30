@@ -20,10 +20,14 @@ final class OtwSource
         'serial_works' => 'id, series_id, work_id, position',
         'comments' => 'id, pseud_id, comment_content, is_deleted, name, email, ip_address, user_agent, commentable_id, commentable_type, parent_id, parent_type, thread, created_at, approved, hidden_by_admin, unreviewed, spam',
         'kudos' => 'id, commentable_id, commentable_type, user_id, ip_address, created_at',
-        'bookmarks' => 'id, bookmarkable_type, bookmarkable_id, pseud_id, bookmarker_notes, private, hidden_by_admin, created_at',
+        'bookmarks' => 'id, bookmarkable_type, bookmarkable_id, pseud_id, bookmarker_notes, private, hidden_by_admin, rec, created_at',
         'admin_posts' => 'id, title, content, created_at, translated_post_id',
-        'collections' => 'id, icon_file_name', 'skins' => 'id, icon_file_name',
-        'gift_exchanges' => 'id', 'inbox_comments' => 'id', 'subscriptions' => 'id', 'gifts' => 'id',
+        'collections' => 'id, name, title, description, created_at, icon_file_name', 'skins' => 'id, icon_file_name',
+        'collection_items' => 'id, collection_id, item_id, item_type, user_approval_status, collection_approval_status',
+        'collection_participants' => 'id, collection_id, pseud_id, participant_role',
+        'gifts' => 'id, work_id, recipient_name, pseud_id, rejected',
+        'subscriptions' => 'id, user_id, subscribable_id, subscribable_type, created_at',
+        'gift_exchanges' => 'id', 'inbox_comments' => 'id',
     ];
 
     private const DEFAULTS = [
@@ -36,7 +40,10 @@ final class OtwSource
         'series' => ['hidden_by_admin' => 0, 'created_at' => '2021-01-01 00:00:00'],
         'comments' => ['is_deleted' => 0, 'approved' => 1, 'hidden_by_admin' => 0, 'unreviewed' => 0, 'spam' => 0, 'parent_type' => 'Chapter', 'commentable_type' => 'Chapter', 'created_at' => '2021-02-01 00:00:00'],
         'kudos' => ['commentable_type' => 'Work', 'created_at' => '2021-03-01 00:00:00'],
-        'bookmarks' => ['bookmarkable_type' => 'Work', 'private' => 0, 'hidden_by_admin' => 0, 'created_at' => '2021-04-01 00:00:00'],
+        'gifts' => ['rejected' => 0],
+        'collection_items' => ['item_type' => 'Work', 'user_approval_status' => 1, 'collection_approval_status' => 1],
+        'subscriptions' => ['subscribable_type' => 'User', 'created_at' => '2021-05-01 00:00:00'],
+        'bookmarks' => ['bookmarkable_type' => 'Work', 'private' => 0, 'hidden_by_admin' => 0, 'rec' => 0, 'created_at' => '2021-04-01 00:00:00'],
     ];
 
     public \PDO $pdo;

@@ -1294,9 +1294,18 @@ Old work and chapter links lead to the story page. Old profile, pseud,
 and series links also redirect while their targets are public.
 
 Kiption keeps one penname per account, approved coauthors, chapters,
-tags, warnings, series order, comments, kudos, public bookmarks, and
-news. Replies nest one level deep. Private bookmarks, collections,
-gifts, inbox messages, icons, skins, and subscriptions stay behind.
+tags, warnings, series order, comments, kudos, bookmarks, gifts,
+collections, subscriptions to members, and news. Replies nest one level
+deep.
+
+Public bookmarks become favorites, and the ones marked Rec also become
+recommendations with their notes. Other public bookmark notes stay
+behind. Each member's private bookmarks of
+works, with their notes, go to a private reading list. A collection
+becomes a closed challenge holding its approved works, and gift
+recipients show on the story. Icons, skins, gift exchange sign-ups,
+work and series subscriptions, private series bookmarks, and extra
+pseuds stay behind.
 
 Anonymous works belong to a locked account. Their creators cannot edit
 them here. Unrevealed works become drafts. Restricted works remain

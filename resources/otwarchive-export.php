@@ -8,7 +8,7 @@
  *     --dsn='mysql:host=127.0.0.1;dbname=otwarchive_production' --user=readonly --out=./export
  *
  * It only reads. What it leaves out never reaches the new site: IP addresses,
- * user agents, tokens, guest commenter emails, password salts, private
+ * user agents, tokens, guest commenter emails, password salts, admin-hidden
  * bookmarks, spam works, withheld comments, unapproved creatorships, and any
  * link between an anonymous work and its creators.
  *
@@ -55,6 +55,9 @@ final class OtwArchiveExporter
             $this->comments();
             $this->kudos();
             $this->favorites();
+            $this->gifts();
+            $this->collections();
+            $this->subscriptions();
             $this->adminPosts();
             gzclose($this->archive);
             $manifest = [
@@ -337,16 +340,76 @@ final class OtwArchiveExporter
             $anonSeries[(int) $m['series_id']] = ($anonSeries[(int) $m['series_id']] ?? []) + ($anon[(int) $m['work_id']] ?? []);
         }
         $n = 0;
-        foreach ($this->each("SELECT p.`user_id`, b.`bookmarkable_type` AS type, b.`bookmarkable_id` AS target_id, b.`created_at`
+        $private = 0;
+        foreach ($this->each("SELECT p.`user_id`, b.`bookmarkable_type` AS type, b.`bookmarkable_id` AS target_id, b.`created_at`,
+                b.`bookmarker_notes` AS notes, b.`private`, b.`rec`
                 FROM `bookmarks` b JOIN `pseuds` p ON p.`id` = b.`pseud_id`
-                WHERE b.`private` = 0 AND b.`hidden_by_admin` = 0 AND b.`bookmarkable_type` IN ('Work', 'Series')
+                WHERE (b.`private` = 0 OR b.`bookmarkable_type` = 'Work') AND b.`hidden_by_admin` = 0 AND b.`bookmarkable_type` IN ('Work', 'Series')
                 ORDER BY b.`id`") as $b) {
             $mine = $b['type'] === 'Work' ? $anon[(int) $b['target_id']] ?? [] : $anonSeries[(int) $b['target_id']] ?? [];
             if (isset($mine[(int) $b['user_id']])) continue;
+            // favorites are public on the new site, so a private one travels apart
+            if ((int) $b['private'] === 1) {
+                unset($b['private']);
+                $this->emit('private_bookmark', $b);
+                $private++;
+                continue;
+            }
+            unset($b['private']);
             $this->emit('favorite', $b);
             $n++;
         }
         $this->count('bookmarks', 'SELECT COUNT(*) FROM `bookmarks`', $n);
+        $this->count('private_bookmarks', 'SELECT COUNT(*) FROM `bookmarks` WHERE `private` = 1', $private);
+    }
+
+    private function gifts(): void
+    {
+        $anon = $this->anonymousCreators();
+        $n = 0;
+        foreach ($this->each('SELECT g.`work_id`, p.`user_id`, COALESCE(p.`name`, g.`recipient_name`) AS name FROM `gifts` g
+                JOIN `works` w ON w.`id` = g.`work_id` LEFT JOIN `pseuds` p ON p.`id` = g.`pseud_id`
+                WHERE g.`rejected` = 0 AND w.`spam` = 0 ORDER BY g.`id`') as $g) {
+            // a gift to a creator of an anonymous work would name them
+            if (isset($anon[(int) $g['work_id']][(int) $g['user_id']])) continue;
+            unset($g['user_id']);
+            $this->emit('gift', $g);
+            $n++;
+        }
+        $this->count('gifts', 'SELECT COUNT(*) FROM `gifts`', $n);
+    }
+
+    /** Works that both the creator and the collection approved. */
+    private function collections(): void
+    {
+        foreach ($this->each("SELECT c.`id`, c.`name`, c.`title`, c.`description`, c.`created_at`,
+                (SELECT MIN(p.`user_id`) FROM `collection_participants` m JOIN `pseuds` p ON p.`id` = m.`pseud_id`
+                  WHERE m.`collection_id` = c.`id` AND m.`participant_role` = 'Owner') AS owner_id
+                FROM `collections` c ORDER BY c.`id`") as $c) {
+            $this->emit('collection', $c);
+        }
+        $n = 0;
+        foreach ($this->each("SELECT i.`collection_id`, i.`item_id` AS work_id FROM `collection_items` i
+                JOIN `works` w ON w.`id` = i.`item_id`
+                WHERE i.`item_type` = 'Work' AND i.`user_approval_status` = 1 AND i.`collection_approval_status` = 1 AND w.`spam` = 0
+                ORDER BY i.`collection_id`, i.`id`") as $i) {
+            $this->emit('collection_item', $i);
+            $n++;
+        }
+        $this->count('collection_items', 'SELECT COUNT(*) FROM `collection_items`', $n);
+    }
+
+    /** Subscriptions to a member become follows. A work or series one has no
+     *  private equivalent on the new site. */
+    private function subscriptions(): void
+    {
+        $n = 0;
+        foreach ($this->each("SELECT `id`, `user_id`, `subscribable_id` AS author_id, `created_at` FROM `subscriptions`
+                WHERE `subscribable_type` = 'User' ORDER BY `id`") as $s) {
+            $this->emit('subscription', $s);
+            $n++;
+        }
+        $this->count('subscriptions', "SELECT COUNT(*) FROM `subscriptions` WHERE `subscribable_type` = 'User'", $n);
     }
 
     private function adminPosts(): void
@@ -364,16 +427,16 @@ final class OtwArchiveExporter
     private function notCarried(): array
     {
         $out = [];
-        foreach (['collections' => 'collections', 'gift exchanges' => 'gift_exchanges', 'gifts' => 'gifts',
-                  'inbox messages' => 'inbox_comments', 'skins' => 'skins',
-                  'subscriptions' => 'subscriptions'] as $label => $table) {
+        foreach (['gift exchange sign-ups and matching' => 'gift_exchanges', 'skins' => 'skins'] as $label => $table) {
             try { $out[$label] = $this->total("SELECT COUNT(*) FROM `{$table}`"); } catch (\PDOException) {}
         }
+        $out['work and series subscriptions'] = $this->total("SELECT COUNT(*) FROM `subscriptions` WHERE `subscribable_type` <> 'User'");
         $out['icons'] = 0;
         foreach (['pseuds', 'collections', 'skins'] as $table) {
             $out['icons'] += $this->total("SELECT COUNT(*) FROM `{$table}` WHERE `icon_file_name` IS NOT NULL AND `icon_file_name` <> ''");
         }
-        $out['private or admin-hidden bookmarks'] = $this->total('SELECT COUNT(*) FROM `bookmarks` WHERE `private` = 1 OR `hidden_by_admin` = 1');
+        $out['admin-hidden or private series bookmarks'] = $this->total("SELECT COUNT(*) FROM `bookmarks`
+            WHERE `hidden_by_admin` = 1 OR (`private` = 1 AND `bookmarkable_type` <> 'Work')");
         $out['spam works'] = $this->total('SELECT COUNT(*) FROM `works` WHERE `spam` = 1');
         return $out;
     }

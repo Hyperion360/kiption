@@ -4,6 +4,7 @@ namespace App\Tests;
 use App\Import\BundleReader;
 use App\Import\LegacyRedirects;
 use App\Import\OtwArchiveImport;
+use App\Repositories\UserRepository;
 use App\Tests\Support\OtwSource;
 use Kip\App;
 use Kip\Database;
@@ -691,5 +692,79 @@ final class OtwArchiveImportTest extends TestCase
         $this->db->exec('DROP TRIGGER boom');
         $this->import($bundle);
         self::assertSame(1, (int) $this->row("SELECT COUNT(*) c FROM stories WHERE title = 'A Work'")['c']);
+    }
+
+    public function testGiftsPrivateBookmarksCollectionsAndSubscriptionsArrive(): void
+    {
+        $src = new OtwSource();
+        [$writer, $pseud] = $src->user('writer');
+        [$reader, $readerPseud] = $src->user('reader');
+        [$work] = $src->work('A Present', [$pseud]);
+        $src->add('gifts', ['work_id' => $work, 'pseud_id' => $readerPseud]);
+        $src->add('gifts', ['work_id' => $work, 'recipient_name' => 'A Friend']);
+        $src->add('gifts', ['work_id' => $work, 'recipient_name' => 'Refused', 'rejected' => 1]);
+        $src->add('bookmarks', ['bookmarkable_id' => $work, 'pseud_id' => $readerPseud, 'private' => 1, 'bookmarker_notes' => '<p>Reread in winter.</p>']);
+        [, $fanPseud] = $src->user('fan');
+        $src->add('bookmarks', ['bookmarkable_id' => $work, 'pseud_id' => $fanPseud, 'rec' => 1, 'bookmarker_notes' => '<p>Read this.</p>']);
+        $col = $src->add('collections', ['name' => 'yule', 'title' => 'Yule Exchange', 'description' => '<p>Winter gifts.</p>']);
+        $src->add('collection_participants', ['collection_id' => $col, 'pseud_id' => $pseud, 'participant_role' => 'Owner']);
+        $src->add('collection_items', ['collection_id' => $col, 'item_id' => $work]);
+        [$other] = $src->work('Not Approved', [$pseud]);
+        $src->add('collection_items', ['collection_id' => $col, 'item_id' => $other, 'collection_approval_status' => 0]);
+        $src->add('subscriptions', ['user_id' => $reader, 'subscribable_id' => $writer]);
+        $src->add('subscriptions', ['user_id' => $reader, 'subscribable_id' => $work, 'subscribable_type' => 'Work']);
+
+        $bundle = $src->export($this->dir . '/out');
+        $report = $this->import($bundle);
+        $this->import($bundle); // a rerun adds nothing
+
+        $db = new Database('sqlite:' . $this->dbPath);
+        $n = static fn(string $sql): int => (int) $db->one($sql)['c'];
+        self::assertSame('reader, A Friend', $db->one("SELECT gift_to FROM stories WHERE title = 'A Present'")['gift_to']);
+        $list = $db->one("SELECT l.is_public, i.note, u.penname FROM reading_list_items i
+            JOIN reading_lists l ON l.id = i.list_id JOIN users u ON u.id = l.owner_id");
+        self::assertSame([0, 'Reread in winter.', 'reader'], [(int) $list['is_public'], $list['note'], $list['penname']]);
+        self::assertSame(1, $n('SELECT COUNT(*) c FROM favorites'), 'favorites are public: a private bookmark is not one');
+        $rec = $db->one("SELECT r.note, u.penname FROM recommendations r JOIN users u ON u.id = r.user_id
+            JOIN import_map m ON m.new_id = r.id AND m.legacy_table = 'otw_recommendation'");
+        self::assertSame(['Read this.', 'fan'], array_values($rec));
+        $challenge = $db->one('SELECT c.title, c.summary, u.penname FROM challenges c
+            JOIN users u ON u.id = c.owner_id JOIN import_map m ON m.new_id = c.id AND m.legacy_table = \'otw_collection\'');
+        self::assertSame(['Yule Exchange', 'Winter gifts.', 'writer'], array_values($challenge));
+        self::assertSame(1, $n("SELECT COUNT(*) c FROM challenge_items i JOIN import_map m
+            ON m.new_id = i.challenge_id AND m.legacy_table = 'otw_collection'"));
+        self::assertSame(1, $n('SELECT COUNT(*) c FROM follows'));
+        self::assertSame(1, $n('SELECT COUNT(*) c FROM reading_lists'));
+        self::assertStringContainsString('not carried, work and series subscriptions: 1', $report);
+        self::assertStringNotContainsString('MISMATCH', $report);
+    }
+
+    public function testRecommendationsAndGiftsDoNotExposeHiddenWorksOrAnonymousCreators(): void
+    {
+        $src = new OtwSource();
+        [, $pseud] = $src->user('writer');
+        [, $fanPseud] = $src->user('fan');
+        [$anon] = $src->work('Unsigned', [$pseud], ['in_anon_collection' => 1]);
+        $src->add('gifts', ['work_id' => $anon, 'pseud_id' => $pseud]);
+        $src->add('bookmarks', ['bookmarkable_id' => $anon, 'pseud_id' => $pseud, 'rec' => 1]);
+        [$members] = $src->work('Members Only', [$pseud], ['restricted' => 1]);
+        [$unposted] = $src->work('Unposted Draft', [$pseud], ['posted' => 0]);
+        [$open] = $src->work('Open Work', [$pseud]);
+        foreach ([$members, $unposted] as $work) $src->add('bookmarks', ['bookmarkable_id' => $work, 'pseud_id' => $fanPseud, 'rec' => 1]);
+        $src->add('bookmarks', ['bookmarkable_id' => $open, 'pseud_id' => $fanPseud, 'rec' => 1, 'bookmarker_notes' => 'Good ~~9|Fake|fake|x']);
+
+        $this->load($src);
+
+        $db = new Database('sqlite:' . $this->dbPath);
+        self::assertSame(0, (int) $db->one("SELECT COUNT(*) c FROM recommendations r JOIN users u ON u.id = r.user_id WHERE u.penname = 'writer'")['c']);
+        self::assertSame('', (string) $db->one("SELECT gift_to FROM stories WHERE title = 'Unsigned'")['gift_to']);
+        $slug = $db->one("SELECT profile_slug FROM users WHERE penname = 'fan'")['profile_slug'];
+        $recs = json_decode((new UserRepository($db))->profilePage($slug, 'recent', 10)['rec_list'], true);
+        self::assertSame(['Open Work'], array_column($recs, 'title'));
+        self::assertSame(['Good ~~9|Fake|fake|x'], array_column($recs, 'note'));
+        $page = $this->page('/user/view/' . $slug);
+        self::assertStringContainsString('Open Work', $page);
+        self::assertStringNotContainsString('Members Only', $page);
+        self::assertStringNotContainsString('Unposted Draft', $page);
     }
 }

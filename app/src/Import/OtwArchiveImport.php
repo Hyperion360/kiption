@@ -8,8 +8,8 @@ use Kip\Database;
  *
  *  The privacy rules are enforced here as well as in the exporter: an
  *  anonymous work belongs to a locked placeholder account and nothing on it
- *  points back to its creators, and withheld comments and private bookmarks
- *  are refused whatever the bundle holds. */
+ *  points back to its creators, withheld comments are refused whatever
+ *  the bundle holds, and a private bookmark never becomes a public favorite. */
 final class OtwArchiveImport
 {
     private const ANONYMOUS_COMMENTER = 'Anonymous Creator';
@@ -19,6 +19,8 @@ final class OtwArchiveImport
         'users' => 'otw_user', 'works' => 'otw_work', 'chapters' => 'otw_chapter', 'creatorships' => null, 'taggings' => null,
         'series' => 'otw_series', 'serial_works' => 'otw_serial_work', 'comments' => 'otw_comment', 'kudos' => 'otw_kudo',
         'bookmarks' => 'otw_favorite', 'admin_posts' => 'otw_post',
+        'gifts' => null, 'private_bookmarks' => 'otw_private_bookmark', 'collection_items' => 'otw_collection_item',
+        'subscriptions' => 'otw_follow',
     ];
 
     private Report $report;
@@ -87,6 +89,11 @@ final class OtwArchiveImport
             $this->passComments();
             $this->passKudosAndBookmarks();
             $this->passNews();
+            $this->passGifts();
+            $this->passPrivateBookmarks();
+            $this->passRecommendations();
+            $this->passCollections();
+            $this->passSubscriptions();
             if ($this->mode === 'dry-run') {
                 $out = $this->renderReport() . $this->verify();
                 $this->db->rollBack();
@@ -542,6 +549,117 @@ final class OtwArchiveImport
         }
     }
 
+    /** Only stories this run created: a rerun must not undo a later edit. */
+    private function passGifts(): void
+    {
+        $names = [];
+        foreach ($this->rows('gift') as $g) {
+            $work = (int) $g['work_id'];
+            if (!isset($this->stories[$work])) { $this->report->drop('gift on a work that did not import'); continue; }
+            $this->counts['gifts'] = ($this->counts['gifts'] ?? 0) + 1;
+            $name = OtwArchiveMapper::plain($g['name'] ?? null);
+            if ($name !== '' && isset($this->created[$work])) $names[$work][] = $name;
+        }
+        foreach ($names as $work => $list) {
+            $line = implode(', ', $list);
+            if (mb_strlen($line) > 120) $this->report->drop('gift recipients past 120 characters (line shortened)');
+            $this->db->query('UPDATE stories SET gift_to = ? WHERE id = ?', [mb_substr($line, 0, 120), $this->stories[$work]]);
+        }
+    }
+
+    /** One private reading list per member: favorites show on public profiles. */
+    private function passPrivateBookmarks(): void
+    {
+        foreach ($this->rows('private_bookmark') as $b) {
+            $sourceUser = (int) $b['user_id'];
+            $work = (int) $b['target_id'];
+            $key = "{$sourceUser}:{$work}";
+            if ($this->mappedId('otw_private_bookmark', $key) !== null) continue;
+            if ($this->isOwnAnonymousWork($work, $sourceUser)) continue;
+            $story = $this->stories[$work] ?? null;
+            $user = $this->users[$sourceUser] ?? null;
+            if ($story === null || $user === null) { $this->report->drop('private bookmark of something that did not import'); continue; }
+            $list = $this->mappedId('otw_private_list', (string) $sourceUser);
+            if ($list === null) {
+                $this->db->query('INSERT INTO reading_lists (owner_id, title, slug, is_public) VALUES (?, ?, ?, 0)',
+                    [$user, 'Private Bookmarks', $this->slug('reading_lists', 'slug', 'private-bookmarks', $user)]);
+                $list = (int) $this->db->lastInsertId();
+                $this->record('otw_private_list', (string) $sourceUser, 'reading_lists', $list);
+            }
+            $added = $this->db->query('INSERT OR IGNORE INTO reading_list_items (list_id, story_id, position, note, added_at)
+                VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM reading_list_items WHERE list_id = ?), ?, ?)',
+                [$list, $story, $list, OtwArchiveMapper::plain($b['notes'] ?? ''), OtwArchiveMapper::date($b['created_at'] ?? null, gmdate('c'))])->rowCount();
+            if ($added === 0) { $this->report->drop('second bookmark of one thing by one member'); continue; }
+            $this->record('otw_private_bookmark', $key, 'reading_list_items', (int) $this->db->lastInsertId());
+        }
+    }
+
+    /** A public bookmark its owner marked "Rec" is a recommendation, note and all. */
+    private function passRecommendations(): void
+    {
+        foreach ($this->rows('favorite') as $b) {
+            if ((int) ($b['rec'] ?? 0) !== 1 || ($b['type'] ?? '') !== 'Work') continue;
+            // a recommendation is public: the same refusals as the bookmark pass
+            if (!empty($b['private']) || !empty($b['hidden_by_admin'])) continue;
+            if ($this->isOwnAnonymousWork((int) $b['target_id'], (int) $b['user_id'])) continue;
+            $key = (int) $b['user_id'] . ':' . (int) $b['target_id'];
+            if ($this->mappedId('otw_recommendation', $key) !== null) continue;
+            $story = $this->stories[(int) $b['target_id']] ?? null;
+            $user = $this->users[(int) $b['user_id']] ?? null;
+            if ($story === null || $user === null) continue; // the bookmark pass reported it
+            $added = $this->db->query('INSERT OR IGNORE INTO recommendations (user_id, story_id, note, created_at) VALUES (?, ?, ?, ?)',
+                [$user, $story, OtwArchiveMapper::plain($b['notes'] ?? ''), OtwArchiveMapper::date($b['created_at'] ?? null, gmdate('c'))])->rowCount();
+            if ($added === 1) $this->record('otw_recommendation', $key, 'recommendations', (int) $this->db->lastInsertId());
+        }
+    }
+
+    /** A collection becomes a closed challenge: a public, curated set with an owner. */
+    private function passCollections(): void
+    {
+        $items = [];
+        foreach ($this->rows('collection_item') as $i) {
+            if (!isset($this->stories[(int) $i['work_id']])) { $this->report->drop('collection entry that did not import'); continue; }
+            $items[(int) $i['collection_id']][] = (int) $i['work_id'];
+        }
+        foreach ($this->rows('collection') as $c) {
+            $source = (int) $c['id'];
+            if (!isset($items[$source])) { $this->report->drop('collection with no imported work'); continue; }
+            $id = $this->mappedId('otw_collection', (string) $source);
+            if ($id === null) {
+                $title = OtwArchiveMapper::plain($c['title'] ?? null, (string) ($c['name'] ?? 'Collection'));
+                $created = OtwArchiveMapper::date($c['created_at'] ?? null, gmdate('c'));
+                $owner = $this->users[(int) ($c['owner_id'] ?? 0)] ?? $this->placeholder;
+                $this->db->query("INSERT INTO challenges (title, slug, summary, owner_id, membership, created_at, updated_at) VALUES (?, ?, ?, ?, 'closed', ?, ?)",
+                    [$title, $this->slug('challenges', 'slug', \App\Slug::make($title, 'collection'), $source),
+                     OtwArchiveMapper::plain($c['description'] ?? ''), $owner, $created, $created]);
+                $id = (int) $this->db->lastInsertId();
+                $this->record('otw_collection', (string) $source, 'challenges', $id);
+            }
+            foreach ($items[$source] as $position => $work) {
+                $key = "{$source}:{$work}";
+                if ($this->mappedId('otw_collection_item', $key) !== null) continue;
+                $added = $this->db->query('INSERT OR IGNORE INTO challenge_items (challenge_id, story_id, position, confirmed) VALUES (?, ?, ?, 1)',
+                    [$id, $this->stories[$work], $position + 1])->rowCount();
+                if ($added === 1) $this->record('otw_collection_item', $key, 'challenge_items', (int) $this->db->lastInsertId());
+            }
+        }
+    }
+
+    private function passSubscriptions(): void
+    {
+        foreach ($this->rows('subscription') as $s) {
+            $source = (string) (int) $s['id'];
+            if ($this->mappedId('otw_follow', $source) !== null) continue;
+            $follower = $this->users[(int) $s['user_id']] ?? null;
+            $author = $this->users[(int) $s['author_id']] ?? null;
+            if ($follower === null || $author === null || $follower === $author) { $this->report->drop('subscription without both accounts'); continue; }
+            $added = $this->db->query('INSERT OR IGNORE INTO follows (follower_id, author_id, created_at) VALUES (?, ?, ?)',
+                [$follower, $author, OtwArchiveMapper::date($s['created_at'] ?? null, gmdate('c'))])->rowCount();
+            if ($added === 0) { $this->report->drop('repeat subscription'); continue; }
+            $this->record('otw_follow', $source, 'follows', (int) $this->db->lastInsertId());
+        }
+    }
+
     private function ratingId(string $label): int
     {
         if (($row = $this->db->one('SELECT id FROM ratings WHERE label = ?', [$label])) !== null) return (int) $row['id'];
@@ -624,7 +742,7 @@ final class OtwArchiveImport
             $flag = $imported > $exported ? ' MISMATCH' : ($imported < $exported ? ' (short by ' . ($exported - $imported) . ', see the dropped lines)' : '');
             $lines[] = sprintf('%-14s source %d, exported %d, imported %d%s', $table, (int) $c['source'], $exported, $imported, $flag);
         }
-        $lines[] = 'Rows the exporter left on the source: spam and deleted content, private bookmarks, unapproved';
+        $lines[] = 'Rows the exporter left on the source: spam and deleted content, admin-hidden bookmarks, unapproved';
         $lines[] = 'creatorships, chapter creatorships, anonymous creators, translated admin posts.';
         return implode("\n", $lines) . "\n";
     }

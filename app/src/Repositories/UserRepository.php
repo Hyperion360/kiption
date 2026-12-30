@@ -337,8 +337,9 @@ final class UserRepository
      *  correlated columns (profilePage's shelves). The member's
      *  recommendations ride as a correlated SCALAR subquery (never a second
      *  LEFT JOIN: a second one-to-many join onto an already-aggregating query
-     *  fans out rows and cross-corrupts the existing pivots), '~~'-joined
-     *  id|title|slug|note rows decoded by UserController::view. Any unlocked
+     *  fans out rows and cross-corrupts the existing pivots), a JSON array
+     *  decoded by UserController::view, under the same visibility gates as the
+     *  other shelves. Any unlocked
      *  member with a penname is linkable by direct URL; the directory lists
      *  only approved+verified members (plan review finding 17). */
     private function profileSql(string $extra): string
@@ -347,9 +348,9 @@ final class UserRepository
                     (SELECT COUNT(*) FROM stories st WHERE st.deleted_at IS NULL AND st.validated = 1
                        AND st.id IN (' . self::WRITTEN_BY_U . ')) story_count,
                     (SELECT COUNT(*) FROM series ser WHERE ser.owner_id = u.id) series_count,
-                    (SELECT GROUP_CONCAT(s.id || \'|\' || s.title || \'|\' || s.slug || \'|\' || r.note, \'~~\')
+                    (SELECT json_group_array(json_object(\'id\', s.id, \'title\', s.title, \'slug\', s.slug, \'note\', r.note))
                      FROM recommendations r JOIN stories s ON s.id = r.story_id
-                     WHERE r.user_id = u.id) AS rec_list,
+                     WHERE r.user_id = u.id AND s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0) AS rec_list,
                     (SELECT json_group_array(json_object(\'label\', x.label, \'type\', x.type, \'value\', x.value))
                      FROM (SELECT f.label, f.type, v.value FROM profile_field_values v JOIN profile_fields f ON f.id = v.field_id
                            WHERE v.user_id = u.id AND v.value != \'\' ORDER BY f.position, f.id) x) AS field_list' . $extra . '
