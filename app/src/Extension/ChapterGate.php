@@ -12,6 +12,8 @@ use Kip\Database;
  * It must be autoloadable when the config names it.
  *
  * A "gated" chapter is one whose sql('chapter', ...) value is not NULL.
+ * Its content column is shown to everyone (reader, whole work, downloads,
+ * feeds, search), so it must hold only the teaser; keep the full text elsewhere.
  *
  * Pages stay at one content query: a gate never queries while rendering.
  * It hands over SQL expressions, which are folded into the page's own
