@@ -5,6 +5,8 @@ use Kip\Database;
 
 final class UserRepository
 {
+    private const INVALID_EMAIL = 'That email address is not valid.';
+
     /** The author's slug for a story card, or NULL when their profile page
      *  would 404 (the same gate findByProfileSlug applies), so the card shows
      *  a plain name instead of a dead link. Expects `users` aliased as `u`. */
@@ -121,7 +123,7 @@ final class UserRepository
     public function readdressRefusal(int $userId, string $email): ?string
     {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || \App\AccountSecurity::isReservedEmail($email)) {
-            return 'That email address is not valid.';
+            return self::INVALID_EMAIL;
         }
         $taken = $this->db->one('SELECT 1 AS x FROM users WHERE LOWER(email) = LOWER(?) AND id != ?', [$email, $userId]);
         return $taken === null ? null : \App\Lang::t('auth.check.err_taken');
@@ -160,7 +162,7 @@ final class UserRepository
         }
         $penname = (string) self::normalizePenname($penname);
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || \App\AccountSecurity::isReservedEmail($email)) {
-            return [false, 'That email address is not valid.'];
+            return [false, self::INVALID_EMAIL];
         }
         if (strlen($password) < 8) {
             return [false, \App\Lang::t('auth.err_short')];

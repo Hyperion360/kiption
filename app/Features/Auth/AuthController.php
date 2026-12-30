@@ -357,11 +357,11 @@ final class AuthController
         $to = $this->to() ?? $pending['destination'];
         $email = $this->request->postStr('email');
         // The refusal says whether an address is taken, so tries are counted first.
-        $id = (string) (int) $this->session->get('pending_signup');
-        if (!(new \App\AttemptLimiter($this->db))->claim('readdress', $id, $this->request->ip, self::READDRESS_MAX_PER_SIGNUP, self::MAIL_ADDR_MAX_PER_IP)) {
+        $userId = (int) $this->session->get('pending_signup');
+        if (!(new \App\AttemptLimiter($this->db))->claim('readdress', (string) $userId, $this->request->ip, self::READDRESS_MAX_PER_SIGNUP, self::MAIL_ADDR_MAX_PER_IP)) {
             return $this->checkView($pending['email'], $to, 429, ['error' => \App\Lang::t('auth.check.err_wait')]);
         }
-        if (($refusal = $this->users->readdressRefusal((int) $this->session->get('pending_signup'), $email)) !== null) {
+        if (($refusal = $this->users->readdressRefusal($userId, $email)) !== null) {
             return $this->checkView($pending['email'], $to, 422, ['error' => $refusal]);
         }
         return $this->mailPending($pending['email'], $to, $email);
