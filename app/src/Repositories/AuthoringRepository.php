@@ -989,7 +989,13 @@ final class AuthoringRepository
             // chapter here is unvalidated so bookmarks on it should not
             // exist, but validation states can flip.
             $this->db->query('DELETE FROM bookmarks WHERE chapter_id = ?', [$ch['id']]);
-            $this->db->query('DELETE FROM chapters WHERE id = ?', [$ch['id']]);
+            // A queue page loaded before another moderator approved the
+            // schedule must not delete it, so the delete itself checks.
+            $gone = $this->db->query('DELETE FROM chapters WHERE id = ? AND validated = 0 AND NOT (release_cleared = 2 AND publish_at IS NOT NULL)', [$ch['id']]);
+            if ($gone->rowCount() === 0) {
+                $this->db->rollBack();
+                return null;
+            }
             $this->db->query('UPDATE chapters SET position = position - 1 WHERE story_id = ? AND position > ?',
                 [$ch['story_id'], $ch['position']]);
             $this->db->commit();

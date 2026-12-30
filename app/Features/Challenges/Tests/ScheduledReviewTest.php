@@ -208,6 +208,17 @@ final class ScheduledReviewTest extends TestCase
         $this->assertSame(1, (int) $this->chapter('Sent')['validated']);
     }
 
+    public function test_a_stale_remove_leaves_an_approved_schedule_alone(): void
+    {
+        $this->story('mine', 'live');
+        $this->create($this->member, 'mine', 'Sent');
+        $id = $this->chapter('Sent')['id'];
+        $this->approve('Sent');
+        // a second moderator's queue page, loaded before the approval
+        $this->client($this->moderator)->postWithToken("/queue/chapter/$id/remove", ['confirmed' => '1']);
+        $this->assertSame('2099-01-01T00:00:00Z', $this->chapter('Sent')['publish_at']);
+    }
+
     public function test_approving_a_chapter_past_its_time_publishes_it_at_once(): void
     {
         $this->story('mine', 'live');
