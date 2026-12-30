@@ -35,7 +35,7 @@
 | [import_map](import_map.md) | 5 |  | table |
 | [legacy_urls](legacy_urls.md) | 4 |  | table |
 | [legacy_log](legacy_log.md) | 5 |  | table |
-| [email_verifications](email_verifications.md) | 3 |  | table |
+| [email_verifications](email_verifications.md) | 4 |  | table |
 | [invites](invites.md) | 6 |  | table |
 | [notifications](notifications.md) | 8 |  | table |
 | [story_kudos](story_kudos.md) | 5 |  | table |
@@ -61,7 +61,7 @@
 | [legacy_page_urls](legacy_page_urls.md) | 2 |  | table |
 | [epub_imports](epub_imports.md) | 3 |  | table |
 | [mail_sends](mail_sends.md) | 2 |  | table |
-| [login_links](login_links.md) | 6 |  | table |
+| [login_links](login_links.md) | 7 |  | table |
 | [site_languages](site_languages.md) | 4 |  | table |
 | [site_text](site_text.md) | 4 |  | table |
 | [characters](characters.md) | 5 |  | table |
@@ -883,7 +883,7 @@ CREATE TABLE email_verifications (
             email TEXT PRIMARY KEY,
             token_hash TEXT NOT NULL UNIQUE,
             expires_at TEXT NOT NULL
-        )
+        , destination TEXT)
 ```
 
 </details>
@@ -895,6 +895,7 @@ CREATE TABLE email_verifications (
 | email | TEXT |  | true |  |  |  |
 | token_hash | TEXT |  | false |  |  |  |
 | expires_at | TEXT |  | false |  |  |  |
+| destination | TEXT |  | true |  |  |  |
 
 ## Constraints
 
@@ -1516,7 +1517,7 @@ CREATE TABLE login_links (
             pwd_epoch TEXT NOT NULL,
             expires_at TEXT NOT NULL,
             created_at TEXT NOT NULL
-        )
+        , destination TEXT)
 ```
 
 </details>
@@ -1531,6 +1532,7 @@ CREATE TABLE login_links (
 | pwd_epoch | TEXT |  | false |  |  |  |
 | expires_at | TEXT |  | false |  |  |  |
 | created_at | TEXT |  | false |  |  |  |
+| destination | TEXT |  | true |  |  |  |
 
 ## Constraints
 
