@@ -860,28 +860,42 @@ final class AuthoringRepository
      *  first lines) and h its word count; both ride the same statement. */
     public function queueRows(int $userId): array
     {
+        // A gate's hold on a waiting story or chapter rides the same statement, as r.
+        $story = Gate::expr('queue_story', 's');
+        $chapter = Gate::expr('queue_chapter', 'ch');
+        $held = fn (string $expr, string $as = ''): string => $story . $chapter === '' ? '' : ', ' . ($expr === '' ? 'NULL' : "({$expr})") . $as;
         return $this->db->all(
-            "SELECT '0gate' AS k, u.id AS a, u.penname AS b, u.role AS c, " . (Gate::expr('queue', 'u') === '' ? 'NULL' : '(' . Gate::expr('queue', 'u') . ')') . " AS d, NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS m, NULL AS n, NULL AS o, NULL AS p, NULL AS q
+            "SELECT '0gate' AS k, u.id AS a, u.penname AS b, u.role AS c, " . (Gate::expr('queue', 'u') === '' ? 'NULL' : '(' . Gate::expr('queue', 'u') . ')') . " AS d, NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS m, NULL AS n, NULL AS o, NULL AS p, NULL AS q" . $held('', ' AS r') . "
              FROM users u WHERE u.id = ? AND u.role IN ('moderator', 'admin')
              UNION ALL
-             SELECT 'story', s.id, s.title, s.slug, au.penname, s.updated_at, " . self::AUTHOR_FACTS . ", substr(s.summary, 1, 600) || CASE WHEN length(s.summary) > 600 THEN '...' ELSE '' END, s.word_count, " . self::STORY_PANE . "
+             SELECT 'story', s.id, s.title, s.slug, au.penname, s.updated_at, " . self::AUTHOR_FACTS . ", substr(s.summary, 1, 600) || CASE WHEN length(s.summary) > 600 THEN '...' ELSE '' END, s.word_count, " . self::STORY_PANE . $held($story) . "
              FROM stories s JOIN users au ON au.id = s.author_id
              WHERE " . self::WAITING_STORY . "
              UNION ALL
-             SELECT 'chapter', ch.id, ch.title, s.slug, au.penname, ch.updated_at, " . self::AUTHOR_FACTS . ", substr(ch.content, 1, 600) || CASE WHEN length(ch.content) > 600 THEN '...' ELSE '' END, ch.word_count, " . self::CHAPTER_PANE . "
+             SELECT 'chapter', ch.id, ch.title, s.slug, au.penname, ch.updated_at, " . self::AUTHOR_FACTS . ", substr(ch.content, 1, 600) || CASE WHEN length(ch.content) > 600 THEN '...' ELSE '' END, ch.word_count, " . self::CHAPTER_PANE . $held($chapter) . "
              FROM chapters ch JOIN stories s ON s.id = ch.story_id JOIN users au ON au.id = s.author_id
              WHERE " . self::WAITING_CHAPTER . "
              UNION ALL
-             SELECT 'member', us.id, us.penname, us.email, NULL, us.created_at, NULL, NULL, NULL, " . self::NO_PANE . "
+             SELECT 'member', us.id, us.penname, us.email, NULL, us.created_at, NULL, NULL, NULL, " . self::NO_PANE . $held('') . "
              FROM users us WHERE " . self::WAITING_MEMBER . "
              UNION ALL
-             SELECT 'report', rp.id, rp.reason, COALESCE(st.slug, ''), (SELECT body FROM reviews rb WHERE rb.id = rp.review_id), rp.created_at, NULL, NULL, NULL, " . self::NO_PANE . "
+             SELECT 'report', rp.id, rp.reason, COALESCE(st.slug, ''), (SELECT body FROM reviews rb WHERE rb.id = rp.review_id), rp.created_at, NULL, NULL, NULL, " . self::NO_PANE . $held('') . "
              FROM reports rp LEFT JOIN stories st ON st.id = rp.story_id
              WHERE rp.resolved_at IS NULL
              UNION ALL
-             SELECT '1takedown', td.id, td.path, td.complainant_name, td.email, td.created_at, td.signature, NULL, NULL, " . self::NO_PANE . "
+             SELECT '1takedown', td.id, td.path, td.complainant_name, td.email, td.created_at, td.signature, NULL, NULL, " . self::NO_PANE . $held('') . "
              FROM takedown_requests td WHERE td.status = 'suspended'
              ORDER BY k, e LIMIT 151", [$userId]);
+    }
+
+    /** Where a waiting row is reviewed instead of approved from the queue, or null. */
+    public function reviewElsewhere(string $kind, int $id): ?string
+    {
+        [$table, $alias] = $kind === 'story' ? ['stories', 's'] : ['chapters', 'ch'];
+        $expr = Gate::expr('queue_' . $kind, $alias);
+        if ($expr === '') return null;
+        $row = $this->db->one("SELECT ({$expr}) AS held FROM {$table} {$alias} WHERE {$alias}.id = ?", [$id]);
+        return Gate::approval($kind, $id, $row['held'] ?? null);
     }
 
     /** Approve a story and every chapter under it. Returns [slug, cats,

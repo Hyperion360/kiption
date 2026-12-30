@@ -424,6 +424,7 @@ a.btn.btn-primary, a.btn.btn-primary:hover { background: var(--btn); border-colo
 /* Approve is the expected answer, so it alone is filled; Remove and Reject
    stay outlined. Same height as its neighbours. */
 .queue-actions .btn-primary { min-height: 44px; padding-inline: 16px; }
+.queue-actions a.queue-review { gap: .35em; }
 .link-btn { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .link-btn:hover { background: none; color: var(--accent-hover); }
 /* Form card (Kip blog S3 "Leave a comment"): a white surface holding a

@@ -71,6 +71,13 @@ final class Gate
         return self::$gate?->redirect($slot, $context);
     }
 
+    /** Where a queued row is reviewed instead of being approved here, or null.
+     *  $value is the row's 'queue_story' or 'queue_chapter' column. */
+    public static function approval(string $kind, int $id, mixed $value): ?string
+    {
+        return $value === null ? null : self::redirect('approve_' . $kind, ['id' => $id, 'value' => (string) $value]);
+    }
+
     public static function beforeDelete(Database $db, string $kind, int $id): void
     {
         self::$gate?->beforeDelete($db, $kind, $id);

@@ -27,6 +27,11 @@ interface ChapterGate
      *   'story'    stories row
      *   'profile'  users row on the author profile
      *   'queue'    users row of the signed-in moderator
+     *   'queue_story'    stories row waiting in the queue
+     *   'queue_chapter'  chapters row waiting in the queue
+     *
+     * For the last two, NULL means the queue may approve the row. Anything else
+     * is handed to redirect() as 'approve_story' or 'approve_chapter'.
      */
     public function sql(string $slot, string $alias): string;
 
@@ -59,7 +64,7 @@ interface ChapterGate
     public function slot(string $name, array $context): string;
 
     /**
-     * A local URL to send the writer to instead, or null to carry on.
+     * A local URL to send the person to instead, or null to carry on.
      *
      *   'edit'         a gated chapter's editor and its update (slug, position, value: chapter)
      *   'new_chapter'  before the New Chapter form and before its save (slug,
@@ -67,6 +72,12 @@ interface ChapterGate
      *                  question was answered. The form posts with the query it
      *                  was opened with. A refused save keeps the writer's text
      *                  and links to the URL instead of redirecting.
+     *   'approve_story', 'approve_chapter'
+     *                  a moderator is approving a held row (id, value:
+     *                  queue_story or queue_chapter). The URL is where it is
+     *                  reviewed instead: the queue links there in place of
+     *                  its Approve button and sends an approval post there.
+     *                  Scheduled releases do not ask.
      *
      * @param array<string, mixed> $context
      */
