@@ -3561,7 +3561,7 @@ html.js .ed-pub-story .ed-prow-head[aria-expanded="true"] + .ed-prow-body { disp
    a scroll-snap strip with a page a screen. */
 body:has(.comic) .site-main { padding: 0; max-width: none; }
 .comic img { display: block; width: 100%; height: auto; }
-.comic .comic-beacon { width: 1px; height: 1px; }
+.comic img[src^="/beacon/"] { width: 1px; height: 1px; }
 .reader.comic .reader-main, .reader.comic:not(.reader-focus) .reader-main { padding: 0; max-width: none; margin: 0; }
 .comic-num { display: inline-flex; align-items: center; justify-content: center; min-width: 64px; min-height: 44px; color: var(--ink-2); font: 13px var(--sans); font-variant-numeric: tabular-nums; }
 .comic-scroll { max-width: 800px; margin-inline: auto; }

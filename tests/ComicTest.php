@@ -271,4 +271,12 @@ final class ComicTest extends TaxonomyCase
         $this->assertSame('done', Comic::savingView($this->db, $slug, 'ltr', static fn() => 'done'));
         $this->assertSame('ltr', $this->row("SELECT comic_view FROM stories WHERE slug = 'salt'")['comic_view']);
     }
+
+    public function test_a_beacon_recreated_by_infinite_scroll_stays_one_pixel(): void
+    {
+        // infinite.js rebuilds the parked beacon without a class, so the rule
+        // that keeps it out of the comic's full-width images must match by src
+        $css = file_get_contents(dirname(__DIR__) . '/public/assets/reader.css');
+        $this->assertMatchesRegularExpression('/\.comic img\[src\^="\/beacon\/"\]\s*\{[^}]*width:\s*1px;\s*height:\s*1px/', $css);
+    }
 }
