@@ -54,7 +54,7 @@ final class RegisterTest extends TestCase
     private function verifyTokenFromMail(): string
     {
         $log = (string) file_get_contents($this->mailLog);
-        $ok = preg_match_all('#/auth/verify/([0-9a-f]{64})#', $log, $m);
+        $ok = preg_match_all('#/auth/verify\?t=([0-9a-f]{64})#', $log, $m);
         $this->assertGreaterThan(0, $ok, 'verification mail was written');
         return $m[1][count($m[1]) - 1]; // LAST token wins (per-test log, no stale-run contamination)
     }

@@ -66,7 +66,7 @@ final class SignupFlowTest extends TestCase
 
     private function mailCount(): int
     {
-        return preg_match_all('#/auth/verify/#', (string) @file_get_contents($this->mailLog));
+        return preg_match_all('#/auth/verify\?t=#', (string) @file_get_contents($this->mailLog));
     }
 
     private function user(string $email = 'n@e.test'): ?array
@@ -105,7 +105,7 @@ final class SignupFlowTest extends TestCase
         $this->register($this->client(), ['to' => 'https://evil.test']);
         $this->assertNull($this->db->one("SELECT destination FROM email_verifications")['destination']);
         $client = $this->client();
-        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
+        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t='), 'password' => 'password456']);
         $this->assertSame('/', $res->headers['Location']);
     }
 
@@ -141,7 +141,7 @@ final class SignupFlowTest extends TestCase
     public function test_opening_the_emailed_link_changes_nothing_and_offers_one_button(): void
     {
         $this->register($this->client());
-        $token = $this->mailed('verify/');
+        $token = $this->mailed('verify\?t=');
         $page = $this->client()->get('/auth/verify/' . $token);
         $this->assertSame(200, $page->status);
         $this->assertStringContainsString('action="/auth/activate"', $page->body);
@@ -156,7 +156,7 @@ final class SignupFlowTest extends TestCase
         $client = $this->client();
         $this->register($client);
         $hash = $this->user()['password_hash'];
-        $token = $this->mailed('verify/');
+        $token = $this->mailed('verify\?t=');
         $this->assertStringNotContainsString('name="password"', $client->get('/auth/verify/' . $token)->body);
         $res = $client->postWithToken('/auth/activate', ['token' => $token]);
         $this->assertSame('/series/new', $res->headers['Location']);
@@ -168,7 +168,7 @@ final class SignupFlowTest extends TestCase
     {
         $this->register($this->client());
         $hash = $this->user()['password_hash'];
-        $token = $this->mailed('verify/');
+        $token = $this->mailed('verify\?t=');
         $owner = $this->client();
         $this->assertStringContainsString('name="password"', $owner->get('/auth/verify/' . $token)->body);
         foreach ([[], ['password' => 'short']] as $data) {
@@ -192,7 +192,7 @@ final class SignupFlowTest extends TestCase
         $this->assertTrue(\App\SessionGuard::valid($this->db, $registrant->session));
 
         $owner = $this->client();
-        $token = $this->mailed('verify/');
+        $token = $this->mailed('verify\?t=');
         $res = $owner->postWithToken('/auth/activate', ['token' => $token, 'password' => 'owners-own-secret']);
         $this->assertSame(302, $res->status, $res->body);
         $this->assertSame('/series/new', $res->headers['Location']);
@@ -216,7 +216,7 @@ final class SignupFlowTest extends TestCase
         $client = $this->client();
         $this->register($client);
         $this->db->query("UPDATE users SET password_hash = ?", [password_hash('someone-elses', PASSWORD_DEFAULT)]);
-        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/')]);
+        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t=')]);
         $this->assertSame(422, $res->status);
     }
 
@@ -225,7 +225,7 @@ final class SignupFlowTest extends TestCase
         $this->register($this->client());
         $this->db->query("UPDATE users SET is_locked = 1 WHERE email = 'n@e.test'");
         $client = $this->client();
-        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
+        $res = $client->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t='), 'password' => 'password456']);
         $this->assertSame(403, $res->status);
         $this->assertNull($client->session->get('user_id'));
     }
@@ -233,7 +233,7 @@ final class SignupFlowTest extends TestCase
     public function test_an_expired_link_signs_nobody_in_and_frees_the_address(): void
     {
         $this->register($this->client());
-        $token = $this->mailed('verify/');
+        $token = $this->mailed('verify\?t=');
         $this->db->query("UPDATE email_verifications SET expires_at = '2000-01-01T00:00:00Z'");
         $res = $this->client()->get('/auth/verify/' . $token);
         $this->assertSame(410, $res->status);
@@ -245,11 +245,11 @@ final class SignupFlowTest extends TestCase
     {
         $client = $this->client();
         $this->register($client);
-        $first = $this->mailed('verify/');
+        $first = $this->mailed('verify\?t=');
         $res = $client->postWithToken('/auth/resend');
         $this->assertSame(200, $res->status, $res->body);
         $this->assertStringContainsString('We sent a new link.', $res->body);
-        $second = $this->mailed('verify/');
+        $second = $this->mailed('verify\?t=');
         $this->assertNotSame($first, $second);
         $this->assertSame(410, $this->client()->get('/auth/verify/' . $first)->status);
         $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $second, 'password' => 'password456'])->headers['Location']);
@@ -270,14 +270,14 @@ final class SignupFlowTest extends TestCase
     {
         $client = $this->client();
         $this->register($client, ['email' => 'typo@e.test']);
-        $old = $this->mailed('verify/');
+        $old = $this->mailed('verify\?t=');
         $res = $client->postWithToken('/auth/readdress', ['email' => 'right@e.test']);
         $this->assertSame(200, $res->status, $res->body);
         $this->assertStringContainsString('right@e.test', $res->body);
         $this->assertNull($this->user('typo@e.test'));
         $this->assertNotNull($this->user('right@e.test'));
         $this->assertSame(410, $this->client()->get('/auth/verify/' . $old)->status);
-        $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456'])->headers['Location']);
+        $this->assertSame('/series/new', $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t='), 'password' => 'password456'])->headers['Location']);
     }
 
     public function test_change_email_refuses_a_bad_or_taken_address(): void
@@ -296,7 +296,7 @@ final class SignupFlowTest extends TestCase
     {
         $client = $this->client();
         $this->register($client);
-        $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
+        $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t='), 'password' => 'password456']);
         $res = $client->postWithToken('/auth/readdress', ['email' => 'late@e.test']);
         $this->assertSame('/auth/login', $res->headers['Location'], 'confirmed elsewhere: sign in');
         $this->assertNotNull($this->user());
@@ -364,7 +364,7 @@ final class SignupFlowTest extends TestCase
         $client = new TestClient($app);
         $this->register($client);
         $db = $app->container->make(Database::class);
-        foreach (['/auth/check', '/auth/verify/' . $this->mailed('verify/')] as $path) {
+        foreach (['/auth/check', '/auth/verify/' . $this->mailed('verify\?t=')] as $path) {
             $queries = 0;
             \App\Tests\Support\QueryTap::on($db, function () use (&$queries): void { $queries++; });
             $this->assertSame(200, $client->get($path)->status, $path);
@@ -373,10 +373,24 @@ final class SignupFlowTest extends TestCase
         }
     }
 
+    public function test_the_request_log_never_holds_a_live_confirmation_token(): void
+    {
+        $log = $this->path . '-log';
+        $client = $this->client(['log_db' => ['dsn' => 'sqlite:' . $log]]);
+        $this->register($client);
+        $this->assertStringContainsString('/auth/verify?t=', (string) file_get_contents($this->mailLog));
+        $token = $this->mailed('verify\?t=');
+        $this->assertSame(200, $client->get('/auth/verify', ['t' => $token])->status);
+        $paths = array_column((new Database('sqlite:' . $log))->all('SELECT path FROM requests'), 'path');
+        foreach (glob($log . '*') as $file) @unlink($file);
+        $this->assertContains('/auth/verify', $paths);
+        $this->assertStringNotContainsString($token, implode("\n", $paths));
+    }
+
     public function test_the_story_form_reason_survives_the_whole_trip(): void
     {
         $this->register($this->client(), ['to' => 'post']);
-        $res = $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify/'), 'password' => 'password456']);
+        $res = $this->client()->postWithToken('/auth/activate', ['token' => $this->mailed('verify\?t='), 'password' => 'password456']);
         $this->assertSame('/story/new', $res->headers['Location']);
     }
 }

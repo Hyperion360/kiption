@@ -297,7 +297,7 @@ final class AuthController
     private function sendVerification(string $email, ?string $to): bool
     {
         $raw = $this->users->createVerification($email, $to);
-        $url = rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/') . '/auth/verify/' . $raw;
+        $url = rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/') . '/auth/verify?t=' . $raw;
         [$subject, $body] = \App\Templates::get($this->db, 'member_verify', 'Verify your account',
             "Welcome to the archive. Confirm your address:\n\n{url}\n\nThe link is valid for 24 hours.");
         try {
@@ -384,8 +384,14 @@ final class AuthController
     /** The emailed confirmation link lands here. Opening it changes nothing
      *  (mail scanners prefetch links): the button POSTs to activate(). Works
      *  in any browser. */
-    public function verify(string $token): Response
+    public function verify(string $token = ''): Response
     {
+        // ?t= like magic(): the request log records paths only. The path form
+        // still opens links mailed before the change.
+        if ($token === '') {
+            $t = $this->request->get['t'] ?? '';
+            $token = is_string($t) ? $t : '';
+        }
         $account = $this->liveVerification($token);
         return $account === null ? $this->verifyView($token, null)
             : $this->verifyView($token, $account['penname'], !$this->registeredHere($account));
