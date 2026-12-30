@@ -11,7 +11,7 @@
       <?php if ($choosePassword): ?>
         <label><?= \App\Lang::t('auth.reset.new_password') ?> <input type="password" name="password" minlength="8" required autocomplete="new-password"<?= $error !== null ? ' aria-describedby="form-error"' : '' ?>></label>
       <?php endif; ?>
-      <button><?= \App\Lang::t('auth.verify.submit') ?></button>
+      <button class="btn-primary"><?= \App\Lang::t('auth.verify.submit') ?></button>
     </form>
   <?php else: ?>
     <p class="notice" role="alert"><?= \App\Lang::t('auth.verify.expired') ?></p>
