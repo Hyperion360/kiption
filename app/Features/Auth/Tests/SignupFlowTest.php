@@ -266,6 +266,28 @@ final class SignupFlowTest extends TestCase
         $this->assertSame(3, $this->mailCount());
     }
 
+    public function test_a_resend_the_mail_server_refuses_says_so_and_offers_the_reset_page(): void
+    {
+        $client = $this->client();
+        $this->register($client);
+        // A directory where the log file should be makes the next send fail.
+        unlink($this->mailLog);
+        mkdir($this->mailLog);
+        $errorLog = ini_set('error_log', '/dev/null');
+        set_error_handler(static fn(): bool => true, E_WARNING);
+        try {
+            $res = $client->postWithToken('/auth/resend');
+        } finally {
+            restore_error_handler();
+            ini_set('error_log', (string) $errorLog);
+            rmdir($this->mailLog);
+        }
+        $this->assertSame(200, $res->status);
+        $this->assertStringContainsString('could not be sent', $res->body);
+        $this->assertStringContainsString('href="/auth/forgot"', $res->body);
+        $this->assertStringNotContainsString('We sent a new link', $res->body);
+    }
+
     public function test_change_email_moves_the_pending_account_and_kills_the_old_link(): void
     {
         $client = $this->client();
