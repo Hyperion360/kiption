@@ -1,5 +1,6 @@
 <?php // app/src/Repositories/StoryRepository.php
 namespace App\Repositories;
+use App\Extension\Gate;
 use Kip\Database;
 
 final class StoryRepository
@@ -51,6 +52,7 @@ final class StoryRepository
                     rh2.last_position,
                     rh2.marked_at AS marked_at_me' : '';
         $bookmarksCols = self::bookmarksFold($me);
+        [$gatePair, $gateCol] = self::gateFold('ch');
         return $this->db->one(
             'SELECT s.*, u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label, r.is_adult, r.warning_text,
                     (SELECT COUNT(*) FROM story_kudos k WHERE k.story_id = s.id) AS kudos_count,
@@ -62,8 +64,8 @@ final class StoryRepository
                     (SELECT GROUP_CONCAT(c.name, ", ") FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
                      WHERE sc.story_id = s.id) AS category_names,
-                    (SELECT json_group_array(json_object(\'position\', ch.position, \'title\', ch.title, \'word_count\', ch.word_count))
-                     FROM (SELECT position, title, word_count FROM chapters WHERE story_id = s.id AND validated = 1
+                    (SELECT json_group_array(json_object(\'position\', ch.position, \'title\', ch.title, \'word_count\', ch.word_count' . $gatePair . '))
+                     FROM (SELECT position, title, word_count' . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1
                            ORDER BY position) ch) AS chapters_blob,
                     (SELECT json_group_array(json_object(\'id\', r.id, \'user_id\', r.user_id, \'penname\',
                             (SELECT penname FROM users ru WHERE ru.id = r.user_id), \'guest_name\', r.guest_name,
@@ -92,7 +94,7 @@ final class StoryRepository
                      WHERE st.story_id = s.id) AS tags_blob,
                     (SELECT json_group_array(json_object(\'i\', ch.id, \'name\', ch.name))
                      FROM story_characters sch JOIN characters ch ON ch.id = sch.character_id
-                     WHERE sch.story_id = s.id) AS characters_blob' . $progressCols . $bookmarksCols . '
+                     WHERE sch.story_id = s.id) AS characters_blob' . Gate::column('story', 's', 'gate_story') . $progressCols . $bookmarksCols . '
              FROM stories s
              JOIN users u ON u.id = s.author_id
              JOIN ratings r ON r.id = s.rating_id' . $progressJoin . '
@@ -118,6 +120,7 @@ final class StoryRepository
     public function wholeWork(string $slug, int $me = 0): ?array
     {
         if (!preg_match('/^[a-z0-9-]+$/', $slug)) return null;
+        [$gatePair, $gateCol] = self::gateFold('c'); // only to know whether anything is gated
         return $this->db->one(
             'SELECT s.*, u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label, r.is_adult, r.warning_text,
                     (SELECT COUNT(*) FROM story_kudos k WHERE k.story_id = s.id) AS kudos_count,
@@ -128,8 +131,8 @@ final class StoryRepository
                     (SELECT GROUP_CONCAT(c.name, ", ") FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
                      WHERE sc.story_id = s.id) AS category_names,
-                    (SELECT json_group_array(json_object(\'id\', c.id, \'position\', c.position, \'title\', c.title, \'content\', c.content, \'word_count\', c.word_count, \'access_hash\', c.access_hash))
-                     FROM (SELECT * FROM chapters WHERE story_id = s.id AND validated = 1 ORDER BY position) c) AS chapters_blob,
+                    (SELECT json_group_array(json_object(\'id\', c.id, \'position\', c.position, \'title\', c.title, \'content\', c.content, \'word_count\', c.word_count, \'access_hash\', c.access_hash' . $gatePair . '))
+                     FROM (SELECT *' . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1 ORDER BY position) c) AS chapters_blob,
                     (SELECT json_group_array(json_object(\'id\', r.id, \'user_id\', r.user_id, \'penname\',
                             (SELECT penname FROM users ru WHERE ru.id = r.user_id), \'guest_name\', r.guest_name,
                             \'body\', r.body, \'rating\', r.rating, \'created_at\', r.created_at))
@@ -156,6 +159,16 @@ final class StoryRepository
                AND (s.is_restricted = 0 OR CAST(? AS INTEGER) != 0)',
             [$me, $me, $me, $slug, $me]
         );
+    }
+
+    /** The chapter gate folded into a chapter list: the json_object() pair and
+     *  the matching inner column (chapter rows are read as `chapters`). Both
+     *  are '' without a gate, so the statement is unchanged.
+     *  @return array{0: string, 1: string} */
+    private static function gateFold(string $alias): array
+    {
+        $column = Gate::column('chapter', 'chapters', 'gate');
+        return $column === '' ? ['', ''] : [", 'gate', {$alias}.gate", $column];
     }
 
     /** C5 bookmarks fold, the member path only (guests get ''), shared by
@@ -209,6 +222,7 @@ final class StoryRepository
                     rh2.last_position,
                     up.theme AS prefs_theme' : '';
         $bookmarksCols = self::bookmarksFold($me);
+        [$gatePair, $gateCol] = self::gateFold('ch3');
         return $this->db->one(
             'SELECT s.id, s.slug, s.title, s.summary, s.completed, s.created_at, s.updated_at, s.word_count,
                     s.canonical_url, s.crosspost_url, s.access_hash,
@@ -220,8 +234,8 @@ final class StoryRepository
                     MAX(CASE WHEN ch.position = ? THEN ch.notes_after END) AS ch_notes_after,
                     MAX(CASE WHEN ch.position = ? THEN ch.word_count END) AS ch_word_count,
                     MAX(CASE WHEN ch.position = ? THEN ch.access_hash END) AS ch_access_hash,
-                    (SELECT json_group_array(json_object(\'position\', ch3.position, \'title\', ch3.title, \'word_count\', ch3.word_count))
-                     FROM (SELECT position, title, word_count FROM chapters WHERE story_id = s.id AND validated = 1
+                    (SELECT json_group_array(json_object(\'position\', ch3.position, \'title\', ch3.title, \'word_count\', ch3.word_count' . $gatePair . '))
+                     FROM (SELECT position, title, word_count' . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1
                            ORDER BY position) ch3) AS chapters_blob,
                     (SELECT COUNT(*) FROM reviews r4 WHERE r4.story_id = s.id AND r4.parent_id IS NULL AND r4.chapter_id IS NULL) AS review_count' . $progressCols . $bookmarksCols . '
              FROM stories s

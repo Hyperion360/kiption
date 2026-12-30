@@ -303,7 +303,8 @@ final class UserRepository
                        JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
                        WHERE f.user_id = u.id AND f.story_id IS NOT NULL
                          AND s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
-                       ORDER BY f.created_at DESC, f.story_id DESC LIMIT {$limit}) x) AS favorite_list";
+                       ORDER BY f.created_at DESC, f.story_id DESC LIMIT {$limit}) x) AS favorite_list"
+            . \App\Extension\Gate::column('profile', 'u', 'gate_profile');
         return $this->db->one($this->profileSql($extra), [$slug]);
     }
 

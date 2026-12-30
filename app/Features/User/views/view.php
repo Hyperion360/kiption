@@ -69,6 +69,7 @@
   </form>
   <?php endif; ?>
 </section>
+<?= $gatePanel ?? '' ?>
 <?php /* The author's stories and favorites on the same page (one indexable
      URL per author). Each section renders only when it has cards; past the
      first page the listing's page two takes over. */ ?>

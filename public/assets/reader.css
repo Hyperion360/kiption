@@ -398,6 +398,14 @@ a.btn {
   color: var(--ink); font: 500 15px var(--sans); text-decoration: none;
 }
 a.btn:hover { background: var(--hover); color: var(--ink); }
+a.btn.btn-primary, a.btn.btn-primary:hover { background: var(--btn); border-color: var(--btn-edge, var(--btn)); color: var(--btn-ink); }
+/* .tap-floor is a 44px target at every width; .tap-link only at touch widths. */
+.site-main :is(a, .link-btn).tap-floor:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+.site-main :is(button:not(.link-btn), label).tap-floor { min-height: 44px; }
+/* A chapter gate's panel on the story page follows the chapter list. */
+.story-hero .chapter-gate-panel { order: 3; border-block-start: 1px solid var(--line); padding-block-start: 20px; }
+.chapter-gate-panel p { margin: 0 0 12px; }
+.chapter-gate-panel a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
 .site-main td a.btn { min-height: 36px; padding: 4px 12px; font-size: 14px; }
 /* Moderation rows: the actions sit on their own line under the item. */
 .queue-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px 16px; }
@@ -891,6 +899,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .chapter-list li.is-current a, .chapter-list li.is-current .ch-num { color: var(--accent); }
 .chapter-list li.is-current .ch-title { font-weight: 600; }
 .ch-here { display: block; color: var(--accent); font: 12px/1.5 var(--sans); }
+@media (max-width: 767px) { .chapter-list .ch-title .badge { display: block; width: fit-content; margin-block-start: 4px; padding-inline: 6px; letter-spacing: 0; } }
 .ch-meta { font: 12px/1.6 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; padding-inline-end: 4px; }
 /* Reviews: a quiet section under the chapters; the form is the Kip blog's
    white comment card (S3). */
@@ -917,6 +926,8 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
   .story-actions { grid-area: actions; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 10px; }
   .chapters { grid-area: chapters; margin-block-start: 12px; }
   .story-reviews { grid-area: reviews; }
+  .story-hero:has(.chapter-gate-panel) { grid-template-areas: "cover info" "cover actions" "chapters chapters" "gate gate" "reviews reviews"; }
+  .story-hero .chapter-gate-panel { grid-area: gate; }
   .story-info h1 { font-size: 46px; line-height: 1.05; }
   .summary { font-size: 18px; }
   .byline { font-size: 16px; }
@@ -942,7 +953,7 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
   .story-hero { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: none; gap: 64px; }
   .story-side { display: flex; flex-direction: column; gap: 14px; }
   .story-main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
-  .story-cover, .story-info, .story-actions, .chapters, .story-reviews { grid-area: auto; }
+  .story-cover, .story-info, .story-actions, .chapters, .story-reviews, .story-hero .chapter-gate-panel { grid-area: auto; }
   .story-actions { flex-direction: column; gap: 14px; }
   .story-actions .engagement-bar { flex: none; }
   .continue-cta { min-height: 58px; padding: 0 20px; gap: 2px; }
@@ -1808,6 +1819,7 @@ body.focus .site-head { display: none; }
     display: inline-flex; align-items: center; min-height: 44px;
   }
   .site-main form:not(.text-settings) label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: 44px; margin-block-end: 0; }
+  .site-main form:not(.text-settings) label:has(> input:is([type="checkbox"], [type="radio"])):has(+ :is(button, p, div)) { margin-block-end: 12px; }
   /* The takedown statements run to several lines, so they keep the gap. */
   .site-main .auth-card form:not(.inline) label.check { margin-block-end: 12px; }
   .tap-link, .empty-state a, .story-card .news-title { display: inline-flex; align-items: center; min-height: 44px; }

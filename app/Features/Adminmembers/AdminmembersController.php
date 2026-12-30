@@ -254,6 +254,7 @@ final class AdminmembersController
                 $this->db->rollBack();
                 return $refuse('adminmembers.err_heir');
             }
+            \App\Extension\Gate::beforeDelete($this->db, 'account', $uid);
             if ($heir !== null) {
                 $heirId = (int) $heir['id'];
                 $this->db->query('DELETE FROM coauthors WHERE user_id = ? AND story_id IN (SELECT id FROM stories WHERE author_id = ?)', [$heirId, $uid]);

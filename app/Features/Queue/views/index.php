@@ -4,6 +4,7 @@
   <h1><?= \App\Lang::t('queue.heading') ?></h1>
   <p class="lede"><?= \App\Lang::t('queue.intro') ?></p>
   <p class="queue-keys" data-js-module="queue-keys" hidden aria-label="<?= $this->e(\App\Lang::t('queue.keys_aria')) ?>"><kbd>J</kbd><kbd>K</kbd> <?= \App\Lang::t('queue.key_move') ?> <kbd>A</kbd> <?= \App\Lang::t('queue.key_approve') ?> <kbd>R</kbd> <?= \App\Lang::t('queue.key_remove') ?></p>
+<?= $gateQueue ?? '' ?>
   <?php
   $groups = ['takedowns' => [], 'stories' => [], 'chapters' => [], 'members' => [], 'reports' => []];
   $kinds = ['1takedown' => 'takedowns', 'story' => 'stories', 'chapter' => 'chapters', 'member' => 'members', 'report' => 'reports'];

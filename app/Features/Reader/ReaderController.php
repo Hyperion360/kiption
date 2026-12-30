@@ -94,7 +94,7 @@ final class ReaderController
         $me = (int) ($this->session->get('user_id') ?? 0);
         if ($me === 0) return null;
         $row = $this->db->one(
-            'SELECT s.id AS sid, c.id AS cid, r.is_adult FROM stories s
+            'SELECT s.id AS sid, c.id AS cid, r.is_adult' . \App\Extension\Gate::column('chapter', 'c', 'gate') . ' FROM stories s
              JOIN chapters c ON c.story_id = s.id AND c.position = ? AND c.validated = 1
              JOIN ratings r ON r.id = s.rating_id
              WHERE s.slug = ? AND s.validated = 1 AND s.deleted_at IS NULL
@@ -104,7 +104,7 @@ final class ReaderController
         // The adult gate read() enforces (review): members bookmark what they
         // may read, so an unacknowledged adult story refuses the bookmark.
         if (\App\AgeGate::blocks($row, $this->request)) return null;
-        return ['me' => $me, 'sid' => (int) $row['sid'], 'cid' => (int) $row['cid']];
+        return ['me' => $me, 'sid' => (int) $row['sid'], 'cid' => (int) $row['cid'], 'gated' => isset($row['gate'])];
     }
 
     private static function backToChapter(string $slug, string $position): Response
@@ -147,6 +147,7 @@ final class ReaderController
     {
         $row = $this->bookmarkTarget($slug, $position);
         if ($row === null) { return new Response(\App\Lang::t('error.not_found'), 404); }
+        if ($row['gated']) return new Response('', 204); // a teaser is not the chapter: nothing to record
         $this->write(fn () => (new \App\Repositories\EngagementRepository($this->db))->recordProgress($row['me'], $row['sid'], (int) $position));
         return new Response('', 204);
     }

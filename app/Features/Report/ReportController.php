@@ -88,7 +88,12 @@ final class ReportController
         if ($target['kind'] === 'story') {
             $repo = new \App\Repositories\AuthoringRepository($this->db);
             $cats = $repo->categorySlugs((int) $target['story_id']);
-            $this->db->query('UPDATE stories SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', [date('c'), (int) $target['story_id']]);
+            $this->db->begin();
+            try {
+                \App\Extension\Gate::beforeDelete($this->db, 'story', (int) $target['story_id']);
+                $this->db->query('UPDATE stories SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', [date('c'), (int) $target['story_id']]);
+                $this->db->commit();
+            } catch (\Throwable $e) { $this->db->rollBack(); throw $e; }
             [$seriesSlugs, $authorSlug, $challengeSlugs] = $repo->purgeData((int) $target['story_id'], (int) $target['author_id']);
             $listSlugs = (new \App\Repositories\ListsRepository($this->db))->publicListSlugsForStory((int) $target['story_id']);
             $cache->purgeStory((string) $target['slug'], $cats, $seriesSlugs, $authorSlug, $listSlugs, $challengeSlugs);

@@ -79,6 +79,7 @@ $root = defined('KIPTION_ROOT') ? KIPTION_ROOT : dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 
 $config = require $root . '/config.php';
+\App\Extension\Gate::init($config); // before the cache: a broken gate serves nothing
 
 // Pending browser setup: a generic 503 before the cache, routing, or any
 // session work. File checks only (never the database). setup.php itself

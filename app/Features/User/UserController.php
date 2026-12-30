@@ -82,6 +82,7 @@ final class UserController
             'moreFavorites' => $moreFavorites,
             'sortQuery' => $chosen === '' ? '' : '&amp;sort=' . $chosen,
             'me' => $me,
+            'gatePanel' => \App\Extension\Gate::slot('profile', ['value' => $profile['gate_profile'] ?? null]),
             // The mute button needs a token, but a cookieless render must not
             // grow one (the cacheable-path rule): the ChallengesController idiom.
             'csrf' => $me !== 0 ? $this->session->csrfToken() : '',

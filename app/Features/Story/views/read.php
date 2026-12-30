@@ -32,7 +32,7 @@
      data-focus-url="<?= $this->e($baseUrl . '?focus=1') ?>"
      data-exit-focus="<?= $this->e($baseUrl) ?>"
      data-text-url="<?= $this->e($baseUrl . '#text') ?>"
-     data-next-url="<?= $this->e($next !== null ? '/story/fragment/' . $story['slug'] . '/' . (int) $next : '') ?>">
+     data-next-url="<?= $this->e($next !== null && empty($scroll_stop) ? '/story/fragment/' . $story['slug'] . '/' . (int) $next : '') ?>">
   <?php /* D2 focus: the comp's breadcrumb bar (brand · story · chapter, chapter-of right).
          Regular D1 desktop: the top bar gains brand + byline + the three dark
          controls (CSS shows them only at 1024+). */ ?>
@@ -84,6 +84,8 @@
         'prev' => $prev,
         'member' => $member,
         'bookmarked' => $bookmarked,
+        'gated' => $gated ?? false,
+        'scroll_stop' => $scroll_stop ?? false,
     ]) ?>
     <nav class="chapter-nav" aria-label="<?= $this->e(\App\Lang::t('story.chapter_nav_aria')) ?>">
       <?php if ($prev !== null): ?>
@@ -133,7 +135,7 @@
         <li<?= $cur ? ' class="is-current"' : '' ?>>
           <a href="/story/read/<?= $this->e($story['slug']) ?>/<?= (int) $c['position'] ?>"<?= $cur ? ' aria-current="page"' : '' ?>>
             <span class="ch-num"><?= \App\Features\Reader\Roman::numeral((int) $c['position']) ?></span>
-            <span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?></span>
+            <span class="ch-title"><?= $this->e(\App\Features\Reader\ChapterLabel::name((string) $c['title'], (int) $c['position'])) ?><?php if (isset($c['gate'])): ?> <span class="badge"><?= $this->e($c['gate']['badge']) ?></span><?php endif; ?></span>
             <span class="ch-note"><?php if ($cur && ($progress['minutes_left'] ?? null) !== null): ?><?= \App\Lang::t('reader.min_left', ['n' => (int) $progress['minutes_left']]) ?><?php elseif (($bmCount[(int) $c['position']] ?? 0) > 0): $n2 = $bmCount[(int) $c['position']]; ?><?= $n2 ?> <?= \App\Lang::t($n2 === 1 ? 'reader.bookmark_one' : 'reader.bookmark_many') ?><?php endif; ?></span>
             <span class="ch-meta"><?= number_format((int) $c['word_count']) ?></span>
           </a></li>

@@ -1,5 +1,6 @@
 <?php // app/Features/Story/StoryController.php
 namespace App\Features\Story;
+use App\Extension\Gate;
 use Kip\{App, Database, Http\Request, Http\Response, Session, Storage, View};
 use Kip\Routing\{Auth as AuthAttr, Post};
 use App\Repositories\StoryRepository;
@@ -32,10 +33,11 @@ final class StoryController
         if (\App\Access::locked($story, 'story', $this->session)) return $this->passGate($story, 'story');
         $chapters = [];
         foreach (json_decode((string) $story['chapters_blob'], true) ?: [] as $c) {
-            $chapters[(int) $c['position']] = ['position' => (int) $c['position'], 'title' => (string) $c['title'], 'word_count' => (int) $c['word_count']];
+            $chapters[(int) $c['position']] = self::chapterRow($c);
         }
         ksort($chapters);
         unset($story['chapters_blob']);
+        $story = self::withTrueTotal($story, $chapters);
         $progress = $this->progressOf($story, $chapters);
         $bookmarks = $this->bookmarksOf($story);
         $seriesLinks = json_decode((string) $story['series_blob'], true) ?: [];
@@ -183,7 +185,7 @@ final class StoryController
             'chapter' => [
                 'title' => $story['ch_title'], 'notes_before' => $story['ch_notes_before'],
                 'content' => $story['ch_content'], 'notes_after' => $story['ch_notes_after'],
-                'word_count' => $story['ch_word_count'],
+                'word_count' => $ctx['gated'] ? $chapters[$position]['word_count'] : $story['ch_word_count'],
             ],
             'position' => $position,
             'total' => $total,
@@ -206,8 +208,10 @@ final class StoryController
             'focus' => ($this->request->get['focus'] ?? '') === '1',
             'pct_start' => $pctStart,
             'pct_end' => $pctEnd,
+            'gated' => $ctx['gated'],
+            'scroll_stop' => $ctx['stop'],
         ]);
-        if ($me !== 0 && !\App\ReadOnlyMode::locked()) {
+        if ($me !== 0 && !$ctx['gated'] && !\App\ReadOnlyMode::locked()) {
             try {
                 (new \App\Repositories\EngagementRepository($this->db))->recordProgress($me, (int) $story['id'], (int) $position);
             } catch (\Throwable) {
@@ -271,7 +275,7 @@ final class StoryController
             'chapter' => [
                 'title' => $story['ch_title'], 'notes_before' => $story['ch_notes_before'],
                 'content' => $story['ch_content'], 'notes_after' => $story['ch_notes_after'],
-                'word_count' => $story['ch_word_count'],
+                'word_count' => $ctx['gated'] ? $chapters[$position]['word_count'] : $story['ch_word_count'],
             ],
             'position' => $position,
             'total' => count($chapters),
@@ -285,6 +289,8 @@ final class StoryController
             'csrf' => $me !== 0 ? $this->session->csrfToken() : null,
             'pct_start' => $pctStart,
             'pct_end' => $pctEnd,
+            'gated' => $ctx['gated'],
+            'scroll_stop' => $ctx['stop'],
         ]);
         return $this->fragmentWrap($rendered);
     }
@@ -311,13 +317,35 @@ final class StoryController
      *  findStoryWithChapter's WHERE for both. recordProgress stays with
      *  read() alone: this helper is render-only.
      *  @return array{story: array<string,mixed>, chapters: array<int, array{position: int, title: string, word_count: int}>, prev: ?int, next: ?int}|Response|string the render context, the 404, or (page gates only) the rendered gate page */
+    /** One row of a chapters blob; a gated one carries its mark and shows the
+     *  true word count. */
+    private static function chapterRow(array $c): array
+    {
+        $row = ['position' => (int) $c['position'], 'title' => (string) $c['title'], 'word_count' => (int) $c['word_count']];
+        if (($mark = Gate::mark($c)) !== null) {
+            $row['gate'] = ['badge' => $mark['badge'], 'stored' => $row['word_count']];
+            $row['word_count'] = $mark['words'];
+        }
+        return $row;
+    }
+
+    /** The stored story total counts what a gated chapter's row holds; swap in
+     *  each mark's true count. */
+    private static function withTrueTotal(array $story, array $chapters): array
+    {
+        foreach ($chapters as $c) {
+            if (isset($c['gate'])) $story['word_count'] = (int) $story['word_count'] + $c['word_count'] - $c['gate']['stored'];
+        }
+        return $story;
+    }
+
     private function chapterContext(string $slug, int $position, int $me, bool $gatePage): array|Response|string
     {
         $story = $this->repo->findStoryWithChapter($slug, $position, $me);
         if ($story === null) return new Response(\App\Lang::t('error.not_found'), 404);
         $chapters = [];
         foreach (json_decode((string) $story['chapters_blob'], true) ?: [] as $c) {
-            $chapters[(int) $c['position']] = ['position' => (int) $c['position'], 'title' => (string) $c['title'], 'word_count' => (int) $c['word_count']];
+            $chapters[(int) $c['position']] = self::chapterRow($c);
         }
         ksort($chapters);
         unset($story['chapters_blob']);
@@ -325,6 +353,7 @@ final class StoryController
         if ($positions === [] || !in_array($position, $positions, true) || ($story['ch_title'] === null && $story['ch_content'] === null)) {
             return new Response(\App\Lang::t('error.not_found'), 404);
         }
+        $story = self::withTrueTotal($story, $chapters);
         if (\App\AgeGate::blocks($story, $this->request)) {
             if (!$gatePage) return new Response(\App\Lang::t('error.not_found'), 404);
             return $this->view->render('story/gate', [
@@ -365,7 +394,11 @@ final class StoryController
             if ($pn < $position) $prev = $pn;
             if ($next === null && $pn > $position) $next = $pn;
         }
-        return ['story' => $story, 'chapters' => $chapters, 'prev' => $prev, 'next' => $next];
+        // A gated chapter's page holds a teaser: nothing scrolls into one or out
+        // of one, and reading it is not reading the chapter.
+        $gated = isset($chapters[$position]['gate']);
+        $stop = $gated || ($next !== null && isset($chapters[$next]['gate']));
+        return ['story' => $story, 'chapters' => $chapters, 'prev' => $prev, 'next' => $next, 'gated' => $gated, 'stop' => $stop];
     }
 
     /** The post-password gate (Fictioneer parity): a locked story or
@@ -521,6 +554,11 @@ final class StoryController
             $chapters[(int) $c['position']] = ['position' => (int) $c['position'], 'title' => (string) $c['title'], 'content' => (string) $c['content'], 'word_count' => (int) $c['word_count']];
         }
         ksort($chapters);
+        foreach (json_decode((string) $story['chapters_blob'], true) ?: [] as $c) {
+            if (($c['gate'] ?? null) === null || ($label = Gate::slot('export_label')) === '') continue;
+            $story['title'] .= ' (' . $label . ')';
+            break;
+        }
         unset($story['chapters_blob']);
         if ($chapters === []) return new Response(\App\Lang::t('error.not_found'), 404); // nothing validated to export
         if (\App\AgeGate::blocks($story, $this->request)) {
@@ -937,6 +975,10 @@ final class StoryController
     private function renderForm(array $rows, ?array $story, ?string $error, ?string $editSlug, ?array $draft = null): string
     {
         $coauthors = [];
+        $gateValue = null;
+        foreach ($rows as $r) {
+            if ($r['k'] === 'gate') $gateValue = $r['b'];
+        }
         foreach ($rows as $r) {
             if ($r['k'] === 'co') $coauthors[] = ['id' => (int) $r['a'], 'penname' => (string) $r['b']];
         }
@@ -967,6 +1009,7 @@ final class StoryController
             'navFile' => (string) $this->app->config('nav_file', ''),
             'path' => $this->request->path,
             'story' => $story === null ? null : ['slug' => (string) $editSlug] + $savedValues,
+            'gateSettings' => $story === null ? '' : Gate::slot('story_settings', ['slug' => (string) $editSlug, 'csrf' => $this->session->csrfToken(), 'value' => $gateValue]),
             'suggestRefused' => $this->suggestRefusedFlash(),
             'chapters' => $chapters,
             // coauthor management is the owner/admin's; l/m ride the 's' row only

@@ -26,7 +26,7 @@
      $unitTitle = \App\Features\Reader\ChapterLabel::name($unitRawTitle, (int) $position);
      $unitLine = \App\Features\Reader\ChapterLabel::line($unitRawTitle, (int) $position);
      $unitEndLabel = \App\Features\Reader\ChapterLabel::endLabel($unitRawTitle, (int) $position);
-     $unitNextAttr = $next !== null ? ' data-next-url="' . $this->e('/story/fragment/' . $story['slug'] . '/' . (int) $next) . '"' : ''; ?>
+     $unitNextAttr = $next !== null && empty($scroll_stop) ? ' data-next-url="' . $this->e('/story/fragment/' . $story['slug'] . '/' . (int) $next) . '"' : ''; ?>
 <div class="chapter-unit" data-read-url="<?= $this->e($unitRead) ?>"<?= $unitNextAttr ?>>
   <article class="h-entry" data-p-start="<?= (int) $pct_start ?>" data-p-end="<?= (int) $pct_end ?>"<?= $unitNextAttr ?>>
     <?php /* the byline/dates breadcrumb: the comp drops it visually; the row stays for the mf2 time elements MicroformatsTest pins */ ?>
@@ -75,7 +75,7 @@
     </div>
     <?php endif; ?>
   </div>
-  <template class="unit-state" data-position="<?= (int) $position ?>" data-prev="<?= isset($prev) && $prev !== null ? $this->e($readUrl((int) $prev)) : '' ?>" data-next="<?= $next !== null ? $this->e($readUrl((int) $next)) : '' ?>" data-focus-url="<?= $this->e($unitRead . '?focus=1') ?>" data-exit-focus="<?= $this->e($unitRead) ?>" data-text-url="<?= $this->e($unitRead . '#text') ?>" data-pct-focus="<?= $this->e(\App\Lang::t('story.chapter_of_pct', ['n' => (int) $position, 'm' => (int) $total, 'pct' => (int) $pct_start])) ?>" data-status="<?= $this->e(\App\Lang::t('story.chapter_of', ['n' => (int) $position, 'm' => (int) $total]) . ($unitRawTitle !== '' ? ' · ' . (\App\Features\Reader\ChapterLabel::hasLabel($unitRawTitle) ? $unitLine : $unitRawTitle) : '')) ?>"<?= !empty($member) && !\App\ReadOnlyMode::locked() ? ' data-progress-url="/reader/progress/' . $this->e($story['slug']) . '/' . (int) $position . '"' : '' ?>>
+  <template class="unit-state" data-position="<?= (int) $position ?>" data-prev="<?= isset($prev) && $prev !== null ? $this->e($readUrl((int) $prev)) : '' ?>" data-next="<?= $next !== null ? $this->e($readUrl((int) $next)) : '' ?>" data-focus-url="<?= $this->e($unitRead . '?focus=1') ?>" data-exit-focus="<?= $this->e($unitRead) ?>" data-text-url="<?= $this->e($unitRead . '#text') ?>" data-pct-focus="<?= $this->e(\App\Lang::t('story.chapter_of_pct', ['n' => (int) $position, 'm' => (int) $total, 'pct' => (int) $pct_start])) ?>" data-status="<?= $this->e(\App\Lang::t('story.chapter_of', ['n' => (int) $position, 'm' => (int) $total]) . ($unitRawTitle !== '' ? ' · ' . (\App\Features\Reader\ChapterLabel::hasLabel($unitRawTitle) ? $unitLine : $unitRawTitle) : '')) ?>"<?= !empty($member) && empty($gated) && !\App\ReadOnlyMode::locked() ? ' data-progress-url="/reader/progress/' . $this->e($story['slug']) . '/' . (int) $position . '"' : '' ?>>
     <div data-slot="label"><span class="rt-chapter"><?= $this->e($unitLine) ?></span></div>
     <span class="bar-count"><?= (int) $position ?> / <?= (int) $total ?></span>
     <div data-slot="rt"><?= $this->render('story/_bookmark_control', ['variant' => 'rt'] + $bmArgs) ?></div>

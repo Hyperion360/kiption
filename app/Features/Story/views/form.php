@@ -105,6 +105,7 @@
         <?php endforeach; ?>
       </ul>
     <?php endif; ?>
+<?= $gateSettings ?? '' ?>
     <p><a href="/chapter/new/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.add_chapter') ?></a></p>
     <form method="post" action="/story/delete/<?= $this->e($story['slug']) ?>">
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
