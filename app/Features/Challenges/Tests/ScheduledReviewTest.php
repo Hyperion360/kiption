@@ -219,6 +219,19 @@ final class ScheduledReviewTest extends TestCase
         $this->assertSame('2099-01-01T00:00:00Z', $this->chapter('Sent')['publish_at']);
     }
 
+    public function test_followers_hear_of_a_scheduled_chapter_when_it_goes_out_not_when_it_is_approved(): void
+    {
+        $sid = $this->story('mine', 'live');
+        $this->db->query("INSERT INTO chapters (story_id, position, title, content, validated, word_count) VALUES (?, 1, 'Out', 'w.', 1, 1)", [$sid]);
+        $this->db->query('INSERT INTO follows (follower_id, author_id) VALUES (?, ?)', [$this->user('fan', 'member'), $this->member]);
+        $told = fn (): int => (int) $this->db->one("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'update'")['n'];
+        $this->create($this->member, 'mine', 'Sent');
+        $this->approve('Sent');
+        $this->assertSame(0, $told());
+        $this->release();
+        $this->assertSame(1, $told());
+    }
+
     public function test_approving_a_chapter_past_its_time_publishes_it_at_once(): void
     {
         $this->story('mine', 'live');
