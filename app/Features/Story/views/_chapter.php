@@ -54,15 +54,7 @@
   <div class="chapter-end" role="group" aria-label="<?= $this->e($unitEndLabel) ?>">
     <span class="dots" aria-hidden="true"></span>
     <p><?= $this->e($unitEndLabel) ?></p>
-    <div class="chapter-end-actions">
-      <?php if (!\App\ReadOnlyMode::locked()): ?><form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
-        <?php if (!empty($csrf)): ?><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><?php endif; ?>
-        <button type="submit"><?= \App\Lang::t('story.leave_kudos') ?></button>
-      </form><?php endif; ?>
-      <a href="/story/view/<?= $this->e($story['slug']) ?>#reviews"><?= $this->e(\App\Lang::t('reader.review_link')) ?> · <?= (int) ($story['review_count'] ?? 0) ?></a>
-      <?php /* count-free by design: the cached guest unit's bytes stay story-data-only */ ?>
-      <a href="/review/chapter/<?= $this->e($story['slug']) ?>/<?= (int) $position ?>"><?= $this->e(\App\Lang::t('reader.comment_on_chapter')) ?></a>
-    </div>
+    <?= $this->render('story/_chapter_actions', ['story' => $story, 'position' => $position, 'csrf' => $csrf, 'comment' => 'reader.comment_on_chapter']) ?>
     <?php if ($next !== null):
         $unitNext = \App\Features\Reader\ChapterLabel::next((string) ($titles[(int) $next] ?? ''), (int) $next);
         $unitNextKicker = $unitNext['kicker'];

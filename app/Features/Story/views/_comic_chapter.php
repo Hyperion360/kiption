@@ -43,14 +43,7 @@
     <?php if (!empty($story['support_url']) && (int) ($story['is_original'] ?? 0) === 1): ?>
     <p><a href="<?= $this->e($story['support_url']) ?>" rel="noopener nofollow"><?= \App\Lang::t('story.support') ?></a></p>
     <?php endif; ?>
-    <div class="chapter-end-actions">
-      <?php if (!\App\ReadOnlyMode::locked()): ?><form method="post" action="/kudos/add/<?= $this->e($story['slug']) ?>" class="inline">
-        <?php if (!empty($csrf)): ?><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><?php endif; ?>
-        <button type="submit"><?= \App\Lang::t('story.leave_kudos') ?></button>
-      </form><?php endif; ?>
-      <a href="/story/view/<?= $this->e($story['slug']) ?>#reviews"><?= $this->e(\App\Lang::t('reader.review_link')) ?> · <?= (int) ($story['review_count'] ?? 0) ?></a>
-      <a href="/review/chapter/<?= $this->e($story['slug']) ?>/<?= (int) $position ?>"><?= $this->e(\App\Lang::t('comic.comment')) ?></a>
-    </div>
+    <?= $this->render('story/_chapter_actions', ['story' => $story, 'position' => $position, 'csrf' => $csrf, 'comment' => 'comic.comment']) ?>
     <?php if ($next !== null): $nextTitle = trim((string) ($titles[(int) $next] ?? '')); ?>
     <div class="next-chapter">
       <a href="<?= $this->e($nextRead) ?>">

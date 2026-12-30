@@ -772,7 +772,7 @@ final class StoryController
         }
         if (!$draft && trim($content) === '') return $this->refuseNew(\App\Lang::t('chapter.err_text'), '', 'ed-f-content');
         $view = \App\Comic::posted($this->request->post);
-        $comic = \App\Settings::on('chapter_images_on') && in_array($view, \App\Comic::VIEWS, true);
+        $comic = \App\Comic::active($view);
         if (($err = \App\ChapterChecks::wordLimitError($content, $comic)) !== null) return $this->refuseNew($err, '', 'ed-f-content');
         if (($err = \App\ChapterChecks::imageError($this->db, $this->uid(), '', $content, $comic) ?? \App\ChapterChecks::missingImageError($this->app, $content, $draft)) !== null) return $this->refuseNew($err, '', 'ed-f-content');
         try {
