@@ -76,8 +76,9 @@ final class SeriesRepository
 
     /** One query for EVERY viewer (guest, member, owner, admin): the series row
      *  (k='0') plus its item rows (k='1'), visibility-gated in SQL: confirmed
-     *  AND (validated OR viewer is the story's author, the series owner, or
-     *  admin); owner, story author, and admin additionally see pending items.
+     *  rows the viewer may see (StoryGate: the series owner gets no special
+     *  view of a hidden story); owner, story author, and admin additionally
+     *  see pending items.
      *  Soft-deleted stories never appear (everyone), and restricted member
      *  titles only for logged-in viewers, the findStoryBySlug gate pattern
      *  (coordinator ruling, follow-up to Task 3); item_count (column h)
@@ -90,12 +91,12 @@ final class SeriesRepository
      *  `ORDER BY k, c`; a CAST in ORDER BY fails to prepare and a CAST-in-select
      *  sorts lexicographically (1,10,11,2). The Task 2 mute clause rides the
      *  item branch only, as the last bind (anonymous keeps the exact
-     *  thirteen). */
+     *  ten). */
     public function seriesPage(string $slug, int $me, int $viewer = 0): ?array
     {
         if (!preg_match('#^[a-z0-9-]+$#', $slug)) return null;
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
-        $binds = [$me, $me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me, $me, $me];
+        $binds = [$me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me];
         if ($viewer > 0) $binds[] = $viewer;
         $rows = $this->db->all(
             "SELECT '0' AS k, ser.title a, ser.summary b, ser.membership c, ser.slug d,
@@ -103,8 +104,7 @@ final class SeriesRepository
                     CAST((SELECT COUNT(*) FROM series_items x JOIN stories xs ON xs.id = x.story_id
                           WHERE x.series_id = ser.id AND x.confirmed = 1 AND xs.deleted_at IS NULL
                             AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
-                            AND (xs.validated = 1 OR CAST(? AS INTEGER) IN (xs.author_id, ser.owner_id)
-                                 OR EXISTS (SELECT 1 FROM users v1 WHERE v1.id = CAST(? AS INTEGER) AND v1.role = 'admin'))) AS TEXT) h,
+                            AND " . StoryGate::visible('xs') . ") AS TEXT) h,
                     CAST((SELECT COUNT(*) FROM users v WHERE v.id = ? AND v.role = 'admin') AS TEXT) i,
                     CAST(ser.owner_id AS TEXT) j,
                     ser.cover_path l
@@ -120,16 +120,15 @@ final class SeriesRepository
              WHERE ser.slug = ?
                AND s.deleted_at IS NULL
                AND (s.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
-               AND ((si.confirmed = 1 AND (s.validated = 1 OR s.author_id = CAST(? AS INTEGER) OR ser.owner_id = CAST(? AS INTEGER)
-                    OR EXISTS (SELECT 1 FROM users v2 WHERE v2.id = CAST(? AS INTEGER) AND v2.role = 'admin')))
-                    OR ser.owner_id = CAST(? AS INTEGER) OR s.author_id = CAST(? AS INTEGER)
+               AND " . StoryGate::visible('s') . "
+               AND (si.confirmed = 1 OR ser.owner_id = CAST(? AS INTEGER) OR s.author_id = CAST(? AS INTEGER)
                     OR EXISTS (SELECT 1 FROM users v3 WHERE v3.id = CAST(? AS INTEGER) AND v3.role = 'admin')){$mute}
              ORDER BY k, c",
-            // FOURTEEN binds when a viewer flows in, in order of appearance
+            // ELEVEN binds when a viewer flows in, in order of appearance
             // (SELECT-list first, left to right): the count's restricted gate
-            // and its two viewer binds,
+            // and its story gate,
             // the is_admin scalar, the series slug (twice), the list's
-            // restricted gate, then the six viewer-gate binds, then the mute
+            // restricted and story gates, the three pending binds, then the mute
             // clause's viewer. The Task 2 draft shipped eight of nine and PDO
             // silently left the ninth unbound; count the question marks.
             $binds
@@ -165,11 +164,12 @@ final class SeriesRepository
         $this->db->begin();
         try {
             $ser = $this->db->one('SELECT id, owner_id, membership FROM series WHERE slug = ?', [$seriesSlug]);
-            $sto = $this->db->one('SELECT id, author_id FROM stories WHERE slug = ? AND deleted_at IS NULL', [$storySlug]);
+            $sto = $this->db->one('SELECT id, author_id, validated FROM stories WHERE slug = ? AND deleted_at IS NULL', [$storySlug]);
             if ($ser === null || $sto === null) throw new \RuntimeException('not found');
             $isOwner = (int) $ser['owner_id'] === $actorId;
             $isStorySide = (int) $sto['author_id'] === $actorId
                 || $this->db->one('SELECT 1 AS x FROM coauthors WHERE story_id = ? AND user_id = ?', [$sto['id'], $actorId]) !== null;
+            if ((int) $sto['validated'] !== 1 && !$isStorySide && !$isAdmin) throw new \RuntimeException('not found');
             if (!$isOwner && !$isAdmin && $ser['membership'] === 'closed') throw new \RuntimeException('series is closed');
             if (!$isStorySide && !$isOwner && !$isAdmin) throw new \RuntimeException('not your story');
             $confirmed = ($isOwner || $isAdmin || $ser['membership'] === 'open') ? 1 : 0;
@@ -220,8 +220,10 @@ final class SeriesRepository
         $op = $dir === 'down' ? '>' : '<';
         $ord = $dir === 'down' ? 'ASC' : 'DESC';
         $neighbour = $this->db->one(
-            "SELECT id, position FROM series_items WHERE series_id = ? AND position {$op} ? ORDER BY position {$ord} LIMIT 1",
-            [$ser['id'], $item['position']]
+            "SELECT si.id, si.position FROM series_items si JOIN stories s ON s.id = si.story_id
+             WHERE si.series_id = ? AND si.position {$op} ? AND s.deleted_at IS NULL AND " . StoryGate::visible('s') . "
+             ORDER BY si.position {$ord} LIMIT 1",
+            [$ser['id'], $item['position'], $actorId]
         );
         if ($neighbour === null) return; // already at the end; not an error
         $this->db->begin();
@@ -239,8 +241,9 @@ final class SeriesRepository
         $ser = $this->own($seriesSlug, $actorId, $isAdmin);
         $row = $this->db->one(
             'SELECT si.id, s.author_id, s.title, s.slug FROM series_items si
-             JOIN stories s ON s.id = si.story_id WHERE si.id = ? AND si.series_id = ? AND si.confirmed = 0',
-            [$itemId, $ser['id']]
+             JOIN stories s ON s.id = si.story_id WHERE si.id = ? AND si.series_id = ? AND si.confirmed = 0
+               AND s.deleted_at IS NULL AND ' . StoryGate::visible('s'),
+            [$itemId, $ser['id'], $actorId]
         );
         if ($row === null) return null;
         $this->db->query('UPDATE series_items SET confirmed = 1 WHERE id = ?', [$row['id']]);

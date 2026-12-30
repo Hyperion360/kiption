@@ -298,9 +298,11 @@ final class AccountController
              UNION ALL
              SELECT '5series' k, ser.slug a, ser.title b,
                     CAST((SELECT COUNT(*) FROM series_items si JOIN stories st ON st.id = si.story_id
-                          WHERE si.series_id = ser.id AND si.confirmed = 1 AND st.deleted_at IS NULL) AS TEXT) c,
+                          WHERE si.series_id = ser.id AND si.confirmed = 1 AND st.deleted_at IS NULL
+                            AND " . \App\Repositories\StoryGate::visible('st', 'ser.owner_id') . ") AS TEXT) c,
                     CAST((SELECT COUNT(*) FROM series_items si JOIN stories st ON st.id = si.story_id
-                          WHERE si.series_id = ser.id AND si.confirmed = 0 AND st.deleted_at IS NULL) AS TEXT) d,
+                          WHERE si.series_id = ser.id AND si.confirmed = 0 AND st.deleted_at IS NULL
+                            AND " . \App\Repositories\StoryGate::visible('st', 'ser.owner_id') . ") AS TEXT) d,
                     ser.membership e, NULL f, NULL g, NULL h, NULL i, NULL j, NULL l, NULL m, NULL n, NULL o
              FROM series ser WHERE ser.owner_id = ?" . $mutedBranch . $fieldsBranch .
             ' ORDER BY k, e LIMIT 250', $binds);
