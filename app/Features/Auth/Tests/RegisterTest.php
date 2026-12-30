@@ -170,4 +170,58 @@ final class RegisterTest extends TestCase
         $plan = implode(' ', array_column($this->db->all("EXPLAIN QUERY PLAN SELECT * FROM users WHERE lower(email) = lower(?)", ['a@b.test']), 'detail'));
         $this->assertStringContainsString('USING INDEX', $plan, $plan);
     }
+
+    private function signsIn(string $password): bool
+    {
+        return $this->client()->post('/auth/attempt', ['email' => 'n@e.test', 'password' => $password])->status === 302;
+    }
+
+    public function test_opening_the_link_in_another_browser_confirms_nothing_until_a_new_password_is_chosen(): void
+    {
+        // Someone registers with another person's address and their own password.
+        $this->client()->post('/auth/store', $this->form());
+        $hash = $this->db->one("SELECT password_hash FROM users WHERE email = 'n@e.test'")['password_hash'];
+        $token = $this->verifyTokenFromMail();
+        $owner = $this->client();
+        $page = $owner->get('/auth/verify/' . $token);
+        $this->assertFalse($this->signsIn('password123'), 'the registrant cannot sign in after the owner opens the link');
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('name="password"', $page->body);
+        $this->assertSame('private, no-store', $page->headers['Cache-Control']);
+        $this->assertSame('no-referrer', $page->headers['Referrer-Policy']);
+        foreach ([[], ['password' => 'short']] as $data) {
+            $res = $owner->postWithToken('/auth/activate', ['token' => $token] + $data);
+            $this->assertSame(422, $res->status, $res->body);
+        }
+        $row = $this->db->one("SELECT * FROM users WHERE email = 'n@e.test'");
+        $this->assertNull($row['email_verified_at']);
+        $this->assertSame($hash, $row['password_hash']);
+
+        $res = $owner->postWithToken('/auth/activate', ['token' => $token, 'password' => 'owners-own-secret']);
+        $this->assertSame('/auth/login?verified=1', $res->headers['Location'], $res->body);
+        $this->assertFalse($this->signsIn('password123'), 'the first password no longer works');
+        $this->assertTrue($this->signsIn('owners-own-secret'));
+        // A used link changes nothing.
+        $owner->postWithToken('/auth/activate', ['token' => $token, 'password' => 'a-later-secret']);
+        $this->assertFalse($this->signsIn('a-later-secret'));
+    }
+
+    public function test_the_registering_browser_confirms_by_opening_the_link(): void
+    {
+        $client = $this->client();
+        $client->post('/auth/store', $this->form());
+        $res = $client->get('/auth/verify/' . $this->verifyTokenFromMail());
+        $this->assertSame('/auth/login?verified=1', $res->headers['Location']);
+        $this->assertTrue($this->signsIn('password123'));
+    }
+
+    public function test_a_browser_holding_an_older_password_for_the_account_is_not_trusted(): void
+    {
+        // The account id alone is not proof: ids can be reused after an expiry.
+        $client = $this->client();
+        $client->post('/auth/store', $this->form());
+        $this->db->query('UPDATE users SET password_hash = ? WHERE email = ?', [password_hash('someone-elses', PASSWORD_DEFAULT), 'n@e.test']);
+        $this->assertSame(200, $client->get('/auth/verify/' . $this->verifyTokenFromMail())->status);
+        $this->assertNull($this->db->one("SELECT email_verified_at FROM users WHERE email = 'n@e.test'")['email_verified_at']);
+    }
 }

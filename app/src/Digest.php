@@ -30,8 +30,8 @@ final class Digest
         foreach ($members as $m) {
             $since = $m['digest_sent_at'] ?? '1970-01-01T00:00:00Z';
             $rows = $this->db->all(
-                'SELECT kind, story_title, created_at FROM notifications
-                 WHERE user_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 200',
+                'SELECT kind, story_title, created_at FROM notifications n
+                 WHERE user_id = ? AND created_at > ? AND ' . Notifications::mayName() . ' ORDER BY created_at DESC LIMIT 200',
                 [$m['id'], $since]);
             if ($rows === []) continue;
             $lines = '';

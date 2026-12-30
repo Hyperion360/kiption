@@ -30,15 +30,12 @@ final class UserController
         [$favorites, $moreFavorites] = UserRepository::decodeShelf($profile['favorite_list'] ?? null, $perPage);
         unset($profile['story_list'], $profile['favorite_list']);
         $hasBio = trim((string) ($profile['bio'] ?? '')) !== '';
-        // The recommendation fold arrives as '~~'-joined id|title|slug|note
-        // rows (the same statement as the profile row; zero extra queries).
-        // The slug is the regex anchor (pipe-free, [a-z0-9-]); id anchors the
-        // head, so free-text titles and notes survive their own pipes.
+        // The recommendation fold arrives as one JSON array from the same
+        // statement, so no title or note can be mistaken for a separator.
         $recs = [];
-        foreach (explode('~~', (string) ($profile['rec_list'] ?? '')) as $item) {
-            if (preg_match('/^(\d+)\|(.*)\|([a-z0-9-]+)\|(.*)$/s', $item, $m) === 1) {
-                $recs[] = ['id' => (int) $m[1], 'title' => $m[2], 'slug' => $m[3], 'note' => $m[4]];
-            }
+        foreach ((array) json_decode((string) ($profile['rec_list'] ?? '[]'), true) as $r) {
+            if (!\is_array($r) || !isset($r['id'], $r['title'], $r['slug'])) continue;
+            $recs[] = ['id' => (int) $r['id'], 'title' => (string) $r['title'], 'slug' => (string) $r['slug'], 'note' => (string) ($r['note'] ?? '')];
         }
         unset($profile['rec_list']);
         // The owner-defined fields arrive as one JSON array from the same

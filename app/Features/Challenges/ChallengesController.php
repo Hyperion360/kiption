@@ -239,8 +239,9 @@ final class ChallengesController
     private function notifyOwner(string $slug, int $me, string $storySlug): void
     {
         $owner = $this->db->one('SELECT owner_id FROM challenges WHERE slug = ?', [$slug]);
-        $story = $this->storyForNotify($storySlug);
-        if ($owner === null || $story === null) return;
+        if ($owner === null) return;
+        $story = $this->storyForNotify($storySlug, (int) $owner['owner_id']);
+        if ($story === null) return;
         (new \App\Notifications($this->db))->create((int) $owner['owner_id'], 'challenge_submit', (int) $story['id'], $me, (string) $story['title']);
     }
 
@@ -256,10 +257,14 @@ final class ChallengesController
         }
     }
 
-    private function storyForNotify(string $storySlug): ?array
+    /** $recipient is someone other than the author: null back when they may
+     *  not see the story's title. */
+    private function storyForNotify(string $storySlug, ?int $recipient = null): ?array
     {
         if (!preg_match('/^[a-z0-9-]+$/', $storySlug)) return null;
-        return $this->db->one('SELECT id, author_id, title FROM stories WHERE slug = ? AND deleted_at IS NULL', [$storySlug]);
+        $gate = $recipient === null ? '' : ' AND ' . \App\Repositories\StoryGate::visible('s');
+        return $this->db->one('SELECT s.id, s.author_id, s.title FROM stories s WHERE s.slug = ? AND s.deleted_at IS NULL' . $gate,
+            $recipient === null ? [$storySlug] : [$storySlug, $recipient]);
     }
 
     private function storyId(string $storySlug): int

@@ -111,23 +111,24 @@ final class ChallengesRepository
     /** ONE query for every viewer (guest, member, owner, admin), the seriesPage
      *  arrangement: the challenge row (k='0') plus its item rows (k='1'),
      *  visibility-gated in SQL. Guests see confirmed, validated, unrestricted
-     *  stories only; the story's author, the challenge owner, and admins
-     *  additionally see unvalidated members' rows and their own pending items.
+     *  stories only; hidden stories show to those StoryGate allows (running
+     *  the challenge is not enough), and the story's author, the challenge
+     *  owner, and admins see pending items.
      *  Soft-deleted stories never appear for anyone. The prompts ride as a
      *  param-free json blob in the '0' branch (the reading-list blob idiom);
      *  item position is emitted UNCAST and ordered as a bare alias (compound
      *  SELECTs reject CAST in ORDER BY, and a CAST-in-select sorts 10 before
      *  4, finding 9). The Task 2 mute clause rides the item branch only, as
-     *  the last bind (anonymous keeps the exact thirteen). Returns
+     *  the last bind (anonymous keeps the exact ten). Returns
      *  ['challenge' => ..., 'items' => ...] or null for an unknown slug.
-     *  FOURTEEN binds when a viewer flows in, counted: the count's restricted
-     *  gate and its two viewer binds, the admin scalar, the slug (twice), the item branch's restricted
-     *  gate, then the six viewer-gate binds, then the clause's viewer. */
+     *  ELEVEN binds when a viewer flows in, counted: the count's restricted
+     *  and story gates, the admin scalar, the slug (twice), the item branch's
+     *  restricted and story gates, the three pending binds, then the clause's viewer. */
     public function challengePage(string $slug, int $me, int $viewer = 0): ?array
     {
         if (!preg_match('#^[a-z0-9-]+$#', $slug)) return null;
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
-        $binds = [$me, $me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me, $me, $me];
+        $binds = [$me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me];
         if ($viewer > 0) $binds[] = $viewer;
         $rows = $this->db->all(
             "SELECT '0' AS k, ch.title a, ch.summary b, ch.membership c, ch.slug d,
@@ -135,8 +136,7 @@ final class ChallengesRepository
                     CAST((SELECT COUNT(*) FROM challenge_items x JOIN stories xs ON xs.id = x.story_id
                           WHERE x.challenge_id = ch.id AND x.confirmed = 1 AND xs.deleted_at IS NULL
                             AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
-                            AND (xs.validated = 1 OR CAST(? AS INTEGER) IN (xs.author_id, ch.owner_id)
-                                 OR EXISTS (SELECT 1 FROM users v1 WHERE v1.id = CAST(? AS INTEGER) AND v1.role = 'admin'))) AS TEXT) h,
+                            AND " . StoryGate::visible('xs') . ") AS TEXT) h,
                     CAST((SELECT COUNT(*) FROM users v WHERE v.id = ? AND v.role = 'admin') AS TEXT) i,
                     CAST(ch.owner_id AS TEXT) j,
                     (SELECT json_group_array(json_object('id', p.id, 'text', p.prompt_text))
@@ -152,9 +152,8 @@ final class ChallengesRepository
              WHERE ch.slug = ?
                AND s.deleted_at IS NULL
                AND (s.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
-               AND ((ci.confirmed = 1 AND (s.validated = 1 OR s.author_id = CAST(? AS INTEGER) OR ch.owner_id = CAST(? AS INTEGER)
-                    OR EXISTS (SELECT 1 FROM users v2 WHERE v2.id = CAST(? AS INTEGER) AND v2.role = 'admin')))
-                    OR ch.owner_id = CAST(? AS INTEGER) OR s.author_id = CAST(? AS INTEGER)
+               AND " . StoryGate::visible('s') . "
+               AND (ci.confirmed = 1 OR ch.owner_id = CAST(? AS INTEGER) OR s.author_id = CAST(? AS INTEGER)
                     OR EXISTS (SELECT 1 FROM users v3 WHERE v3.id = CAST(? AS INTEGER) AND v3.role = 'admin')){$mute}
              ORDER BY k, c",
             $binds
@@ -186,9 +185,8 @@ final class ChallengesRepository
                     (SELECT COUNT(*) FROM challenge_items x JOIN stories xs ON xs.id = x.story_id
                      WHERE x.challenge_id = ch.id AND x.confirmed = 1 AND xs.deleted_at IS NULL
                        AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
-                       AND (xs.validated = 1 OR CAST(? AS INTEGER) IN (xs.author_id, ch.owner_id)
-                            OR EXISTS (SELECT 1 FROM users v1 WHERE v1.id = CAST(? AS INTEGER) AND v1.role = 'admin'))) AS item_count
-             FROM challenges ch ORDER BY ch.created_at DESC, ch.id DESC", [$me, $me, $me]);
+                       AND " . StoryGate::visible('xs') . ") AS item_count
+             FROM challenges ch ORDER BY ch.created_at DESC, ch.id DESC", [$me, $me]);
         foreach ($rows as &$r) $r['item_count'] = (int) $r['item_count'];
         unset($r);
         return $rows;
@@ -208,11 +206,12 @@ final class ChallengesRepository
         $this->db->begin();
         try {
             $ch = $this->db->one('SELECT id, owner_id, membership FROM challenges WHERE slug = ?', [$challengeSlug]);
-            $sto = $this->db->one('SELECT id, author_id FROM stories WHERE slug = ? AND deleted_at IS NULL', [$storySlug]);
+            $sto = $this->db->one('SELECT id, author_id, validated FROM stories WHERE slug = ? AND deleted_at IS NULL', [$storySlug]);
             if ($ch === null || $sto === null) throw new \RuntimeException('not found');
             $isOwner = (int) $ch['owner_id'] === $actorId;
             $isStorySide = (int) $sto['author_id'] === $actorId
                 || $this->db->one('SELECT 1 AS x FROM coauthors WHERE story_id = ? AND user_id = ?', [$sto['id'], $actorId]) !== null;
+            if ((int) $sto['validated'] !== 1 && !$isStorySide && !$isAdmin) throw new \RuntimeException('not found');
             if (!$isOwner && !$isAdmin && $ch['membership'] === 'closed') throw new \RuntimeException('challenge is closed');
             if (!$isStorySide && !$isOwner && !$isAdmin) throw new \RuntimeException('not your story');
             $confirmed = ($isOwner || $isAdmin || $ch['membership'] === 'open') ? 1 : 0;
@@ -248,8 +247,9 @@ final class ChallengesRepository
         if ($ch === null || ((int) $ch['owner_id'] !== $actorId && !$isAdmin)) throw new \RuntimeException('not found');
         $row = $this->db->one(
             'SELECT ci.id, s.author_id, s.title, s.slug FROM challenge_items ci
-             JOIN stories s ON s.id = ci.story_id WHERE ci.id = ? AND ci.challenge_id = ? AND ci.confirmed = 0',
-            [$itemId, $ch['id']]
+             JOIN stories s ON s.id = ci.story_id WHERE ci.id = ? AND ci.challenge_id = ? AND ci.confirmed = 0
+               AND s.deleted_at IS NULL AND ' . StoryGate::visible('s'),
+            [$itemId, $ch['id'], $actorId]
         );
         if ($row === null) return null;
         $this->db->query('UPDATE challenge_items SET confirmed = 1 WHERE id = ?', [$row['id']]);

@@ -550,9 +550,10 @@ final class FictioneerImportTest extends TestCase
         ]);
         $p = $this->write($xml);
         $this->import($p, 'commit');
-        $chapter = $db->one("SELECT validated, publish_at FROM chapters WHERE title = 'Future'");
+        $chapter = $db->one("SELECT validated, publish_at, release_cleared FROM chapters WHERE title = 'Future'");
         $this->assertSame('0', (string) $chapter['validated']);
         $this->assertSame('2027-01-01T00:00:00Z', $chapter['publish_at']);
+        $this->assertSame('1', (string) $chapter['release_cleared'], 'without this the release pass never publishes it');
     }
 
     /** import_map keys are site-scoped ('{host}/{id}'): the same wp post id

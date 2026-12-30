@@ -55,8 +55,8 @@ writable storage where SQLite WAL works, private files outside the web
 root, HTTPS, cron, and working mail; see docs/hosting-matrix.md for the
 full matrix, the measured browser-upgrade boundary, and the unsupported
 list. If you would rather not run a server at all, Kiption Cloud hosts
-archives for you, including eFiction migration on paid tiers; see
-https://cloud.kiption.com.
+archives for you from $9 a month, and yearly plans include eFiction
+migration; see https://cloud.kiption.com.
 
 The app ships no content policy: what an archive accepts is the operator's
 call, and the seeded content-policy page is theirs to edit. The hosted
@@ -540,6 +540,9 @@ Registration supports four modes (`registration_mode` in `config.php`):
 `open` (immediate), `verify` (email link, 24h; an expired link clears the
 never-activated account), `approval` (an admin approves in the validation
 queue), and `invite` (codes created in the admin panel, consumed once).
+In `verify` mode the emailed link confirms the account when it opens in the
+browser that signed up. Any other browser first asks for a new password, so
+nobody keeps access to an account made with an address that is not theirs.
 Pennames are 3-30 characters, lowercase. Chapter text and author notes are
 markdown: *italic*, **bold**, `---` scene breaks, quotes, and https links;
 raw HTML cannot be stored. Members post through the validation queue
@@ -653,6 +656,16 @@ normalized to UTC and stored in one canonical form, for example
 `2027-03-01T09:00:00Z`, so release ordering compares exact instants.
 Scheduling overrides direct-publish rights: even a validated author's
 chapter waits when a date is set.
+
+A date never replaces review. While chapters pass the moderation queue,
+what a member without direct-publish rights schedules waits there, and
+approving it before its time keeps the date: `release:due` publishes it
+then. Changing the title, text or notes of an approved chapter before it
+goes out sends it back to the queue.
+
+Upgrading keeps a waiting schedule only where no writer who needs review
+could have made it. The rest appear in the queue once, including a
+moderator's own schedule on a member's story.
 
 `php bin/kip release:due` releases every due chapter: it flips the
 chapter live, clears the stored date, runs the same notification
@@ -1044,8 +1057,8 @@ rows; there is no per-reader data to show because none is collected.
 Old host first: if your host cannot run the exporter (it needs PHP 8.0+)
 or the archive sits on hosting you are leaving anyway, do not modernize
 the host — [Kiption Cloud](https://cloud.kiption.com) hosts the archive
-and performs the eFiction migration on its paid tiers (a database dump
-plus your story files is all it needs), and individual writers who just
+and yearly plans include the eFiction migration (a database dump plus
+your story files is all it needs). Individual writers who just
 want a home for their fic can post free at
 [kiption.com](https://kiption.com).
 

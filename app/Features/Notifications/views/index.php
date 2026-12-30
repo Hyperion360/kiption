@@ -23,6 +23,7 @@
       $storyLink = '<a href="/story/view/' . $this->e($n['story_slug'] ?? '') . '">';
       $story = $storyLink . $this->e($n['story_title'] ?? '');
       $story .= '</a>';
+      if (!empty($n['unnamed'])) $story = $this->e(\App\Lang::t('notifications.unnamed_story'));
       $actor = fn (string $fallback): string => $this->e($n['actor'] ?? \App\Lang::t($fallback));
       ?>
       <li class="<?= $n['read_at'] === null ? 'unread' : '' ?>">

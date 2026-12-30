@@ -175,7 +175,7 @@ final class ScheduledReleasesTest extends TestCase
         @mkdir(dirname($page), 0775, true);
         file_put_contents($page, 'stale');
         // plant a due chapter, run the real arm
-        $db->query("INSERT INTO chapters (story_id, position, title, content, validated, word_count, publish_at) VALUES ((SELECT id FROM stories WHERE slug = 'the-rabbit-hole'), 9, 'Due', 'Words.', 0, 1, '2000-01-01T00:00:00Z')");
+        $db->query("INSERT INTO chapters (story_id, position, title, content, validated, word_count, publish_at, release_cleared) VALUES ((SELECT id FROM stories WHERE slug = 'the-rabbit-hole'), 9, 'Due', 'Words.', 0, 1, '2000-01-01T00:00:00Z', 1)");
         $mailLog = tempnam(sys_get_temp_dir(), 'kiption-rel-arm-') . '.log';
         [$code, $out] = $this->kip('release:due --mail-log=' . escapeshellarg($mailLog));
         $this->assertSame(0, $code, $out);

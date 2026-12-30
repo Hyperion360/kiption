@@ -357,7 +357,7 @@ match ($argv[1] ?? 'help') {
             $mail['log_path'] = $mailLog;
         }
         $db = new Kip\Database($config['db']['dsn']);
-        $released = (new \App\Repositories\AuthoringRepository($db))->releaseDue();
+        $released = (new \App\Repositories\AuthoringRepository($db))->releaseDue((bool) ($config['validation_required'] ?? true));
         printf("Released %d chapter(s).\n", count($released));
         // Per row, the queue approve's full set: the story purge with the lists
         // and challenge riders (QueueController::purge's shape) plus the

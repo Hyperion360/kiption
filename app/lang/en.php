@@ -193,6 +193,9 @@ return [
     'auth.reset.heading' => 'Choose a New Password',
     'auth.reset.new_password' => 'New Password',
     'auth.reset.submit' => 'Set Password',
+    'auth.verify.heading' => 'Confirm Your Email',
+    'auth.verify.lede_password' => 'This is not the browser you signed up in. Choose a password to confirm the address for {name}. It replaces the one typed at sign up.',
+    'auth.verify.submit' => 'Confirm My Email',
     'auth.err_mail_busy' => 'We could not send the verification email right now. Nothing was created. Try again later.',
     'auth.mail_not_sent' => 'Your account was created, but the verification email could not be sent right now. Open the Forgot Password page and enter your address: the reset link that arrives also verifies your address.',
 
@@ -1096,6 +1099,7 @@ return [
     'notifications.none' => 'Nothing yet.',
     'notifications.a_reader' => 'A reader',
     'notifications.someone' => 'Someone',
+    'notifications.unnamed_story' => 'an unpublished story',
     'notifications.kudos' => '{actor} left kudos on {story}',
     'notifications.favorite' => '{actor} favorited {story}',
     'notifications.review' => '{actor} reviewed {story}',
