@@ -3244,6 +3244,9 @@ body:has(#chapter-editor-form):has(#menu:target) .scrim { display: block; }
 .ed-title:focus-visible { outline: none; }
 .ed-rule { display: block; width: 40px; height: 1px; background: var(--ink); margin-block-start: 6px; }
 #chapter-editor-form .ed-write textarea[name="content"] { width: 100%; max-width: none; min-height: 60vh; padding: 0; border: 0; background: transparent; color: var(--ink); font: var(--ed-size)/1.72 var(--ed-face); resize: none; }
+#chapter-editor-form .epigraph-add { display: flex; justify-content: center; margin-block-end: 18px; }
+#chapter-editor-form .epigraph-add[hidden], #chapter-editor-form.ed-previewing .epigraph-add { display: none; }
+#chapter-editor-form .epigraph-add .ed-btn { min-height: 44px; cursor: pointer; }
 #chapter-editor-form .ed-write .epigraph { max-width: none; width: 100%; margin: 0; --face: var(--ed-face); --line: var(--field-line); }
 #chapter-editor-form .ed-write .epigraph .ProseMirror { font-weight: 400; hyphens: manual; -webkit-hyphens: manual; font-size: var(--ed-size); line-height: 1.72; min-height: 40vh; padding-block-end: 30vh; }
 #chapter-editor-form .ed-write .epigraph .ProseMirror img { max-width: 100%; height: auto; }

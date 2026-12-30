@@ -1,15 +1,30 @@
 <?php // app/Features/Chapter/views/form.php: the chapter editor page (Kiption Editor v2). ?>
 <?php $this->layout('layout_bare');
-$t = static fn (string $key, array $args = []): string => \App\Lang::t($key, $args);
-$h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES);
 $mode = (string) ($mode ?? '');
+// A comic's chapters are episodes and are measured in pages. Where the story's own fields are on this page, they decide.
+$comic = \App\Comic::active($mode !== '' ? (string) ($values['comic_view'] ?? '') : ($story['comic_view'] ?? null));
+$comicKeys = !$comic ? [] : [
+    'chapter.new' => 'comic.new_episode', 'chapter.edit' => 'comic.edit_episode', 'chapter.title' => 'comic.episode_field',
+    'chapter.text' => 'comic.pages_field', 'chapter.delete' => 'comic.delete_episode', 'chapter.content_required' => 'comic.need_page',
+    'ed.publish_chapter' => 'comic.publish_episode', 'ed.chapters' => 'comic.episodes', 'ed.new_chapter' => 'comic.new_episode',
+    'ed.eyebrow' => 'comic.eyebrow', 'ed.publish_kicker' => 'comic.publish_kicker', 'ed.done_kicker' => 'comic.episode',
+    'ed.done_live_text' => 'comic.done_live_text', 'ed.done_scheduled_text' => 'comic.done_scheduled_text',
+    'ed.delete_title' => 'comic.delete_title', 'ed.delete_body' => 'comic.delete_body', 'ed.delete_keep' => 'comic.delete_keep',
+    'ed.delete_confirm' => 'comic.delete_episode', 'ed.title_placeholder' => 'comic.episode_field',
+    'ed.untitled_chapter' => 'comic.untitled_episode', 'ed.need_body' => 'comic.need_page', 'ed.settings_title' => 'comic.settings_title',
+    'ed.password' => 'comic.password', 'ed.who_password_hint' => 'comic.password_hint', 'ed.error_title' => 'comic.error_title',
+    'ed.conflict_title' => 'comic.conflict_title', 'ed.row_words' => 'comic.pages_count', 'ed.words' => 'comic.pages_count',
+    'ed.words_of' => 'comic.pages_count', 'writer.words' => 'comic.pages_count',
+];
+$t = static fn (string $key, array $args = []): string => \App\Lang::t($comicKeys[$key] ?? $key, $args);
+$h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES);
 $newStory = $mode === 'new-story';
 $storyMode = $mode !== '';
 $slug = (string) $story['slug'];
 $isNew = $position === null;
 $numbers = array_map(static fn (array $c): int => (int) $c['position'], $contents ?? []);
 $number = $isNew ? ($numbers === [] ? 1 : max($numbers) + 1) : (int) $position;
-$roman = \App\Features\Reader\Roman::numeral($number);
+$roman = $comic ? (string) $number : \App\Features\Reader\Roman::numeral($number);
 $publishAt = trim((string) ($story['publish_at'] ?? ''));
 $future = $publishAt !== '' && substr($publishAt, 0, 16) > gmdate('Y-m-d\TH:i');
 $state = ($isNew || (int) ($story['draft'] ?? 0) === 1) ? 'draft' : ($future ? 'scheduled' : 'published');
@@ -21,12 +36,17 @@ $focusField = (string) ($focusField ?? '');
 $failed = ($error ?? null) !== null;
 $saved = !$failed && ($notice ?? '') !== '';
 $done = $saved && $live && $notice === $t('chapter.saved') ? $state : '';
-$words = \App\Markdown::wordCount((string) ($story['content'] ?? ''));
+$words = $comic ? substr_count((string) ($story['content'] ?? ''), '![') : \App\Markdown::wordCount((string) ($story['content'] ?? ''));
 $passwordOn = $writerProtected && !($story['access_clear'] ?? false);
 $hasBefore = trim((string) ($story['notes_before'] ?? '')) !== '';
 $hasAfter = trim((string) ($story['notes_after'] ?? '')) !== '';
 $writerLabels['typewriter'] = $t('ed.typewriter');
 $writerLabels['focus'] = $t('ed.focus');
+if ($comic) {
+    $writerLabels['words'] = $t('writer.words');
+    // A kept copy is described without a word count.
+    $writerLabels['recoveryOfferDetail'] = $writerLabels['recoveryOfferDetailOne'] = $writerLabels['recoveryOfferDetailSame'];
+}
 $edLabels = [
     'saved' => $t('ed.status_saved'), 'changes' => $t('ed.status_changes'), 'draft' => $t('ed.status_draft'),
     'words' => $t('ed.words'), 'wordsOf' => $t('ed.words_of'), 'eyebrow' => $t('ed.eyebrow'),
@@ -64,7 +84,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
 ?>
 <form data-content-required="<?= $this->e($t('chapter.content_required')) ?>" id="chapter-editor-form" class="ed" data-js-module="writer-status draft-form writer-comfort ed-conflict" data-writer-labels="<?= $this->e(json_encode($writerLabels, JSON_THROW_ON_ERROR)) ?>"
   data-ed-labels="<?= $this->e(json_encode($edLabels, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>"
-  data-ed-state="<?= $this->e($state) ?>" data-ed-number="<?= $this->e($roman) ?>" data-ed-done="<?= $this->e($done) ?>"
+  <?= $comic ? 'data-writer-unit="pages" ' : '' ?>data-ed-state="<?= $this->e($state) ?>" data-ed-number="<?= $this->e($roman) ?>" data-ed-done="<?= $this->e($done) ?>"
   data-ed-link="<?= $isNew ? '' : $this->e('/story/read/' . $slug . '/' . $number) ?>"
   data-writer-owner="<?= $this->e((string) $writerOwner) ?>"
   data-writer-chapter="<?= $this->e($writerChapter) ?>"
@@ -149,7 +169,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
       <div class="ed-panel-head"><p class="ed-cap"><?= $this->e($t('ed.chapters')) ?></p><button type="button" class="ed-link-btn ed-panel-close-phone" data-ed-panel-close="contents"><?= $this->e($t('ed.close')) ?></button></div>
       <ol class="ed-rows">
 <?php foreach ($contents as $c): ?>
-        <li><a class="ed-row-link" href="/chapter/edit/<?= $this->e($slug) ?>/<?= (int) $c['position'] ?>"<?= $c['current'] ? ' aria-current="page"' : '' ?>><span class="ed-row-n"><?= $this->e(\App\Features\Reader\Roman::numeral((int) $c['position'])) ?></span><span class="ed-row-text"><span class="ed-row-title"><?= $this->e($c['title']) ?></span><span class="ed-row-meta"><?= $this->e($t('ed.row_meta', ['status' => $c['status'], 'words' => $t('ed.row_words', ['n' => number_format((int) $c['words'])])])) ?></span></span></a></li>
+        <li><a class="ed-row-link" href="/chapter/edit/<?= $this->e($slug) ?>/<?= (int) $c['position'] ?>"<?= $c['current'] ? ' aria-current="page"' : '' ?>><span class="ed-row-n"><?= $this->e($comic ? (int) $c['position'] : \App\Features\Reader\Roman::numeral((int) $c['position'])) ?></span><span class="ed-row-text"><span class="ed-row-title"><?= $this->e($c['title']) ?></span><span class="ed-row-meta"><?= $this->e($t('ed.row_meta', ['status' => $c['status'], 'words' => $t('ed.row_words', ['n' => number_format((int) $c[$comic ? 'pages' : 'words'])])])) ?></span></span></a></li>
 <?php endforeach; ?>
 <?php if ($isNew): ?>
         <li><span class="ed-row-link" aria-current="page"><span class="ed-row-n"><?= $this->e($roman) ?></span><span class="ed-row-text"><span class="ed-row-title" data-ed-title-echo><?= $this->e($story['title'] ?? '') ?></span><span class="ed-row-meta"><?= $this->e($t('chapter.status_draft')) ?></span></span></span></li>
@@ -165,7 +185,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
         <div class="ed-banner ed-banner-error" role="alert"><span class="ed-banner-mark" aria-hidden="true"></span><div class="ed-banner-body"><strong class="ed-banner-title"><?= $this->e($t($newStory ? 'ed.error_title_story' : 'ed.error_title')) ?></strong><p><?= $this->e($error) ?><?php if (($gateUrl ?? '') !== ''): ?> <a href="<?= $this->e($gateUrl) ?>" target="_blank" rel="noopener"><?= $this->e($t('chapter.gate_open')) ?></a><?php endif; ?><?php if ($focusField !== ''): ?> <a class="nojs-only" href="#<?= $this->e($focusField) ?>"><?= $this->e($t('ed.go_to_field')) ?></a><?php endif; ?></p><div class="ed-banner-actions js-only"><?php if ($error === $t('chapter.publish_invalid')): ?><button type="button" class="ed-btn-sm ed-btn-dark" data-ed-act="fix-schedule"><?= $this->e($t('ed.fix_schedule')) ?></button><?php endif; ?><button type="button" class="ed-btn-sm" data-ed-dismiss><?= $this->e($t('ed.dismiss')) ?></button></div></div></div>
 <?php endif; ?>
 <?php if ($saved): ?>
-        <div class="ed-banner ed-banner-notice" role="status"><span class="ed-banner-mark" aria-hidden="true"></span><div class="ed-banner-body"><p><?= $this->e($notice) ?></p></div></div>
+        <div class="ed-banner ed-banner-notice" role="status"><span class="ed-banner-mark" aria-hidden="true"></span><div class="ed-banner-body"><p><?= $this->e($comic && $notice === $t('chapter.saved') ? $t('comic.saved') : $notice) ?></p></div></div>
 <?php endif; ?>
         <div class="ed-recovery-slot" data-writer-recovery-slot></div>
 <?php if ($conflict ?? false):
@@ -277,7 +297,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
         </div>
 
         <div class="ed-write" data-ed-write>
-          <label class="writer-body"><span class="visually-hidden"><?= $this->e($t('chapter.text')) ?></span> <textarea name="content" id="ed-f-content" rows="18" required autocomplete="off" aria-describedby="writer-count" data-js-module="paste epigraph-boot"<?php if ($imagesOn) : ?> data-epigraph-upload-url="/authorimages/upload" data-epigraph-csrf="<?= $this->e($csrf) ?>" data-epigraph-max-bytes="<?= (int) $intakeMaxBytes ?>"<?php else : ?> data-epigraph-images-off="<?= $this->e($imagesOffNote) ?>"<?php endif; ?> data-writer-labels="<?= $this->e(json_encode($writerLabels, JSON_THROW_ON_ERROR)) ?>" data-editor-labels="<?= $this->e(json_encode([
+          <label class="writer-body"><span class="visually-hidden"><?= $this->e($t('chapter.text')) ?></span> <textarea name="content" id="ed-f-content" rows="18" required autocomplete="off" aria-describedby="writer-count" data-js-module="paste epigraph-boot"<?= $comic ? ' data-epigraph-comic' : '' ?><?php if ($imagesOn) : ?> data-epigraph-upload-url="/authorimages/upload" data-epigraph-csrf="<?= $this->e($csrf) ?>" data-epigraph-max-bytes="<?= (int) $intakeMaxBytes ?>" data-epigraph-add-pages="<?= $this->e($t('comic.add_pages')) ?>"<?php else : ?> data-epigraph-images-off="<?= $this->e($imagesOffNote) ?>"<?php endif; ?> data-writer-labels="<?= $this->e(json_encode($writerLabels, JSON_THROW_ON_ERROR)) ?>" data-editor-labels="<?= $this->e(json_encode([
               'bold' => $t('chapter.editor_bold'),
               'italic' => $t('chapter.editor_italic'),
               'link' => $t('chapter.editor_link'),
@@ -333,7 +353,9 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
     </div>
     <div class="ed-count">
       <output id="writer-count" data-writer-count aria-live="off"><?= $this->e($t('writer.words', ['n' => $words])) ?></output>
+<?php if (!$comic): ?>
       <button type="button" data-writer-count-selection hidden><?= $this->e($t('writer.count_selection')) ?></button>
+<?php endif; ?>
       <span data-writer-selection role="status" aria-live="polite" aria-atomic="true"></span>
     </div>
     <div class="ed-tools writer-tools" data-writer-tools></div>

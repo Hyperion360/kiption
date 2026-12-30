@@ -122,10 +122,16 @@ Each chapter of a comic is an episode, and each image in it is a page,
 in the order you place them. Put every image on its own line. Text
 between images appears between the pages.
 
-Paste images into the chapter editor, or drag them in. The formatted
-editor asks for a short description of each new image before it uploads
-it. An image written in markdown can go without one: `![](address)`
-is read out as "Episode 1, page 1 of 3".
+Tap **Add Pages** to pick images from your phone or computer, or paste
+or drag them into the chapter editor. Picked pages go to the end of the
+episode, in the order the picker hands them over. A comic page needs no
+description: one without is read out as "Episode 1, page 1 of 3". (In a
+prose chapter the formatted editor still asks for one before it uploads.)
+
+The episode editor counts pages in place of words. If you turn a story
+into a comic, or back, on the editor page itself, save it once for the
+labels to follow. Without scripting the form is a plain text box, and a
+page is a markdown line: `![](address)`.
 
 Two limits apply to uploads: thirty in fifteen minutes, and one hundred
 images in your library across all your stories.

@@ -443,7 +443,9 @@ final class ChapterController
         $newQuery = $position === null && Gate::current() !== null && $this->request->get !== []
             ? '?' . http_build_query($this->request->get) : '';
         $vars = \App\ChapterEditorView::vars($this->request, $this->session, $this->app, $this->uid(), [
-            'title' => $position === null ? \App\Lang::t('chapter.new') : \App\Lang::t('chapter.edit_title'),
+            'title' => \App\Lang::t(\App\Comic::active($baseRow['comic_view'] ?? null)
+                ? ($position === null ? 'comic.new_episode' : 'comic.edit_episode_title')
+                : ($position === null ? 'chapter.new' : 'chapter.edit_title')),
             'row' => $row, 'baseRow' => $baseRow, 'position' => $position, 'error' => $error,
             'contents' => $this->contents((string) ($baseRow['contents_json'] ?? ''), $position),
             'baseRevision' => $baseRevision, 'currentRevision' => $currentRevision, 'conflict' => isset($this->currentRevisions[$key]),
@@ -490,7 +492,7 @@ final class ChapterController
             $state = $draft === 1 ? 'draft' : ($publishAt !== null && $publishAt > $now ? 'scheduled' : 'published');
             $rows[] = ['position' => (int) $c['position'], 'title' => (string) $c['title'], 'words' => (int) $c['words'],
                 'publish_at' => $publishAt, 'draft' => $draft, 'state' => $state,
-                'status' => \App\Lang::t('chapter.status_' . $state), 'current' => (int) $c['position'] === $position];
+                'status' => \App\Lang::t('chapter.status_' . $state), 'current' => (int) $c['position'] === $position, 'pages' => (int) ($c['pages'] ?? 0)];
         }
         return $rows;
     }

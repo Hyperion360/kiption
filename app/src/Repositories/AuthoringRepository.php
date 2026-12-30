@@ -595,12 +595,14 @@ final class AuthoringRepository
                             AND m.approved_at IS NOT NULL AND m.email_verified_at IS NOT NULL AND m.is_locked = 0))"
             : '';
         return $this->db->one(
-            "SELECT s.id AS story_id, s.title AS story_title, s.slug, ch.title, ch.notes_before, ch.content, ch.notes_after, ch.publish_at, ch.position,
+            "SELECT s.id AS story_id, s.title AS story_title, s.slug, s.comic_view, ch.title, ch.notes_before, ch.content, ch.notes_after, ch.publish_at, ch.position,
                     ch.id AS chapter_id, ch.access_hash, ch.is_draft, ch.validated AS chapter_validated, s.is_draft AS story_draft, ch.updated_at AS saved_at,
                     CASE WHEN s.access_hash IS NOT NULL OR ch.access_hash IS NOT NULL THEN 1 ELSE 0 END AS recovery_protected,
                     CASE WHEN s.is_draft = 1 THEN " . $this->draftStoryJson($userId) . " END AS story_json" . Gate::column('chapter', 'ch', 'gate') . Gate::column('story', 's', 'gate_story') . ",
-                    (SELECT json_group_array(json_object('position', c.position, 'title', c.title, 'words', c.word_count, 'publish_at', c.publish_at, 'draft', c.is_draft))
-                     FROM (SELECT position, title, word_count, publish_at, is_draft FROM chapters WHERE story_id = s.id ORDER BY position) c) AS contents_json
+                    (SELECT json_group_array(json_object('position', c.position, 'title', c.title, 'words', c.word_count, 'publish_at', c.publish_at, 'draft', c.is_draft, 'pages', c.pages))
+                     FROM (SELECT position, title, word_count, publish_at, is_draft,
+                                  CASE WHEN s.comic_view IS NULL THEN 0 ELSE " . \App\Comic::pagesSql('content') . " END AS pages
+                           FROM chapters WHERE story_id = s.id ORDER BY position) c) AS contents_json
              FROM stories s {$chapterJoin}
              WHERE s.slug = ? AND s.deleted_at IS NULL
                AND (s.author_id = ?

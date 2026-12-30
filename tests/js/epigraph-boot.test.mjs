@@ -142,3 +142,68 @@ test('keeping the source dismisses the question', () => {
   assert.equal(cancelled, 1);
   assert.equal(button.next.hidden, true);
 });
+
+/* A comic chapter box: its form, the label around it and the elements the loader adds. */
+const comicPage = ({ select, attr = true, images = true } = {}) => {
+  const calls = [], added = [], placed = [];
+  const attrs = { 'data-epigraph-add-pages': 'Add Pages' };
+  if (images) { attrs['data-epigraph-upload-url'] = '/u'; attrs['data-epigraph-csrf'] = 't'; }
+  if (attr) attrs['data-epigraph-comic'] = '';
+  const b = box(attrs);
+  const picker = select === undefined ? null : { value: select, listeners: {}, addEventListener(t, f) { this.listeners[t] = f; } };
+  b.form = { elements: { namedItem: (n) => (n === 'comic_view' ? picker : null) } };
+  b.closest = () => ({ before: (n) => placed.push(n) });
+  b.before = (n) => placed.push(n);
+  const api = { addImages: (files) => { added.push(files); return Promise.resolve(); } };
+  const doc = { querySelectorAll: () => [b], createElement: el };
+  const win = { EpigraphAuthor: { mount: (n, o) => { calls.push(o); return api; } }, Event: class { constructor(t) { this.type = t; } },
+    CustomEvent: class { constructor(t, i) { this.type = t; this.bubbles = !!(i && i.bubbles); } } };
+  init(doc, win);
+  return { b, options: calls[0], added, placed, picker };
+};
+
+test('a comic may post pages without descriptions and prose may not', () => {
+  assert.equal(comicPage().options.imageAltRequired(), false);
+  assert.equal(comicPage({ attr: false }).options.imageAltRequired(), true);
+});
+
+test('the story form comic choice decides while it is on the page', () => {
+  const p = comicPage({ select: '', attr: true });
+  assert.equal(p.options.imageAltRequired(), true);
+  p.picker.value = 'rtl';
+  assert.equal(p.options.imageAltRequired(), false);
+});
+
+test('a refused save is announced so the page can unfreeze', () => {
+  const p = comicPage();
+  p.options.onSaveRefused('Describe the image.');
+  assert.equal(p.b.events.at(-1), 'kip-submit-refused');
+});
+
+test('a comic gets an Add Pages button that hands the picked files to the editor', () => {
+  const p = comicPage();
+  assert.equal(p.placed.length, 1);
+  const [button, input] = p.placed[0].children;
+  assert.equal(button.textContent, 'Add Pages');
+  assert.equal(button.type, 'button');
+  assert.equal(input.type, 'file');
+  assert.equal(input.multiple, true);
+  assert.equal(input.name, undefined, 'the files must not be posted with the form');
+  let opened = 0; input.click = () => { opened++; };
+  button.click();
+  assert.equal(opened, 1);
+  input.files = ['a.png', 'b.png'];
+  input.listeners.change.forEach((f) => f());
+  assert.deepEqual(p.added, [['a.png', 'b.png']]);
+  assert.equal(input.value, '', 'the same file can be picked again');
+});
+
+test('the button follows the comic choice and never shows without image uploads', () => {
+  const p = comicPage({ select: '', attr: false });
+  assert.equal(p.placed[0].hidden, true);
+  p.picker.value = 'scroll';
+  p.picker.listeners.change();
+  assert.equal(p.placed[0].hidden, false);
+  assert.equal(comicPage({ attr: false }).placed.length, 0);
+  assert.equal(comicPage({ images: false }).placed.length, 0);
+});

@@ -51,8 +51,10 @@
       env[needed ? 'addEventListener' : 'removeEventListener']('beforeunload', unload);
       bound = needed;
     }
+    // A comic chapter counts its pages.
+    var unit = form.getAttribute('data-writer-unit') === 'pages' ? 'pageCount' : 'wordCount';
     function words() {
-      if (box && count && root.Kip && root.Kip.wordCount) count.textContent = labels.words.replace('{n}', root.Kip.wordCount(box.value));
+      if (box && count && root.Kip && root.Kip[unit]) count.textContent = labels.words.replace('{n}', root.Kip[unit](box.value));
     }
     function update(e) {
       if (e && e.target.type === 'password') touchedPassword = true;
@@ -62,6 +64,7 @@
     }
     on(form, 'input', update); on(form, 'change', update);
     on(form, 'submit', function () { submitting = true; protect(); say(labels.saving); });
+    on(form, 'kip-submit-refused', function () { submitting = false; protect(); say(dirty() ? labels.unsaved : ''); });
     on(form, 'keydown', function (e) {
       if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();

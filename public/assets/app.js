@@ -103,11 +103,12 @@
         setTimeout(function () { b.disabled = false; b.removeAttribute('aria-busy'); }, 30000);
       }
     }, true);
-    window.addEventListener('pageshow', function (e) {
-      if (e.persisted) {
-        Kip.$$('[aria-busy="true"]').forEach(function (b) { b.disabled = false; b.removeAttribute('aria-busy'); });
-      }
-    });
+    function thaw() {
+      Kip.$$('[aria-busy="true"]').forEach(function (b) { b.disabled = false; b.removeAttribute('aria-busy'); });
+    }
+    window.addEventListener('pageshow', function (e) { if (e.persisted) thaw(); });
+    /* A script that cancels a submit announces it, so nothing waits out the timer. */
+    document.addEventListener('kip-submit-refused', thaw);
   });
   /* [module, helpers to load before it] - the helpers load first, in
    * order, when the page asks for the module. A box can carry several

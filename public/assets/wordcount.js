@@ -7,7 +7,7 @@
 (function (root, factory) {
   var api = factory();
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
-  if (root.Kip) { root.Kip.wordCount = api.wordCount; }
+  if (root.Kip) { root.Kip.wordCount = api.wordCount; root.Kip.pageCount = api.pageCount; }
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   var WORD = /[\p{L}\p{N}\p{M}]+(?:['\u2019-][\p{L}\p{N}\p{M}]+)*/gu;
 
@@ -19,5 +19,8 @@
     return m ? m.length : 0;
   }
 
-  return { wordCount: wordCount };
+  /* A comic's page count: its Markdown images, as App\Comic::pagesSql counts them. */
+  function pageCount(md) { return String(md).split('![').length - 1; }
+
+  return { wordCount: wordCount, pageCount: pageCount };
 });
