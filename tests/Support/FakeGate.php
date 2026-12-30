@@ -10,6 +10,8 @@ final class FakeGate implements ChapterGate
     /** @var list<array{0: string, 1: int}> */
     public static array $deleted = [];
     public static bool $refuseDelete = false;
+    /** The review screen has been passed: the queue's approval goes through. */
+    public static bool $reviewed = false;
 
     /** @var array<string, array<string, mixed>> the last context per slot */
     public static array $seen = [];
@@ -20,6 +22,7 @@ final class FakeGate implements ChapterGate
     {
         self::$deleted = [];
         self::$refuseDelete = false;
+        self::$reviewed = false;
         self::$seen = [];
     }
 
@@ -30,6 +33,8 @@ final class FakeGate implements ChapterGate
             'story' => "'story:' || {$alias}.slug",
             'profile' => "'profile:' || {$alias}.id",
             'queue' => "(SELECT 'queue:' || COUNT(*) FROM chapters qc WHERE qc.title LIKE 'Early%')",
+            'queue_story' => "CASE WHEN {$alias}.title LIKE 'Held%' THEN 's' || {$alias}.id END",
+            'queue_chapter' => "CASE WHEN {$alias}.title LIKE 'Early%' THEN 'c' || {$alias}.id END",
             default => '',
         };
     }
@@ -51,6 +56,7 @@ final class FakeGate implements ChapterGate
         self::$seen['redirect_' . $slot] = $context;
         if ($slot === 'edit') return '/gate/edit?v=' . rawurlencode((string) $context['value']);
         if ($slot === 'new_chapter' && !isset($context['query']['answered'])) return '/gate/new/' . $context['slug'];
+        if (str_starts_with($slot, 'approve_') && !self::$reviewed) return '/gate/review/' . $context['value'];
         return null;
     }
 

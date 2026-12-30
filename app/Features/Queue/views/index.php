@@ -40,6 +40,9 @@
       'member' => trim((string) $r['b']) !== '' ? (string) $r['b'] : \App\Lang::t('adminmembers.no_penname'),
       default => (string) $r['b'],
   };
+  // An excerpt is cut mid-text, so a picture may arrive without its closing bracket.
+  $plain = fn (string $text): string => (string) preg_replace_callback('/!\[([^\]\n]*)(?:\](?:\([^)\n]*\)?)?)?/',
+      fn (array $m): string => $m[1] === '' ? \App\Lang::t('queue.picture') : \App\Lang::t('queue.picture_named', ['alt' => $m[1]]), $text);
   // Cancel is a plain link back to this very item, so it works without scripts.
   $cancelHref = fn (array $r): string => '/queue?tab=' . $tab . '&amp;item=' . (int) $r['a'];
   ?>
@@ -97,7 +100,7 @@
       <?php endif; ?>
       <?php if ((string) $r['g'] !== ''): ?>
       <h3><?= \App\Lang::t($r['k'] === 'story' ? 'queue.summary' : 'queue.opening') ?></h3>
-      <p class="queue-excerpt"><?= $this->e((string) $r['g']) ?></p>
+      <p class="queue-excerpt"><?= $this->e($plain((string) $r['g'])) ?></p>
       <?php endif; ?>
       <?php if (($k = $known($r['f'])) !== null): ?>
       <dl class="queue-stats">
@@ -108,12 +111,16 @@
       <?php endif; ?>
       <?php if ($r['k'] === 'story' && (string) $r['q'] !== ''): [$pt, $pb] = array_pad(explode("\x1f", (string) $r['q'], 2), 2, ''); ?>
       <h3 class="queue-preview-head"><?= \App\Lang::t($pt !== '' ? 'queue.chapter_preview' : 'queue.chapter_preview_bare', ['n' => 1, 'title' => $this->e($pt)]) ?></h3>
-      <p class="queue-preview"><?= $this->e(trim($pb)) ?><?= mb_strlen($pb) >= 500 ? '...' : '' ?></p>
+      <p class="queue-preview"><?= $this->e($plain(trim($pb))) ?><?= mb_strlen($pb) >= 500 ? '...' : '' ?></p>
       <?php endif; ?>
       <div class="queue-actions">
+        <?php if (($review = \App\Extension\Gate::approval($r['k'], (int) $r['a'], $r['r'] ?? null)) !== null): ?>
+        <a class="btn btn-primary queue-review" href="<?= $this->e($review) ?>" data-queue-approve><?= \App\Lang::t('queue.review_first') ?> <kbd class="queue-cap" aria-hidden="true">A</kbd></a>
+        <?php else: ?>
         <form method="post" action="/queue/<?= $r['k'] ?>/<?= (int) $r['a'] ?>/approve" class="inline">
           <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="btn-primary" data-queue-approve><?= \App\Lang::t('queue.approve') ?> <kbd class="queue-cap" aria-hidden="true">A</kbd></button>
         </form>
+        <?php endif; ?>
         <details class="queue-remove">
           <summary class="btn queue-remove-btn" data-queue-remove><?= \App\Lang::t('common.remove') ?> <kbd class="queue-cap" aria-hidden="true">R</kbd></summary>
           <form method="post" action="/queue/<?= $r['k'] ?>/<?= (int) $r['a'] ?>/remove" class="queue-remove-panel">

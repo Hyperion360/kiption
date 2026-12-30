@@ -361,6 +361,82 @@ final class ChapterGateTest extends TestCase
 
     // ── Deleting ───────────────────────────────────────────────────────
 
+    /** @return array{story: int, chapter: int, plain: int} one held story, one held chapter, one ordinary chapter */
+    private function queued(): array
+    {
+        $this->db->query("UPDATE users SET role = 'admin' WHERE id = 1");
+        $this->db->query('INSERT INTO stories (title, slug, summary, author_id, rating_id, validated) VALUES (?, ?, ?, 1, (SELECT id FROM ratings LIMIT 1), 0)', ['Held Tale', 'held-tale', 's.']);
+        $story = (int) $this->db->lastInsertId();
+        $this->db->query("INSERT INTO chapters (story_id, position, title, content, validated) VALUES (?, 1, 'Opening', 'Words.', 0)", [$story]);
+        $this->db->query('UPDATE chapters SET validated = 0 WHERE story_id = ? AND position IN (1, 2)', [$this->storyId]);
+        $id = fn (int $position): int => (int) $this->db->one('SELECT id FROM chapters WHERE story_id = ? AND position = ?', [$this->storyId, $position])['id'];
+        return ['story' => $story, 'chapter' => $id(2), 'plain' => $id(1)];
+    }
+
+    private function validated(string $table, int $id): int
+    {
+        return (int) $this->db->one("SELECT validated FROM {$table} WHERE id = ?", [$id])['validated'];
+    }
+
+    public function test_the_queue_sends_a_held_story_or_chapter_to_its_review_screen(): void
+    {
+        $ids = $this->queued();
+        $this->on();
+        foreach ([['stories', 'story', $ids['story'], 's'], ['chapters', 'chapter', $ids['chapter'], 'c']] as [$table, $kind, $id, $prefix]) {
+            $page = $this->client(1)->get('/queue', ['tab' => $table, 'item' => (string) $id])->body;
+            $this->assertMatchesRegularExpression('#<a class="btn btn-primary queue-review" href="/gate/review/' . $prefix . $id . '" data-queue-approve>#', $page, $kind);
+            $this->assertStringNotContainsString("action=\"/queue/{$kind}/{$id}/approve\"", $page);
+            $this->assertStringContainsString("action=\"/queue/{$kind}/{$id}/remove\"", $page);
+
+            $response = $this->post("/queue/{$kind}/{$id}/approve");
+            $this->assertSame("/gate/review/{$prefix}{$id}", $response->headers['Location'] ?? null);
+            $this->assertSame(0, $this->validated($table, $id), "{$kind} was approved from the queue");
+        }
+    }
+
+    public function test_an_ordinary_chapter_and_a_reviewed_one_are_approved_as_before(): void
+    {
+        $ids = $this->queued();
+        $this->on();
+        $page = $this->client(1)->get('/queue', ['tab' => 'chapters', 'item' => (string) $ids['plain']])->body;
+        $this->assertStringContainsString("action=\"/queue/chapter/{$ids['plain']}/approve\"", $page);
+        $this->post("/queue/chapter/{$ids['plain']}/approve");
+        $this->assertSame(1, $this->validated('chapters', $ids['plain']));
+
+        FakeGate::$reviewed = true;
+        $this->post("/queue/story/{$ids['story']}/approve");
+        $this->assertSame(1, $this->validated('stories', $ids['story']));
+        $this->post("/queue/chapter/{$ids['chapter']}/approve");
+        $this->assertSame(1, $this->validated('chapters', $ids['chapter']));
+    }
+
+    public function test_a_held_item_can_still_be_removed(): void
+    {
+        $ids = $this->queued();
+        $this->on();
+        $this->post("/queue/chapter/{$ids['chapter']}/remove", ['confirmed' => '1']);
+        $this->assertNull($this->db->one('SELECT id FROM chapters WHERE id = ?', [$ids['chapter']]));
+    }
+
+    public function test_the_queue_names_pictures_instead_of_printing_their_markdown(): void
+    {
+        $ids = $this->queued();
+        $picture = '![A red door](/uploads/0123456789abcdef.png)';
+        $cut = str_repeat('x', 560) . ' ![Cut off](/uploads/0123456789abcdef0123456789abcdef.png)';
+        $this->db->query('UPDATE chapters SET content = ? WHERE id = ?', ["Before. {$picture} ![](/uploads/a.png) After.", $ids['plain']]);
+        $this->db->query('UPDATE chapters SET content = ? WHERE id = ?', [$cut, $ids['chapter']]);
+        $this->db->query('UPDATE chapters SET content = ? WHERE story_id = ?', [$picture, $ids['story']]);
+
+        $page = $this->client(1)->get('/queue', ['tab' => 'chapters', 'item' => (string) $ids['plain']])->body;
+        $this->assertStringContainsString('Before. [Picture: A red door] [Picture] After.', $page);
+        $page = $this->client(1)->get('/queue', ['tab' => 'chapters', 'item' => (string) $ids['chapter']])->body;
+        $this->assertStringContainsString('[Picture: Cut off]', $page);
+        $this->assertStringNotContainsString('](/upl', $page);
+        $page = $this->client(1)->get('/queue', ['tab' => 'stories', 'item' => (string) $ids['story']])->body;
+        $this->assertStringContainsString('[Picture: A red door]', $page);
+        $this->assertStringNotContainsString('![', $page);
+    }
+
     public function test_delete_hooks_run_for_chapters_stories_and_accounts(): void
     {
         $this->on();

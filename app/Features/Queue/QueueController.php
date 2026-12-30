@@ -57,6 +57,7 @@ final class QueueController
         if ($op !== 'approve' && $op !== 'remove') return new Response(\App\Lang::t('error.not_found'), 404);
         if ($op === 'remove' && !\App\Confirm::given($this->request)) return $this->ask('queue.confirm_remove', 'common.remove');
         $repo = new AuthoringRepository($this->db);
+        if ($op === 'approve' && ($to = $repo->reviewElsewhere('story', (int) $id)) !== null) return Response::redirect($to);
         $info = $this->db->one(
             'SELECT s.title, u.email, u.penname FROM stories s JOIN users u ON u.id = s.author_id
              WHERE s.id = ? AND s.validated = 0 AND s.deleted_at IS NULL', [(int) $id]);
@@ -86,6 +87,7 @@ final class QueueController
         if ($op !== 'approve' && $op !== 'remove') return new Response(\App\Lang::t('error.not_found'), 404);
         if ($op === 'remove' && !\App\Confirm::given($this->request)) return $this->ask('queue.confirm_remove', 'common.remove');
         $repo = new AuthoringRepository($this->db);
+        if ($op === 'approve' && ($to = $repo->reviewElsewhere('chapter', (int) $id)) !== null) return Response::redirect($to);
         $coords = $op === 'approve' ? $repo->approveChapter((int) $id) : $repo->removeChapter((int) $id);
         if ($coords !== null) {
             $this->purge($coords[0], $coords[1], $coords[2], $coords[3], $coords[4]);
