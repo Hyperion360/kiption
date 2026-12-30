@@ -1,6 +1,10 @@
 <?php // tests/ComicTest.php
 namespace App\Tests;
 use App\Comic;
+use App\Tests\Support\QueryTap;
+use Kip\App;
+use Kip\Database;
+use Kip\Http\Request;
 use App\Tests\Support\TaxonomyCase;
 
 final class ComicTest extends TaxonomyCase
@@ -278,5 +282,25 @@ final class ComicTest extends TaxonomyCase
         // that keeps it out of the comic's full-width images must match by src
         $css = file_get_contents(dirname(__DIR__) . '/public/assets/reader.css');
         $this->assertMatchesRegularExpression('/\.comic img\[src\^="\/beacon\/"\]\s*\{[^}]*width:\s*1px;\s*height:\s*1px/', $css);
+    }
+
+    public function test_comic_pages_stay_inside_the_one_query_budget(): void
+    {
+        $slug = $this->comic();
+        foreach ([['/story/read/%s/1', []], ['/story/read/%s/1', ['view' => 'rtl']], ['/story/fragment/%s/2', []],
+            ['/story/view/%s', []], ['/story/read/%s/whole', []]] as [$path, $get]) {
+            $app = new App(['app_dir' => dirname(__DIR__) . '/app', 'env' => 'prod', 'views' => dirname(__DIR__) . '/app/views',
+                'db' => ['dsn' => 'sqlite:' . $this->path], 'log_db' => ['dsn' => 'sqlite::memory:'],
+                'uploads' => ['dir' => $this->uploads]]);
+            $db = $app->container->make(Database::class);
+            $queries = 0;
+            QueryTap::on($db, static function () use (&$queries): void { $queries++; });
+            $path = sprintf($path, $slug);
+            $res = $app->handle(new Request('GET', $path, $get, [], []));
+            QueryTap::off($db);
+            $this->assertSame(200, $res->status, $path);
+            $this->assertStringContainsString('Saltglass', $res->body, $path);
+            $this->assertSame(1, $queries, "{$path} ran {$queries} content queries, budget is 1");
+        }
     }
 }
