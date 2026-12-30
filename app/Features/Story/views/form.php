@@ -94,19 +94,20 @@
       <button type="submit"><?= \App\Lang::t('story.add_coauthor') ?></button>
     </form>
     <?php endif; ?>
+    <?php $isComic = ($values['comic_view'] ?? '') !== ''; ?>
     <?php if ($chapters !== []): ?>
-      <h2><?= \App\Lang::t('story.chapters') ?></h2>
+      <h2><?= \App\Lang::t($isComic ? 'comic.episodes' : 'story.chapters') ?></h2>
       <ul>
         <?php foreach ($chapters as $ch): ?>
           <li>
-            <a href="/chapter/edit/<?= $this->e($story['slug']) ?>/<?= (int) $ch['position'] ?>"><?= \App\Lang::t('story.chapter_n', ['n' => (int) $ch['position']]) ?>: <?= $this->e($ch['title'] !== '' ? $ch['title'] : \App\Lang::t('story.untitled')) ?></a>
+            <a href="/chapter/edit/<?= $this->e($story['slug']) ?>/<?= (int) $ch['position'] ?>"><?= \App\Lang::t($isComic ? 'comic.episode' : 'story.chapter_n', ['n' => (int) $ch['position']]) ?>: <?= $this->e($ch['title'] !== '' ? $ch['title'] : \App\Lang::t('story.untitled')) ?></a>
             <span class="chapter-meta">(<?= (int) ($ch['is_draft'] ?? 0) === 1 ? \App\Lang::t('chapter.status_draft') : ((int) $ch['validated'] === 1 ? \App\Lang::t('story.live') : \App\Lang::t('story.awaiting_validation')) ?>)</span>
           </li>
         <?php endforeach; ?>
       </ul>
     <?php endif; ?>
 <?= $gateSettings ?? '' ?>
-    <p><a href="/chapter/new/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.add_chapter') ?></a></p>
+    <p><a href="/chapter/new/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t($isComic ? 'comic.new_episode' : 'story.add_chapter') ?></a></p>
     <form method="post" action="/story/delete/<?= $this->e($story['slug']) ?>">
       <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
       <button type="submit"><?= \App\Lang::t('story.delete_story') ?></button>

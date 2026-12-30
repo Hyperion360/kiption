@@ -93,6 +93,22 @@ final class SignupFlowTest extends TestCase
         $this->assertStringContainsString('name="to" value="series"', $this->client()->get('/auth/link', ['to' => 'series'])->body);
     }
 
+    public function test_the_plain_login_page_offers_to_create_an_account_only_while_registration_is_open(): void
+    {
+        $link = 'href="/auth/register">Create an Account</a>';
+        $this->assertStringContainsString($link, $this->client()->get('/auth/login')->body);
+        $this->assertStringNotContainsString($link, $this->client(['registration_mode' => 'closed'])->get('/auth/login')->body);
+    }
+
+    public function test_resending_is_the_main_button_on_check_your_email(): void
+    {
+        $client = $this->client();
+        $this->register($client);
+        $body = $client->get('/auth/check', ['to' => 'series'])->body;
+        $this->assertStringContainsString('<button class="btn-primary">Resend the Email</button>', $body);
+        $this->assertStringContainsString('<button class="btn-secondary">Change Email</button>', $body);
+    }
+
     public function test_a_destination_that_is_not_listed_never_appears_or_redirects(): void
     {
         foreach (['https://evil.test', '//evil.test', '/series/new', 'nope'] as $to) {

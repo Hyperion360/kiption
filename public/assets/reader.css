@@ -427,6 +427,7 @@ a.btn.btn-primary, a.btn.btn-primary:hover { background: var(--btn); border-colo
    stay outlined. Same height as its neighbours. */
 .queue-actions .btn-primary { min-height: 44px; padding-inline: 16px; }
 .queue-actions a.queue-review { gap: .35em; }
+.queue-detail .queue-actions .btn-primary { display: inline-flex; align-items: center; gap: 10px; }
 .link-btn { min-height: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .link-btn:hover { background: none; color: var(--accent-hover); }
 /* Form card (Kip blog S3 "Leave a comment"): a white surface holding a
@@ -2579,6 +2580,7 @@ html[data-theme="paper"] .page-search { --mark-bg: #d9e6de; }
 .queue-keys kbd, .queue-cap { padding: 1px 5px; border: 1px solid var(--line-strong); color: var(--ink-2); font: 11.5px ui-monospace, "SF Mono", Menlo, monospace; }
 .queue-cap { display: none; padding: 0 4px; font-size: 11px; border-color: currentcolor; color: inherit; opacity: .8; }
 .has-keys .queue-cap { display: inline-block; }
+@media (hover: none) and (pointer: coarse) { .queue-keys, .has-keys .queue-cap { display: none; } }
 .queue-detail { padding: 20px; border: 1px solid var(--line); background: var(--surface); }
 .queue-detail h2 { margin-block-start: 0; font-size: 32px; letter-spacing: -.01em; line-height: 1.2; }
 .admin-body .queue-page > .lede { font-size: 15px; }
@@ -3543,7 +3545,8 @@ html.js .ed-pub-story .ed-prow-head[aria-expanded="true"] + .ed-prow-body { disp
   .ed-tools button { padding-inline: 6px; font-size: 12px; white-space: nowrap; }
   .ed-tools button, .ed-foot [data-writer-count-selection], .ed-menu button, .ed-link-btn, .ed-btn-sm, .ed-recovery-slot button, .ed-pw button, .ed-prow-head { min-height: 44px; }
   .ed-link-btn { min-width: 44px; }
-  .ed-story { display: inline-flex; align-items: center; min-height: 44px; }
+  .ed-story { display: block; min-height: 44px; line-height: 44px; }
+  .ed-chapter-name { flex-shrink: 100; }
   .ed-pub-foot .ed-pub-buttons .ed-btn:not(.ed-primary), .ed-pub-foot .ed-pub-buttons [data-ed-draft] { min-height: 44px; }
   .ed-menu { inset-inline-end: -8px; max-width: calc(100vw - 16px); }
   .ed-row-link { min-height: 44px; }
@@ -3619,6 +3622,7 @@ html[data-mode="pages"] .reader.comic .reader-main .prose { column-width: auto; 
 }
 @media (min-width:1024px) {
   .reader.comic { --text-w: 0px; }
+  .reader.comic .reader-head:not(.reader-breadcrumb) .rt-chapter { display: block; }
   .reader.comic-paged { display: flex; --bar: 0px; }
   .reader.comic-paged .sheet { display: none; }
   .reader.comic #view.sheet { display: none; }

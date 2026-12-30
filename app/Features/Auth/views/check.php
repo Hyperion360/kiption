@@ -12,14 +12,14 @@
   <form method="post" action="/auth/resend">
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
     <?php if ($to !== null): ?><input type="hidden" name="to" value="<?= $this->e($to) ?>"><?php endif; ?>
-    <button><?= \App\Lang::t('auth.check.resend') ?></button>
+    <button class="btn-primary"><?= \App\Lang::t('auth.check.resend') ?></button>
   </form>
   <h2><?= \App\Lang::t('auth.check.change_heading') ?></h2>
   <form method="post" action="/auth/readdress">
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
     <?php if ($to !== null): ?><input type="hidden" name="to" value="<?= $this->e($to) ?>"><?php endif; ?>
     <label><?= \App\Lang::t('auth.check.new_email') ?> <input type="email" name="email" required autocomplete="email"></label>
-    <button><?= \App\Lang::t('auth.check.change') ?></button>
+    <button class="btn-secondary"><?= \App\Lang::t('auth.check.change') ?></button>
   </form>
   <p class="auth-links"><a href="/auth/login<?= $to !== null ? '?to=' . $this->e($to) : '' ?>"><?= \App\Lang::t('auth.back_to_login') ?></a></p>
 </section>

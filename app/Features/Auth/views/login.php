@@ -12,5 +12,5 @@
   <label><?= \App\Lang::t('auth.password') ?> <input type="password" name="password" required autocomplete="current-password"<?= isset($error) ? ' aria-describedby="form-error"' : '' ?>></label>
   <button><?= \App\Lang::t('auth.login.heading') ?></button>
 </form>
-<p class="auth-links"><a href="/auth/forgot"><?= \App\Lang::t('auth.login.forgot') ?></a> <a href="/auth/link<?= $q ?>"><?= \App\Lang::t('auth.login.link') ?></a></p>
+<p class="auth-links"><a href="/auth/forgot"><?= \App\Lang::t('auth.login.forgot') ?></a> <a href="/auth/link<?= $q ?>"><?= \App\Lang::t('auth.login.link') ?></a><?php if (empty($to) && ($registration ?? '') !== 'closed' && !\App\ReadOnlyMode::on()): ?> <a href="/auth/register"><?= \App\Lang::t('auth.login.create') ?></a><?php endif; ?></p>
 </section>

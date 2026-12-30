@@ -107,7 +107,7 @@ final class ComicTest extends TaxonomyCase
         $this->assertSame('The lamp goes out', $x->evaluate('string(//div[@id="e1p2"]/img/@alt)'));
         $this->assertSame('Missing Image', $x->evaluate('normalize-space(//div[@id="e1p3"]/*[contains(@class,"comic-missing")])'));
         $this->assertSame('/story/read/salt/1?view=ltr#e1p2', $x->evaluate('string(//div[@id="e1p2"]/a[contains(@class,"comic-num")]/@href)'));
-        $this->assertSame('2 of 3', $x->evaluate('normalize-space(//div[@id="e1p2"]/a)'));
+        $this->assertSame('Page 2 of 3', $x->evaluate('normalize-space(//div[@id="e1p2"]/a)'));
         $this->assertStringContainsString('A quiet <em>night</em>.', $r->body);
         // no text settings, no words or roman numerals
         $this->assertSame(0, $x->query('//*[@id="text"]')->length);
@@ -261,6 +261,26 @@ final class ComicTest extends TaxonomyCase
             $this->assertStringNotContainsString(self::A, $r->body, $path);
             $this->assertStringNotContainsString(self::B, $r->body, $path);
         }
+    }
+
+    public function test_the_edit_page_of_a_comic_speaks_of_episodes(): void
+    {
+        $slug = $this->comic();
+        $body = $this->client($this->authorId)->get('/story/edit/' . $slug)->body;
+        $this->assertStringContainsString('<h2>Episodes</h2>', $body);
+        $this->assertMatchesRegularExpression('~/chapter/edit/salt/1">Episode 1\b~', $body);
+        $this->assertStringContainsString('>New Episode</a>', $body);
+        $this->assertStringContainsString('Comic Reading View', $body);
+    }
+
+    public function test_phone_and_desktop_rules_for_the_new_screens(): void
+    {
+        $css = file_get_contents(dirname(__DIR__) . '/public/assets/reader.css');
+        // desktop comics name the episode; long titles in the phone editor get an ellipsis
+        $this->assertStringContainsString('.reader.comic .reader-head:not(.reader-breadcrumb) .rt-chapter { display: block; }', $css);
+        $this->assertStringContainsString('.ed-story { display: block; min-height: 44px; line-height: 44px; }', $css);
+        // touch screens have no keyboard to hint at
+        $this->assertMatchesRegularExpression('/@media \(hover: none\) and \(pointer: coarse\) \{ \.queue-keys, \.has-keys \.queue-cap \{ display: none; \} \}/', $css);
     }
 
     public function test_the_whole_work_view_names_episodes(): void
