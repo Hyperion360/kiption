@@ -1,0 +1,1 @@
+Security: Notifications and digest mail about a story that is not published, or is deleted, no longer name it to series owners, challenge owners or followers, including notices saved before the upgrade.
