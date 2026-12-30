@@ -66,6 +66,15 @@ final class ComicTest extends TaxonomyCase
         ], Comic::blocks($md));
     }
 
+    public function test_a_very_long_line_of_pages_or_address_still_reads_as_pages(): void
+    {
+        $blocks = Comic::blocks(str_repeat('![a](/uploads/00000000000000a1.png) ', 3000));
+        $this->assertCount(3000, $blocks);
+        $long = 'https://example.test/' . str_repeat('a', 20000) . '_(1).png';
+        $this->assertSame([['src' => $long, 'alt' => 'a']], Comic::blocks('![a](' . $long . ')'));
+        $this->assertStringContainsString($long, \App\Markdown::render('[page](' . $long . ')'));
+    }
+
     public function test_the_view_is_the_asked_one_then_the_kept_one_then_the_creators(): void
     {
         $this->assertSame('ltr', Comic::view('ltr', 'rtl', 'scroll'));

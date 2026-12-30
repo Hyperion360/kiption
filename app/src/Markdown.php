@@ -4,7 +4,7 @@ namespace App;
 final class Markdown
 {
     /** An http(s) address that may hold one level of balanced parentheses, as in https://x.com/a_(b). */
-    public const WEB_URL = 'https?:\/\/(?:[^\s()]|\([^\s()]*\))+';
+    public const WEB_URL = 'https?:\/\/(?:[^\s()]++|\([^\s()]*+\))++'; // possessive: a long address must not exhaust the JIT stack
     /** The only local image destination: a personal-library upload. */
     public const LOCAL_IMAGE = '\/uploads\/[0-9a-f]{16}\.(?:png|jpe?g|webp|gif)';
 

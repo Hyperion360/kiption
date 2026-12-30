@@ -41,7 +41,7 @@ final class Comic
             $text = [];
         };
         foreach (preg_split('/\r\n|\n|\r/', $md) ?: [] as $line) {
-            if (preg_match('/^\s*(?:' . $image . '\s*)+$/', $line) !== 1) {
+            if (preg_match('/^\s*(?:' . $image . '\s*+)++$/', $line) !== 1) {
                 $text[] = $line;
                 continue;
             }
