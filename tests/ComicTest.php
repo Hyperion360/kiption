@@ -252,6 +252,17 @@ final class ComicTest extends TaxonomyCase
         }
     }
 
+    public function test_a_password_locked_comic_shows_no_page_in_any_view(): void
+    {
+        $slug = $this->comic();
+        $this->db->query("UPDATE stories SET access_hash = ? WHERE slug = 'salt'", [password_hash('open-sesame', PASSWORD_DEFAULT)]);
+        foreach (['read/' . $slug . '/1', 'read/' . $slug . '/1?view=ltr', 'view/' . $slug, 'whole/' . $slug] as $path) {
+            $r = $this->client()->get('/story/' . $path);
+            $this->assertStringNotContainsString(self::A, $r->body, $path);
+            $this->assertStringNotContainsString(self::B, $r->body, $path);
+        }
+    }
+
     public function test_the_whole_work_view_names_episodes(): void
     {
         $slug = $this->comic();
