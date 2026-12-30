@@ -314,18 +314,6 @@ final class StoryController
         return $res->withHeader('X-Robots-Tag', 'noindex')->withHeader('Cache-Control', 'private, no-store');
     }
 
-    /** The shared chapter lookup + reading gates for the two reading renders
-     *  (story/read and story/fragment): findStoryWithChapter's ONE query,
-     *  the titled TOC blob decode (C4 step 2b: the contents sheet renders
-     *  titles the landing page already shows, and the prev/next list is
-     *  simply its keys), the validated-chapter existence check, and the
-     *  adult gate. $gatePage decides the adult story without the consent
-     *  cookie: the read page renders the gate PAGE (a 200 shape, the byte
-     *  flow it always had); the fragment is never a page, so it answers
-     *  404. Restricted stories and unvalidated or deleted rows 404 inside
-     *  findStoryWithChapter's WHERE for both. recordProgress stays with
-     *  read() alone: this helper is render-only.
-     *  @return array{story: array<string,mixed>, chapters: array<int, array{position: int, title: string, word_count: int}>, prev: ?int, next: ?int}|Response|string the render context, the 404, or (page gates only) the rendered gate page */
     /** One row of a chapters blob; a gated one carries its mark and shows the
      *  true word count. */
     private static function chapterRow(array $c): array
@@ -382,6 +370,18 @@ final class StoryController
         return $story;
     }
 
+    /** The shared chapter lookup + reading gates for the two reading renders
+     *  (story/read and story/fragment): findStoryWithChapter's ONE query,
+     *  the titled TOC blob decode (C4 step 2b: the contents sheet renders
+     *  titles the landing page already shows, and the prev/next list is
+     *  simply its keys), the validated-chapter existence check, and the
+     *  adult gate. $gatePage decides the adult story without the consent
+     *  cookie: the read page renders the gate PAGE (a 200 shape, the byte
+     *  flow it always had); the fragment is never a page, so it answers
+     *  404. Restricted stories and unvalidated or deleted rows 404 inside
+     *  findStoryWithChapter's WHERE for both. recordProgress stays with
+     *  read() alone: this helper is render-only.
+     *  @return array{story: array<string,mixed>, chapters: array<int, array{position: int, title: string, word_count: int}>, prev: ?int, next: ?int}|Response|string the render context, the 404, or (page gates only) the rendered gate page */
     private function chapterContext(string $slug, int $position, int $me, bool $gatePage): array|Response|string
     {
         $story = $this->repo->findStoryWithChapter($slug, $position, $me);
