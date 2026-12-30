@@ -1,5 +1,6 @@
 ### Added
 - Check Your Email page after signup, with Resend the Email and Change Email.
+- A Create an Account link on the login page while registration is open.
 - Signup, email confirmation, sign in, and sign-in links keep the page you were heading for. Sites can list their own pages in `signup_destinations`.
 
 ### Changed
