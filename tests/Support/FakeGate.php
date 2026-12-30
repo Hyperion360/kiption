@@ -4,7 +4,8 @@ namespace App\Tests\Support;
 use App\Extension\ChapterGate;
 use Kip\Database;
 
-/** A stand-in gate: chapters whose title starts "Early" are gated. */
+/** A stand-in gate: chapters whose title starts "Early" are gated, and so is one counting 777 words, which gates
+ *  a chapter without changing anything its revision covers. */
 final class FakeGate implements ChapterGate
 {
     /** @var list<array{0: string, 1: int}> */
@@ -29,7 +30,7 @@ final class FakeGate implements ChapterGate
     public function sql(string $slot, string $alias): string
     {
         return match ($slot) {
-            'chapter' => "CASE WHEN {$alias}.title LIKE 'Early%' THEN 'tag:' || {$alias}.id END",
+            'chapter' => "CASE WHEN {$alias}.title LIKE 'Early%' OR {$alias}.word_count = 777 THEN 'tag:' || {$alias}.id END",
             'story' => "'story:' || {$alias}.slug",
             'profile' => "'profile:' || {$alias}.id",
             'queue' => "(SELECT 'queue:' || COUNT(*) FROM chapters qc WHERE qc.title LIKE 'Early%')",

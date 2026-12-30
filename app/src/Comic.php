@@ -114,13 +114,21 @@ final class Comic
         return "(LENGTH({$content}) - LENGTH(REPLACE({$content}, '![', ''))) / 2";
     }
 
+    /** Progress as a whole percentage. It reads 100 only when nothing is left: rounding never finishes a story. */
+    public static function percent(int $through, int $total): int
+    {
+        if ($total <= 0) return 0;
+        return $through >= $total ? 100 : min(99, (int) round(100 * $through / $total));
+    }
+
     /** SQL for what one chapter weighs in a story's progress: its words, or for a comic its pages. $chapter and
-     *  $story are table aliases the caller wrote. */
+     *  $story are table aliases the caller wrote. A gated comic episode weighs at least one page, as in the reader. */
     public static function weightSql(string $chapter, string $story): string
     {
         if (!Settings::on('chapter_images_on')) return "{$chapter}.word_count";
-        return "CASE WHEN {$story}.comic_view IS NULL THEN {$chapter}.word_count ELSE "
-            . self::pagesSql("{$chapter}.content") . ' END';
+        $pages = self::pagesSql("{$chapter}.content");
+        if (($gate = \App\Extension\Gate::expr('chapter', $chapter)) !== '') $pages = "MAX({$pages}, ({$gate}) IS NOT NULL)";
+        return "CASE WHEN {$story}.comic_view IS NULL THEN {$chapter}.word_count ELSE {$pages} END";
     }
 
     public static function is(Database $db, string $slug): bool

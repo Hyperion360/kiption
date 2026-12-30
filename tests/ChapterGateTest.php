@@ -188,7 +188,51 @@ final class ChapterGateTest extends TestCase
         $this->assertStringNotContainsString('GATEFREE', $this->client()->get('/story/download/gx/html')->body);
     }
 
+    public function test_a_comic_with_gated_episodes_left_never_reads_as_finished(): void
+    {
+        $this->on();
+        $this->db->query("INSERT OR REPLACE INTO settings (key, value) VALUES ('chapter_images_on', '1')");
+        \App\Features::init($this->db, []);
+        $this->db->query("UPDATE stories SET comic_view = 'scroll' WHERE id = ?", [$this->storyId]);
+        // The gated teasers carry no pages of their own: the free episode is every page core can count.
+        $this->db->query("UPDATE chapters SET content = '![](/uploads/00000000000000a1.png)' WHERE story_id = ? AND position = 1", [$this->storyId]);
+        $this->client(1)->get('/story/read/gx/1');
+
+        $view = $this->client(1)->get('/story/view/gx')->body;
+        $this->assertStringContainsString('Episode 1 · 33%', $view);
+        foreach (['/', '/browse/recent'] as $path) {
+            $body = $this->client(1)->get($path)->body;
+            $this->assertStringContainsString('33%', $body, $path);
+            $this->assertStringNotContainsString('100%', $body, $path);
+        }
+    }
+
+    public function test_rounding_never_finishes_a_story(): void
+    {
+        $this->assertSame(99, \App\Comic::percent(999, 1000));
+        $this->assertSame(100, \App\Comic::percent(1000, 1000));
+        $this->assertSame(0, \App\Comic::percent(0, 0));
+    }
+
     // ── Writing ────────────────────────────────────────────────────────
+
+    public function test_a_chapter_gated_while_its_save_is_in_flight_keeps_its_teaser(): void
+    {
+        $this->on();
+        $row = $this->db->one('SELECT id AS chapter_id, title, content, notes_before, notes_after, publish_at, access_hash, is_draft FROM chapters WHERE id = ?', [$this->chapterId(1)]);
+        $app = new App($this->config());
+        $db = $app->container->make(Database::class);
+        // The gate takes the chapter after the controller's own look, just before the write reads the row.
+        \App\Tests\Support\QueryTap::on($db, function (string $sql) use ($db): void {
+            if (str_contains($sql, 'ch.release_cleared, s.is_draft AS story_draft')) $db->query('UPDATE chapters SET word_count = 777 WHERE story_id = ? AND position = 1', [$this->storyId]);
+        });
+        $c = new TestClient($app);
+        $c->actingAs(1);
+        $res = $c->post('/chapter/update/gx/1', ['title' => 'One', 'content' => 'Overwritten.', 'base_revision' => \App\ChapterRevision::of($row), '_token' => $c->csrfToken()]);
+        $this->assertSame(302, $res->status);
+        $this->assertSame('/gate/edit?v=' . rawurlencode('tag:' . $this->chapterId(1)), $res->headers['Location']);
+        $this->assertSame('Some words here.', $this->db->one('SELECT content FROM chapters WHERE id = ?', [$this->chapterId(1)])['content']);
+    }
 
     public function test_a_gated_chapter_edits_somewhere_else(): void
     {

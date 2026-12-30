@@ -341,13 +341,14 @@ final class StoryController
     }
 
     /** A comic's progress counts pages: each episode's image count stands where its word count would, so the story
-     *  span, the percentage and the resume point work unchanged. */
+     *  span, the percentage and the resume point work unchanged. A gated episode's images are not all here, so it
+     *  weighs at least one page and stays on the unread side until it is passed. */
     private static function asComic(array &$story, array &$chapters): bool
     {
         if (!\App\Comic::active($story['comic_view'] ?? null)) return false;
         $pages = 0;
         foreach ($chapters as &$c) {
-            $c['word_count'] = $c['pages'] ?? 0;
+            $c['word_count'] = max($c['pages'] ?? 0, isset($c['gate']) ? 1 : 0);
             $pages += $c['word_count'];
         }
         unset($c);
@@ -484,10 +485,7 @@ final class StoryController
             if ((int) $c['position'] < $position) { $wordsBefore += (int) $c['word_count']; }
             if ((int) $c['position'] <= $position) { $wordsThrough += (int) $c['word_count']; }
         }
-        return [
-            $totalWords > 0 ? min(100, (int) round(100 * $wordsBefore / $totalWords)) : 0,
-            $totalWords > 0 ? min(100, (int) round(100 * $wordsThrough / $totalWords)) : 0,
-        ];
+        return [\App\Comic::percent($wordsBefore, $totalWords), \App\Comic::percent($wordsThrough, $totalWords)];
     }
 
     /** The whole-work reading view, which doubles as the print view: every
@@ -1240,7 +1238,7 @@ final class StoryController
         $total = (int) $story['word_count'];
         return [
             'last_position' => $clamped,
-            'read_pct' => $total > 0 ? min(100, (int) round(100 * $wordsThrough / $total)) : 0,
+            'read_pct' => \App\Comic::percent($wordsThrough, $total),
             'minutes_left' => max(0, (int) round(($total - $wordsThrough) / self::WORDS_PER_MINUTE)),
         ];
     }

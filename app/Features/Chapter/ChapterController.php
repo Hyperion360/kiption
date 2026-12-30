@@ -169,6 +169,8 @@ final class ChapterController
                 $editUrl = \App\Saved::url('/chapter/edit/' . $slug . '/' . $position, $draft ? 'draft' : '1');
             }
             $this->flashSuggestRefused($suggestOut ?? []);
+        } catch (\App\ChapterGated $e) {
+            return $this->saved($e->url);
         } catch (\App\ChapterChanged $e) {
             // An identical save that raced ahead moved the revision; answer from its recorded key, not a 409.
             if (($won = $this->replayAfterRace()) !== null) return $won;

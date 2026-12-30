@@ -314,11 +314,11 @@ final class StoryRepository
                     (SELECT MAX(c3.position) FROM chapters c3 WHERE c3.story_id = s.id AND c3.validated = 1
                        AND c3.position <= rr.last_position) AS last_position,
                     CASE WHEN rr.last_position IS NULL THEN NULL ELSE
-                      MIN(100, CAST(ROUND(100.0 * COALESCE((SELECT SUM(' . $weight . ') FROM chapters c2
-                         WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rr.last_position), 0)
-                       / NULLIF(CASE WHEN s.comic_view IS NULL THEN s.word_count ELSE
-                           (SELECT SUM(' . $weight . ') FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1) END, 0)) AS INTEGER)) END AS read_pct' : '';
-        return $this->db->all(
+                      COALESCE((SELECT SUM(' . $weight . ') FROM chapters c2
+                         WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rr.last_position), 0) END AS read_through,
+                    CASE WHEN rr.last_position IS NULL THEN NULL WHEN s.comic_view IS NULL THEN s.word_count ELSE
+                      (SELECT SUM(' . $weight . ') FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1) END AS read_total' : '';
+        $rows = $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at, s.comic_view,
                     u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label,
                     (SELECT json_group_array(json_object(\'slug\', c.slug, \'name\', c.name)) FROM story_categories sc
@@ -338,6 +338,15 @@ final class StoryRepository
                 default => [$perPage, $offset],
             }
         );
+        if ($viewer > 0) {
+            foreach ($rows as &$row) {
+                $row['read_pct'] = $row['read_through'] === null ? null
+                    : \App\Comic::percent((int) $row['read_through'], (int) $row['read_total']);
+                unset($row['read_through'], $row['read_total']);
+            }
+            unset($row);
+        }
+        return $rows;
     }
 
     /** The shared base for every site-level feed surface (/feed and /rss):

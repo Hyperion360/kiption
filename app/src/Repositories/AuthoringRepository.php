@@ -763,13 +763,19 @@ final class AuthoringRepository
             $current = $this->db->one(
                 'SELECT ch.id AS chapter_id, ch.title, ch.content, ch.notes_before, ch.notes_after,
                         ch.publish_at, ch.access_hash, ch.is_draft, ch.release_cleared, s.is_draft AS story_draft,
-                        CASE WHEN s.access_hash IS NOT NULL OR ch.access_hash IS NOT NULL THEN 1 ELSE 0 END AS recovery_protected
+                        CASE WHEN s.access_hash IS NOT NULL OR ch.access_hash IS NOT NULL THEN 1 ELSE 0 END AS recovery_protected'
+                   . Gate::column('chapter', 'ch', 'gate') . '
                    FROM chapters ch JOIN stories s ON s.id = ch.story_id
                    WHERE ch.story_id = ? AND ch.position = ?', [$story['id'], $position]
             );
             if ($current === null) throw new \RuntimeException('not found');
             if ($expectedRevision !== null && !hash_equals(\App\ChapterRevision::of($current), $expectedRevision)) {
                 throw new \App\ChapterChanged($current);
+            }
+            // A gated row holds only its teaser. The caller's earlier look can be stale: ask again where the write is.
+            if (($current['gate'] ?? null) !== null
+                    && ($to = Gate::redirect('edit', ['slug' => $slug, 'position' => $position, 'value' => (string) $current['gate']])) !== null) {
+                throw new \App\ChapterGated($to);
             }
             $accessValue = $this->accessValue($accessClear, $accessPassword, $current['access_hash']);
             // The schedule follows the form: the input repopulates from the row
