@@ -1099,6 +1099,7 @@ return [
     'notifications.none' => 'Nothing yet.',
     'notifications.a_reader' => 'A reader',
     'notifications.someone' => 'Someone',
+    'notifications.unnamed_story' => 'an unpublished story',
     'notifications.kudos' => '{actor} left kudos on {story}',
     'notifications.favorite' => '{actor} favorited {story}',
     'notifications.review' => '{actor} reviewed {story}',

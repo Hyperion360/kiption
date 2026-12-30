@@ -76,6 +76,19 @@ final class DigestTest extends TestCase
         $this->assertNotNull($row['digest_sent_at']);
     }
 
+    public function test_digest_leaves_out_a_work_that_has_since_been_hidden(): void
+    {
+        $this->client($this->fanId)->postWithToken('/account/prefs', ['notify_favorite_digest' => '1']);
+        $this->db->query("INSERT INTO notifications (user_id, kind, story_id, actor_id, story_title) VALUES (?, 'update', 1, 1, 'The Rabbit Hole')", [$this->fanId]);
+        $this->db->query("INSERT INTO notifications (user_id, kind, story_id, actor_id, story_title) VALUES (?, 'follow', NULL, 1, NULL)", [$this->fanId]);
+        $this->db->query('UPDATE stories SET validated = 0 WHERE id = 1');
+        $digest = new Digest($this->db, \App\MailGuard::off($this->db, new \Kip\Mailer(['transport' => 'log', 'log_path' => $this->mailLog, 'from' => 'noreply@localhost'])), 'https://archive.example');
+        $this->assertSame(1, $digest->send());
+        $mail = (string) file_get_contents($this->mailLog);
+        $this->assertStringContainsString('A new follower', $mail);
+        $this->assertStringNotContainsString('The Rabbit Hole', $mail);
+    }
+
     public function test_digest_marker_format_suppresses_remail(): void    {
         $this->client($this->fanId)->postWithToken('/follow/author/1');
         $this->client($this->fanId)->postWithToken('/follow/mode/1'); // email

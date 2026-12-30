@@ -171,6 +171,22 @@ final class HiddenStoryAddTest extends TestCase
         $this->assertStringContainsString('0 works', $guest);
     }
 
+    public function test_stored_notices_stop_naming_a_hidden_story(): void
+    {
+        // Rows an older release wrote when it told the owner a draft's title.
+        foreach (['series_submit', 'challenge_submit', 'update'] as $kind) {
+            $this->db->query('INSERT INTO notifications (user_id, kind, story_id, actor_id, story_title) VALUES (?, ?, ?, ?, ?)',
+                [$this->owner, $kind, $this->story, $this->member, self::TITLE]);
+        }
+        $this->hide('draft');
+        $inbox = $this->client($this->owner)->get('/notifications')->body;
+        $this->assertStringNotContainsString(self::TITLE, $inbox);
+        $this->assertStringNotContainsString('/story/view/' . self::SLUG, $inbox);
+        $this->assertSame(3, substr_count($inbox, 'an unpublished story'));
+        $this->db->query('UPDATE stories SET validated = 1, is_draft = 0 WHERE id = ?', [$this->story]);
+        $this->assertStringContainsString(self::TITLE, $this->client($this->owner)->get('/notifications')->body);
+    }
+
     public function test_moving_a_series_item_steps_over_hidden_rows(): void
     {
         $this->container('series', 'mine', 'open');
