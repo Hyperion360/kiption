@@ -90,7 +90,7 @@ final class DiscoveryFold
                 . "'tags',(SELECT group_concat(pt.name,char(31)) FROM story_tags pst JOIN tags pt ON pt.id=pst.tag_id WHERE pst.story_id=page_rows.id)";
         }
         $json = "json_object('id',page_rows.id,'slug',page_rows.slug,'title',page_rows.title,'summary',page_rows.summary,'completed',page_rows.completed,
-            'word_count',page_rows.word_count,'updated_at',page_rows.updated_at,'penname',page_rows.penname,'profile_slug',page_rows.profile_slug,'rating_label',page_rows.rating_label,
+            'word_count',page_rows.word_count,'comic_view',page_rows.comic_view,'updated_at',page_rows.updated_at,'penname',page_rows.penname,'profile_slug',page_rows.profile_slug,'rating_label',page_rows.rating_label,
             'tier',page_rows.tier,'distance',page_rows.distance,'field_rank',page_rows.field_rank,'rank',page_rows.rank{$passageJson})";
         $sql = 'WITH ' . implode(',', $ctes) . "
           SELECT 's' k,0 p,{$json} payload

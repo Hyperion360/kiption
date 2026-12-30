@@ -68,6 +68,37 @@
     }
   }
 
+  /* Comic pages usually come from a phone's photo library, where there is
+   * nothing to paste or drag: a button opens the file picker and hands the
+   * files to the editor. Built here so the scriptless form stays as it was. */
+  function addPages(doc, box, api, choice, isComic) {
+    var label = box.getAttribute ? box.getAttribute('data-epigraph-add-pages') : null;
+    if (!label || !api || typeof api.addImages !== 'function' || (!choice && !isComic())) { return; }
+    var wrap = doc.createElement('div');
+    wrap.className = 'epigraph-add';
+    var button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'ed-btn';
+    button.textContent = label;
+    var input = doc.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    input.hidden = true;
+    button.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      input.value = '';
+      if (files.length) { api.addImages(files); }
+    });
+    wrap.append(button, input);
+    var show = function () { wrap.hidden = !isComic(); };
+    show();
+    if (choice) { choice.addEventListener('change', show); }
+    /* Outside the textarea's label, so a tap on the button is only that. */
+    ((box.closest && box.closest('label')) || box).before(wrap);
+  }
+
   function init(doc, win) {
     var editor = win.EpigraphAuthor;
     if (!editor || typeof editor.mount !== 'function') { return 0; }
@@ -79,8 +110,19 @@
         var uploadUrl = box.getAttribute ? box.getAttribute('data-epigraph-upload-url') : null;
         var token = box.getAttribute ? box.getAttribute('data-epigraph-csrf') : null;
         var images = !!(uploadUrl && token);
+        /* The story form's Comic field answers live while it is on the page. */
+        var choice = box.form && box.form.elements ? box.form.elements.namedItem('comic_view') : null;
+        var isComic = function () {
+          return choice ? choice.value !== '' : !!(box.getAttribute && box.getAttribute('data-epigraph-comic') !== null);
+        };
         var options = {
           imagesAllowed: images,
+          /* A comic page needs no description; the reader names it by episode and page. */
+          imageAltRequired: function () { return !isComic(); },
+          /* The editor cancelled the submit, so the page must stop waiting for it. */
+          onSaveRefused: function () {
+            if (typeof win.CustomEvent === 'function') { box.dispatchEvent(new win.CustomEvent('kip-submit-refused', { bubbles: true })); }
+          },
           /* The word count and draft modules listen for input on the textarea. */
           onChange: function () { box.dispatchEvent(new win.Event('input', { bubbles: true })); }
         };
@@ -98,6 +140,7 @@
         /* The page chrome (preview, selection count) drives the editor through its API. */
         box.kipEpigraph = api;
         explainMode(doc, box, api);
+        if (images) { addPages(doc, box, api, choice, isComic); }
         if (typeof win.CustomEvent === 'function') { box.dispatchEvent(new win.CustomEvent('epigraph-ready', { bubbles: true })); }
       } catch (e) {
         box.hidden = false;

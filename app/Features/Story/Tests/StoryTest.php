@@ -286,8 +286,8 @@ final class StoryTest extends TestCase
         $this->assertArrayNotHasKey('minutes_left', $guest);
         $this->assertArrayNotHasKey('last_position', $guest);
         $toc = json_decode((string) $guest['chapters_blob'], true);
-        $this->assertSame([['position' => 1, 'title' => 'Down', 'word_count' => 100],
-                           ['position' => 2, 'title' => 'Through', 'word_count' => 200]], $toc);
+        $this->assertSame([['position' => 1, 'title' => 'Down', 'word_count' => 100, 'pages' => null, 'at' => null],
+                           ['position' => 2, 'title' => 'Through', 'word_count' => 200, 'pages' => null, 'at' => null]], $toc);
 
         (new Database($this->dsn))->query('INSERT INTO reading_history (user_id, story_id, last_position) VALUES (1, 1, 2)');
         $member = $repo->findStoryWithChapter('the-rabbit-hole', 1, 1);

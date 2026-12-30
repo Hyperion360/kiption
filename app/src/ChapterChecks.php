@@ -6,9 +6,9 @@ namespace App;
 final class ChapterChecks
 {
     /** The owner's per-chapter word limits (0 means none): a friendly message with the count, or null when fine. */
-    public static function wordLimitError(string $content): ?string
+    public static function wordLimitError(string $content, bool $comic = false): ?string
     {
-        $min = (int) Settings::get('min_words');
+        $min = $comic ? 0 : (int) Settings::get('min_words'); // a comic episode may be pictures only
         $max = (int) Settings::get('max_words');
         if ($min === 0 && $max === 0) return null;
         $n = Markdown::wordCount($content);
@@ -19,9 +19,10 @@ final class ChapterChecks
 
     /** New image references must come from the author's own library, and none
      *  may be an unresolved editor placeholder. Unchanged ones always pass. */
-    public static function imageError(\Kip\Database $db, int $userId, string $stored, string $submitted): ?string
+    public static function imageError(\Kip\Database $db, int $userId, string $stored, string $submitted, bool $comic = false): ?string
     {
-        $key = ChapterImages::refusal($db, $userId, $stored, $submitted, Settings::on('chapter_images_on'));
+        // A comic page may go without a description: the reader names it by episode and page number.
+        $key = ChapterImages::refusal($db, $userId, $stored, $submitted, Settings::on('chapter_images_on'), !$comic);
         return $key === null ? null : Lang::t($key);
     }
 

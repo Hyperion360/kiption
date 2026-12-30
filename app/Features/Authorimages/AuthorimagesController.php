@@ -68,6 +68,7 @@ final class AuthorimagesController
         $store = $processed
             ? new Storage((string) ($cfg['dir'] ?? ''), $storedCap, (array) ($cfg['ext'] ?? []), static fn(string $a, string $b): bool => rename($a, $b))
             : $this->storage;
+        $size = @getimagesize((string) $file['tmp_name']) ?: null; // before the file is moved into place
         $quota = \App\StorageQuota::forApp($this->app);
         try {
             $path = $quota->putUnderCap($file, false, $store);
@@ -83,8 +84,8 @@ final class AuthorimagesController
         try {
             $this->db->begin();
             if ($this->count($uid) >= self::LIBRARY_MAX) throw new \LengthException('full');
-            $this->db->query('INSERT INTO author_images (owner_id, path, content_sha256, upload_key, created_at) VALUES (?, ?, ?, ?, ?)',
-                [$uid, $path, $digest, $key, date('c')]);
+            $this->db->query('INSERT INTO author_images (owner_id, path, content_sha256, upload_key, created_at, bytes, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [$uid, $path, $digest, $key, date('c'), (int) $file['size'], $size[0] ?? null, $size[1] ?? null]);
             $id = (int) $this->db->lastInsertId();
             $this->db->commit();
         } catch (\Throwable $e) {
@@ -132,9 +133,11 @@ final class AuthorimagesController
             || (strlen($head) === 12 && str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'WEBP');
     }
 
+    /** Images an import brought in (upload_key "import:...", which an upload can never send: its key must be a UUID)
+     *  do not use up the editor's library. */
     private function count(int $uid): int
     {
-        return (int) ($this->db->one('SELECT COUNT(*) AS n FROM author_images WHERE owner_id = ?', [$uid])['n'] ?? 0);
+        return (int) ($this->db->one("SELECT COUNT(*) AS n FROM author_images WHERE owner_id = ? AND (upload_key IS NULL OR upload_key NOT LIKE 'import:%')", [$uid])['n'] ?? 0);
     }
 
     private function json(array $body, int $status = 200): Response

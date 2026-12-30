@@ -64,8 +64,8 @@ final class StoryRepository
                     (SELECT GROUP_CONCAT(c.name, ", ") FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
                      WHERE sc.story_id = s.id) AS category_names,
-                    (SELECT json_group_array(json_object(\'position\', ch.position, \'title\', ch.title, \'word_count\', ch.word_count' . $gatePair . '))
-                     FROM (SELECT position, title, word_count' . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1
+                    (SELECT json_group_array(json_object(\'position\', ch.position, \'title\', ch.title, \'word_count\', ch.word_count, \'pages\', ch.pages, \'at\', ch.at' . $gatePair . '))
+                     FROM (SELECT position, title, word_count, ' . self::comicColumns() . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1
                            ORDER BY position) ch) AS chapters_blob,
                     (SELECT json_group_array(json_object(\'id\', r.id, \'user_id\', r.user_id, \'penname\',
                             (SELECT penname FROM users ru WHERE ru.id = r.user_id), \'guest_name\', r.guest_name,
@@ -161,6 +161,14 @@ final class StoryRepository
         );
     }
 
+    /** A comic's chapter rows also carry their image count (progress counts pages, not words) and their date. Both
+     *  stay NULL for ordinary stories, so those never read the chapter text here. */
+    private static function comicColumns(): string
+    {
+        return 'CASE WHEN s.comic_view IS NOT NULL THEN ' . \App\Comic::pagesSql('content') . ' END AS pages,'
+            . ' CASE WHEN s.comic_view IS NOT NULL THEN created_at END AS at';
+    }
+
     /** The chapter gate folded into a chapter list: the json_object() pair and
      *  the matching inner column (chapter rows are read as `chapters`). Both
      *  are '' without a gate, so the statement is unchanged.
@@ -225,7 +233,7 @@ final class StoryRepository
         [$gatePair, $gateCol] = self::gateFold('ch3');
         return $this->db->one(
             'SELECT s.id, s.slug, s.title, s.summary, s.completed, s.created_at, s.updated_at, s.word_count,
-                    s.canonical_url, s.crosspost_url, s.access_hash,
+                    s.canonical_url, s.crosspost_url, s.access_hash, s.comic_view, s.is_original, u.support_url,
                     u.penname, r.label AS rating_label, r.is_adult, r.warning_text,
                     MAX(CASE WHEN ch.position = ? THEN ch.id END) AS ch_id,
                     MAX(CASE WHEN ch.position = ? THEN ch.title END) AS ch_title,
@@ -234,8 +242,8 @@ final class StoryRepository
                     MAX(CASE WHEN ch.position = ? THEN ch.notes_after END) AS ch_notes_after,
                     MAX(CASE WHEN ch.position = ? THEN ch.word_count END) AS ch_word_count,
                     MAX(CASE WHEN ch.position = ? THEN ch.access_hash END) AS ch_access_hash,
-                    (SELECT json_group_array(json_object(\'position\', ch3.position, \'title\', ch3.title, \'word_count\', ch3.word_count' . $gatePair . '))
-                     FROM (SELECT position, title, word_count' . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1
+                    (SELECT json_group_array(json_object(\'position\', ch3.position, \'title\', ch3.title, \'word_count\', ch3.word_count, \'pages\', ch3.pages, \'at\', ch3.at' . $gatePair . '))
+                     FROM (SELECT position, title, word_count, ' . self::comicColumns() . $gateCol . ' FROM chapters WHERE story_id = s.id AND validated = 1
                            ORDER BY position) ch3) AS chapters_blob,
                     (SELECT COUNT(*) FROM reviews r4 WHERE r4.story_id = s.id AND r4.parent_id IS NULL AND r4.chapter_id IS NULL) AS review_count' . $progressCols . $bookmarksCols . '
              FROM stories s
@@ -301,15 +309,17 @@ final class StoryRepository
         // still validates (StoryController::progressOf's rule), so a deleted
         // or unpublished chapter never yields a 404 Continue link; NULL when
         // nothing survives, and the card shows no pill.
+        $weight = \App\Comic::weightSql('c2', 's');
         $progressCols = $viewer > 0 ? ',
                     (SELECT MAX(c3.position) FROM chapters c3 WHERE c3.story_id = s.id AND c3.validated = 1
                        AND c3.position <= rr.last_position) AS last_position,
                     CASE WHEN rr.last_position IS NULL THEN NULL ELSE
-                      MIN(100, CAST(ROUND(100.0 * COALESCE((SELECT SUM(c2.word_count) FROM chapters c2
+                      MIN(100, CAST(ROUND(100.0 * COALESCE((SELECT SUM(' . $weight . ') FROM chapters c2
                          WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rr.last_position), 0)
-                       / NULLIF(s.word_count, 0)) AS INTEGER)) END AS read_pct' : '';
+                       / NULLIF(CASE WHEN s.comic_view IS NULL THEN s.word_count ELSE
+                           (SELECT SUM(' . $weight . ') FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1) END, 0)) AS INTEGER)) END AS read_pct' : '';
         return $this->db->all(
-            'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at,
+            'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at, s.comic_view,
                     u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label,
                     (SELECT json_group_array(json_object(\'slug\', c.slug, \'name\', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
@@ -366,7 +376,7 @@ final class StoryRepository
     {
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
         return $this->db->all(
-            'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at,
+            'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at, s.comic_view,
                     u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label
              FROM stories s
              JOIN users u ON u.id = s.author_id
@@ -387,7 +397,7 @@ final class StoryRepository
         if (!preg_match('/^[a-z0-9-]+$/', $slug)) return [];
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
         return $this->db->all(
-            'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at,
+            'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.comic_view,
                     u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label
              FROM stories s
              JOIN users u ON u.id = s.author_id

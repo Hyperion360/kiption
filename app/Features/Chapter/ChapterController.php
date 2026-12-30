@@ -55,10 +55,11 @@ final class ChapterController
         if (trim($content) === '') {
             return $this->fail($slug, null, \App\Lang::t('chapter.err_text'), 422, [], '', 'ed-f-content');
         }
-        if (($wordError = $this->wordLimitError($content)) !== null) {
+        $comic = $this->comicSave($slug, $answers);
+        if (($wordError = $this->wordLimitError($content, $comic)) !== null) {
             return $this->fail($slug, null, $wordError);
         }
-        if (($imageError = $this->imageError('', $content) ?? \App\ChapterChecks::missingImageError($this->app, $content, $this->isDraft())) !== null) {
+        if (($imageError = $this->imageError('', $content, $comic) ?? \App\ChapterChecks::missingImageError($this->app, $content, $this->isDraft())) !== null) {
             return $this->fail($slug, null, $imageError);
         }
         try {
@@ -83,8 +84,12 @@ final class ChapterController
             : ($answers !== null ? fn (int $chapterId, int $newPosition, string $newSlug = ''): string => '/story/edit/' . ($newSlug !== '' ? $newSlug : $slug) : $land);
         $landed = $land;
         try {
-            [$cats, $seriesSlugs, $authorSlug, $challengeSlugs, $liveSlug, $suggestOut] = $this->repo()->createChapter($slug, $this->uid(), $title, $content, $before, $after, $auto, $publishAt, $rr,
-                $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT), $this->saveRecorder('create', $redirect, $landed), $draft, $answers);
+            [$cats, $seriesSlugs, $authorSlug, $challengeSlugs, $liveSlug, $suggestOut] = \App\Comic::savingView($this->db, $slug, $this->comicChoice($answers),
+                // Not an arrow function: the recorder writes $landed by reference.
+                function () use ($slug, $title, $content, $before, $after, $auto, $publishAt, $rr, $accessPassword, $redirect, &$landed, $draft, $answers): array {
+                    return $this->repo()->createChapter($slug, $this->uid(), $title, $content, $before, $after, $auto, $publishAt, $rr,
+                        $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT), $this->saveRecorder('create', $redirect, $landed), $draft, $answers);
+                });
             $slug = $liveSlug ?? $slug;
         } catch (\RuntimeException) {
             return $this->notFound(); // non-owned or unknown story, same contract as story writes
@@ -118,10 +123,11 @@ final class ChapterController
         if (trim($content) === '') {
             return $this->fail($slug, $position, \App\Lang::t('chapter.err_text'), 422, [], '', 'ed-f-content');
         }
-        if (($wordError = $this->wordLimitError($content)) !== null) {
+        $comic = $this->comicSave($slug, $answers);
+        if (($wordError = $this->wordLimitError($content, $comic)) !== null) {
             return $this->fail($slug, $position, $wordError);
         }
-        if (($imageError = $this->imageError((string) ($this->formRow($slug, $position)['content'] ?? ''), $content) ?? \App\ChapterChecks::missingImageError($this->app, $content, $this->isDraft())) !== null) {
+        if (($imageError = $this->imageError((string) ($this->formRow($slug, $position)['content'] ?? ''), $content, $comic) ?? \App\ChapterChecks::missingImageError($this->app, $content, $this->isDraft())) !== null) {
             return $this->fail($slug, $position, $imageError);
         }
         try {
@@ -153,8 +159,11 @@ final class ChapterController
         $recorded = $answers === null ? $editUrl : fn (int $chapterId, int $newPosition, string $newSlug = ''): string => \App\Saved::url('/chapter/edit/' . ($newSlug !== '' ? $newSlug : $slug) . '/' . $position, $draft ? 'draft' : '1');
         $wasOpen = ($old['access_hash'] ?? null) === null || (string) $old['access_hash'] === '';
         try {
-            [$cats, $seriesSlugs, $authorSlug, $challengeSlugs, $newSlug, $suggestOut] = $this->repo()->updateChapter($slug, $position, $this->uid(), $title, $content, $before, $after, $publishAt, $accessPassword, $accessClear, $revision,
-                $this->saveRecorder('update', $recorded, $editUrl), $draft, $this->autoValidates(), $answers);
+            [$cats, $seriesSlugs, $authorSlug, $challengeSlugs, $newSlug, $suggestOut] = \App\Comic::savingView($this->db, $slug, $this->comicChoice($answers),
+                function () use ($slug, $position, $title, $content, $before, $after, $publishAt, $accessPassword, $accessClear, $revision, $recorded, &$editUrl, $draft, $answers): array {
+                    return $this->repo()->updateChapter($slug, $position, $this->uid(), $title, $content, $before, $after, $publishAt, $accessPassword, $accessClear, $revision,
+                        $this->saveRecorder('update', $recorded, $editUrl), $draft, $this->autoValidates(), $answers);
+                });
             if ($newSlug !== null && $newSlug !== '') {
                 $slug = $newSlug;
                 $editUrl = \App\Saved::url('/chapter/edit/' . $slug . '/' . $position, $draft ? 'draft' : '1');
@@ -274,6 +283,7 @@ final class ChapterController
     {
         $in = \App\StoryInput::from($this->request->post, 'story_title');
         $in[12] = hash('sha256', (string) $in[12]); // the password never sits in the hash input
+        $in[] = \App\Comic::posted($this->request->post);
         return $in;
     }
 
@@ -356,9 +366,21 @@ final class ChapterController
 
     /** New image references must come from the author's own library, and none
      *  may be an unresolved editor placeholder. Unchanged ones always pass. */
-    private function imageError(string $stored, string $submitted): ?string
+    private function imageError(string $stored, string $submitted, bool $comic): ?string
     {
-        return \App\ChapterChecks::imageError($this->db, $this->uid(), $stored, $submitted);
+        return \App\ChapterChecks::imageError($this->db, $this->uid(), $stored, $submitted, $comic);
+    }
+
+    /** A draft story's editor carries the story answers, the comic choice among them; otherwise the story decides. */
+    private function comicSave(string $slug, ?array $answers): bool
+    {
+        return \App\Comic::writing($this->db, $slug, $answers === null ? [] : $this->request->post);
+    }
+
+    /** The comic choice this save should store: only a draft story's editor offers it. */
+    private function comicChoice(?array $answers): ?string
+    {
+        return $answers === null ? null : \App\Comic::posted($this->request->post);
     }
 
     /** Where a gated chapter is edited instead, or null for the normal editor. */
@@ -421,7 +443,9 @@ final class ChapterController
         $newQuery = $position === null && Gate::current() !== null && $this->request->get !== []
             ? '?' . http_build_query($this->request->get) : '';
         $vars = \App\ChapterEditorView::vars($this->request, $this->session, $this->app, $this->uid(), [
-            'title' => $position === null ? \App\Lang::t('chapter.new') : \App\Lang::t('chapter.edit_title'),
+            'title' => \App\Lang::t(\App\Comic::active($baseRow['comic_view'] ?? null)
+                ? ($position === null ? 'comic.new_episode' : 'comic.edit_episode_title')
+                : ($position === null ? 'chapter.new' : 'chapter.edit_title')),
             'row' => $row, 'baseRow' => $baseRow, 'position' => $position, 'error' => $error,
             'contents' => $this->contents((string) ($baseRow['contents_json'] ?? ''), $position),
             'baseRevision' => $baseRevision, 'currentRevision' => $currentRevision, 'conflict' => isset($this->currentRevisions[$key]),
@@ -435,7 +459,8 @@ final class ChapterController
             $saved = ['title' => (string) ($j['title'] ?? ''), 'summary' => (string) ($j['summary'] ?? ''), 'notes' => (string) ($j['notes'] ?? ''),
                 'rating_id' => $j['rating_id'] ?? null, 'completed' => (int) ($j['completed'] ?? 0), 'restricted' => (int) ($j['restricted'] ?? 0),
                 'language' => (string) ($j['language'] ?? \App\Languages::DEFAULT), 'round_robin' => (int) ($j['round_robin'] ?? 0),
-                'is_original' => (int) ($j['is_original'] ?? 0), 'gift_to' => (string) ($j['gift_to'] ?? '')];
+                'is_original' => (int) ($j['is_original'] ?? 0), 'gift_to' => (string) ($j['gift_to'] ?? ''),
+                'comic_view' => (string) ($j['comic_view'] ?? '')];
             $cats = array_filter(explode(',', (string) ($j['cat_ids'] ?? '')), 'strlen');
             $extra = \App\StoryFormVars::build(\App\Repositories\AuthoringRepository::storyFormRows((string) $baseRow['story_json']), $cats, $saved,
                 $error !== null ? \App\StoryInput::retry($this->request->post, 'story_title') : null);
@@ -467,7 +492,7 @@ final class ChapterController
             $state = $draft === 1 ? 'draft' : ($publishAt !== null && $publishAt > $now ? 'scheduled' : 'published');
             $rows[] = ['position' => (int) $c['position'], 'title' => (string) $c['title'], 'words' => (int) $c['words'],
                 'publish_at' => $publishAt, 'draft' => $draft, 'state' => $state,
-                'status' => \App\Lang::t('chapter.status_' . $state), 'current' => (int) $c['position'] === $position];
+                'status' => \App\Lang::t('chapter.status_' . $state), 'current' => (int) $c['position'] === $position, 'pages' => (int) ($c['pages'] ?? 0)];
         }
         return $rows;
     }
@@ -513,7 +538,7 @@ final class ChapterController
             rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/')))->publish($slug);
     }
 
-    private function wordLimitError(string $content): ?string { return \App\ChapterChecks::wordLimitError($content); }
+    private function wordLimitError(string $content, bool $comic): ?string { return \App\ChapterChecks::wordLimitError($content, $comic); }
 
     private function canonicalPublishAt(string $raw): ?string { return \App\ChapterChecks::canonicalPublishAt($raw); }
 

@@ -11,6 +11,13 @@ $sel = static fn (array $list, $id): bool => in_array((string) $id, array_map('s
 $hintClass = $ed ? 'ed-radio-hint' : 'hint';
 $metaClass = $ed ? 'ed-group-label' : 'chapter-meta';
 ?>
+    <?php if (\App\Settings::on('chapter_images_on')): ?>
+    <label<?= $lab ?>><?= $cap(\App\Lang::t('comic.form_label'), $ed) ?><select<?= $field === '' ? '' : ' class="' . $field . '"' ?> name="comic_view">
+      <?php foreach (['' => 'comic.form_none', 'scroll' => 'comic.view_scroll', 'ltr' => 'comic.view_ltr', 'rtl' => 'comic.view_rtl'] as $view => $key): ?>
+      <option value="<?= $view ?>"<?= (string) ($values['comic_view'] ?? '') === $view ? ' selected' : '' ?>><?= \App\Lang::t($key) ?></option>
+      <?php endforeach; ?>
+    </select></label>
+    <?php endif; ?>
     <label<?= $lab ?>><?= $cap(\App\Lang::t('story.notes'), $ed) ?><textarea<?= $area === '' ? '' : ' class="' . $area . '"' ?> name="notes" rows="2"><?= "\n" . $this->e($values['notes'] ?? '') ?></textarea></label>
     <?php if ($tagGroups !== []): ?>
     <fieldset<?= $ed ? ' class="ed-fieldset"' : '' ?>>

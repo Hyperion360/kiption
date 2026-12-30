@@ -4,7 +4,7 @@ namespace App;
 final class Markdown
 {
     /** An http(s) address that may hold one level of balanced parentheses, as in https://x.com/a_(b). */
-    private const WEB_URL = 'https?:\/\/(?:[^\s()]|\([^\s()]*\))+';
+    public const WEB_URL = 'https?:\/\/(?:[^\s()]++|\([^\s()]*+\))++'; // possessive: a long address must not exhaust the JIT stack
     /** The only local image destination: a personal-library upload. */
     public const LOCAL_IMAGE = '\/uploads\/[0-9a-f]{16}\.(?:png|jpe?g|webp|gif)';
 
@@ -162,7 +162,7 @@ final class Markdown
     {
         $t = str_replace(["\r\n", "\r"], "\n", $md);
         $t = preg_replace('/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/m', ' ', $t) ?? $t;
-        $t = preg_replace('/(!?)\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/', '$2', $t) ?? $t;
+        $t = preg_replace('/(!?)\[([^\]]*)\]\((?:https?:\/\/[^\s)]+|' . self::LOCAL_IMAGE . ')\)/', '$2', $t) ?? $t;
         $n = preg_match_all('/[\p{L}\p{N}\p{M}]+(?:[\'\x{2019}\-][\p{L}\p{N}\p{M}]+)*/u', $t);
         return $n === false ? str_word_count(trim(str_replace(['*', '_', '`'], ' ', $t))) : $n;
     }

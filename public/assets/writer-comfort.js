@@ -504,6 +504,11 @@
     function closePub() { if (!pub) return; pub.removeAttribute('data-open'); syncScrim(); if (opener && opener.focus) opener.focus(); opener = null; }
     if (primary) primary.addEventListener('click', function (e) { e.preventDefault(); var q = storyMode ? storyState() : null; openPub(q && !q.storyTitle ? 'story' : q && !q.ratingChosen ? 'rating' : ''); });
     var cancel = $('[data-ed-cancel]'); if (cancel) cancel.addEventListener('click', closePub);
+    // The editor refused the save: its reason sits under this dialog, so get out of its way.
+    form.addEventListener('kip-submit-refused', function () {
+      if (pub && pub.hasAttribute('data-open')) closePub();
+      env.setTimeout(function () { var note = form.querySelector('.epigraph-notice'); if (note && note.scrollIntoView) note.scrollIntoView({ block: 'center' }); }, 0);
+    });
     var back = $('[data-ed-back]'); if (back) back.addEventListener('click', closePub);
     if (scrim) scrim.addEventListener('click', function () { if (del && !del.hidden) closeDel(); else if (pub && pub.hasAttribute('data-open')) closePub(); else { panelOrder.slice().forEach(function (n) { panel(n, false); }); } });
     var copy = $('[data-ed-copy]');
@@ -557,10 +562,11 @@
 
     // Footer: the Source twin presses Epigraph's own toggle; the live count reads the selection.
     var count = $('[data-writer-count]'), total = 0;
-    function words(text) { return root.Kip && root.Kip.wordCount ? root.Kip.wordCount(text) : 0; }
+    var pages = form.dataset.writerUnit === 'pages';
+    function words(text) { var count_ = root.Kip && (pages ? root.Kip.pageCount : root.Kip.wordCount); return count_ ? count_(text) : 0; }
     function onSelection(text) {
       if (!count) return; total = words(box.value);
-      count.textContent = text && text.trim() ? fill(ed.wordsOf, { n: words(text), m: total }) : fill(ed.words, { n: total });
+      count.textContent = !pages && text && text.trim() ? fill(ed.wordsOf, { n: words(text), m: total }) : fill(ed.words, { n: total });
     }
     var bound = false;
     function bind() {

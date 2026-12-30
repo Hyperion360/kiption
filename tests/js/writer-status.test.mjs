@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import vm from 'node:vm';
 const require = createRequire(import.meta.url);
 const status = require('../../public/assets/writer-status.js');
-const { wordCount } = require('../../public/assets/wordcount.js');
+const { wordCount, pageCount } = require('../../public/assets/wordcount.js');
 const source = () => readFileSync(new URL('../../public/assets/writer-status.js', import.meta.url), 'utf8');
 const field = (name, value = '', type = 'text') => ({ name, value, defaultValue: value, type, disabled: false });
 const labels = { words: '{n} words', selection: '{n} selected words', unsaved: 'You have unsaved changes.', saved: 'All changes shown here are saved.', saving: 'Saving…' };
@@ -303,4 +303,24 @@ test('Ctrl+S on a live chapter submits the plain form', () => {
   const f = fixture(); let sent = 'unset'; f.form.dataset.edState = 'published';
   f.form.requestSubmit = b => { sent = b; };
   key(f.form, {}); assert.equal(sent, undefined);
+});
+
+test('a save the editor refuses stops saying Saving and protects the text again', () => {
+  const f = fixture();
+  f.box.value = 'changed'; f.change();
+  f.form.dispatchEvent(new Event('submit'));
+  assert.equal(f.state.textContent, labels.saving);
+  assert.equal(f.env.count('beforeunload'), 0);
+  f.form.dispatchEvent(new Event('kip-submit-refused'));
+  assert.equal(f.state.textContent, labels.unsaved);
+  assert.equal(f.env.count('beforeunload'), 1);
+});
+
+test('a comic counts pages instead of words', () => {
+  const f = fixture({ content: '![](/uploads/00000000000000a1.png)\n\nLow water.\n\n![b](https://example.org/b.png)', beforeAttach: (form, env) => {
+    const plain = form.getAttribute;
+    form.getAttribute = (name) => (name === 'data-writer-unit' ? 'pages' : plain(name));
+    env.Kip.pageCount = pageCount;
+  } });
+  assert.equal(f.count.textContent, '2 words');
 });

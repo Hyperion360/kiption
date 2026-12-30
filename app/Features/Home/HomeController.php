@@ -42,7 +42,8 @@ final class HomeController
         //   admin (member only) - the layout's operator block (Task 4's
         //     recorded scope), one row when the viewer is an admin, no rows
         //     otherwise; the anonymous render binds no member arms.
-        $cardCols = "s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at,
+        $weight = static fn(string $c): string => \App\Comic::weightSql($c, 's');
+        $cardCols = "s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.comic_view,
                     u.penname, " . \App\Repositories\UserRepository::CARD_PROFILE_SLUG . ", r.label AS rating_label,
                     (SELECT json_group_array(json_object('slug', c.slug, 'name', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id WHERE sc.story_id = s.id) AS cats_blob";
@@ -64,18 +65,18 @@ final class HomeController
                         -- the summary slot carries the resume chapter's title, so the
                         -- line under it can use the book's own label (ChapterLabel)
                         (SELECT c5.title FROM chapters c5 WHERE c5.story_id = s.id AND c5.validated = 1 AND c5.position <= rh.last_position ORDER BY c5.position DESC LIMIT 1) AS summary,
-                        0 AS completed, 0 AS word_count, NULL AS updated_at,
+                        0 AS completed, 0 AS word_count, NULL AS updated_at, s.comic_view,
                         NULL AS penname, NULL AS profile_slug, NULL AS rating_label, NULL AS cats_blob,
                         (SELECT MAX(c.position) FROM chapters c WHERE c.story_id = s.id AND c.validated = 1 AND c.position <= rh.last_position) AS resume,
-                        (SELECT COALESCE(SUM(c2.word_count), 0) FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rh.last_position) AS words_before,
-                        (SELECT COALESCE(SUM(c3.word_count), 0) FROM chapters c3 WHERE c3.story_id = s.id AND c3.validated = 1) AS words_total,
+                        (SELECT COALESCE(SUM({$weight('c2')}), 0) FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1 AND c2.position <= rh.last_position) AS words_before,
+                        (SELECT COALESCE(SUM({$weight('c3')}), 0) FROM chapters c3 WHERE c3.story_id = s.id AND c3.validated = 1) AS words_total,
                         0 AS is_admin
                  FROM reading_history rh JOIN stories s ON s.id = rh.story_id
                  WHERE rh.user_id = ? AND rh.marked_at IS NULL AND {$continueGates}
                    AND EXISTS (SELECT 1 FROM chapters c4 WHERE c4.story_id = s.id AND c4.validated = 1 AND c4.position <= rh.last_position)
                  ORDER BY rh.updated_at DESC, rh.rowid DESC LIMIT 1)
              UNION ALL
-             SELECT 'admin' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1
+             SELECT 'admin' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1
              FROM users u9 WHERE u9.id = ? AND u9.role = 'admin'";
             $memberBinds = $muted
                 ? [(int) $userId, $viewer, $viewer]
