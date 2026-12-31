@@ -2124,7 +2124,7 @@ return [
     'settings.waiting_queue_none' => 'Nothing is waiting in the review queue right now.',
     'settings.waiting_link' => 'Review them',
     'settings.read_only_on' => 'Make the Archive Read-Only',
-    'settings.read_only_note' => 'Keep stories available to readers, close registration, and limit posting and editing to admins.',
+    'settings.read_only_note' => 'Readers can still read stories. Registration closes, and only admins can post or edit. Scheduled chapters wait until you reopen the archive.',
     'settings.maintenance_note' => 'Visitors see a maintenance page. You and other admins can still browse and sign in. You can write the notice visitors see under "Welcome, help, rules and other messages" in Archive admin.',
     'settings.err_footer_links' => 'Footer links: use "Label | address", at most ten, with addresses starting https:// or /.',
     'maintenance.readonly_banner' => 'The archive is read-only. Only admins can post or edit content.',

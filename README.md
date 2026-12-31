@@ -111,8 +111,8 @@ Members can still sign in and out, reset a password, and delete their
 accounts. Readers can contact the owner, request a takedown, report content,
 accept warnings, enter story passwords, and adjust display settings.
 Kiption stops recording reading history, read counts, and message read
-receipts for nonadmins. Cron still publishes scheduled chapters. Cancel
-pending releases before switching modes if you want publication to stop.
+receipts for nonadmins. Scheduled chapters wait while the archive is read-only.
+Review the queue before reopening. The next release job publishes overdue chapters.
 
 ## Guides
 

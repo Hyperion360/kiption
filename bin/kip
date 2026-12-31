@@ -388,6 +388,10 @@ match ($argv[1] ?? 'help') {
             echo "releases feature is disabled\n";
             return;
         }
+        if (\App\ReadOnlyMode::on()) {
+            echo "Scheduled releases paused while the archive is read-only.\n";
+            return;
+        }
         $mailLog = '';
         foreach (array_slice($argv, 2) as $a) { if (str_starts_with($a, '--mail-log=')) { $mailLog = substr($a, 11); } }
         $mail = $config['mail'] ?? [];

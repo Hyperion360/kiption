@@ -340,6 +340,20 @@ final class FeatureGatesTest extends TestCase
     }
 
     #[Group('process')]
+    public function test_read_only_pauses_due_chapters_until_the_archive_reopens(): void
+    {
+        $this->db->query("UPDATE chapters SET validated = 0, is_draft = 0, publish_at = '2001-01-01T00:00:00Z' WHERE id = (SELECT MIN(id) FROM chapters)");
+        $this->db->query("INSERT INTO settings (key, value) VALUES ('read_only_on', '1')");
+        $command = 'release:due --mail-log=' . escapeshellarg($this->root . '/release-mail.log');
+        foreach ([0, 1] as $expected) {
+            [$code, $out] = $this->kip($command);
+            $this->assertSame(0, $code, $out);
+            $this->assertSame($expected, (int) $this->db->one('SELECT validated FROM chapters ORDER BY id LIMIT 1')['validated'], $out);
+            $this->db->query("DELETE FROM settings WHERE key = 'read_only_on'");
+        }
+    }
+
+    #[Group('process')]
     public function test_releases_off_prints_disabled_but_the_schedule_input_still_stores(): void
     {
         // The flag gates the RELEASE ARM, never the authoring input (the README
