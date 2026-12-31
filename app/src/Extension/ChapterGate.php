@@ -11,6 +11,10 @@ use Kip\Database;
  * The class is built once with the config array: __construct(array $config).
  * It must be autoloadable when the config names it.
  *
+ * config['chapter_gate'] may also be a list of class names, composed in order
+ * (GateChain says how each method combines). A gate is written the same way
+ * either way.
+ *
  * A "gated" chapter is one whose sql('chapter', ...) value is not NULL.
  * Its content column is shown to everyone (reader, whole work, downloads,
  * feeds, search), so it must hold only the teaser; keep the full text elsewhere.
@@ -18,6 +22,26 @@ use Kip\Database;
  * Pages stay at one content query: a gate never queries while rendering.
  * It hands over SQL expressions, which are folded into the page's own
  * statement, and gets the values back in mark(), slot(), and redirect().
+ *
+ * Optional: a gate that reviews an author's changes, but not those made by the
+ * people who do the reviewing, may also declare
+ *     writeAs(Database $db, int $actor, \Closure $write): mixed
+ * A change of a story's cover or rating is then handed to it as $write, made on
+ * behalf of user $actor. It must run $write and return what it returns.
+ *
+ * Optional: a gate that can give a new or draft chapter its own audience may
+ * also declare
+ *     audience(array $context): ?array
+ * asked by the chapter editor and by its saves (slug, chapterId: null on New
+ * Chapter, value: chapter, note: editor, query). Null means the chapter is
+ * ordinary. Otherwise it returns
+ *     ['label' => ..., 'hint' => ..., 'button' => ..., 'saved' => Closure]
+ * The first three are plain text for the publish dialog, which then offers
+ * this audience (the default) or everyone. While it stands, a save never
+ * publishes: the chapter is kept as a draft, and its schedule and password
+ * are ignored. saved(Database $db, int $chapterId, bool $held): string runs
+ * inside the save's transaction; $held false means the author chose everyone.
+ * The string is the local URL where an author who pressed publish finishes.
  */
 interface ChapterGate
 {
@@ -31,6 +55,7 @@ interface ChapterGate
      *   'queue'    users row of the signed-in moderator
      *   'queue_story'    stories row waiting in the queue
      *   'queue_chapter'  chapters row waiting in the queue
+     *   'editor'   chapters row open in the editor; handed to slot('editor') as note
      *
      * For the last two, NULL means the queue may approve the row. Anything else
      * is handed to redirect() as 'approve_story' or 'approve_chapter'.
@@ -57,7 +82,7 @@ interface ChapterGate
      *   'account'         account settings
      *   'your_stories'    the Your Stories section
      *   'editor'          beside the chapter editor, outside its form
-     *                     (slug, position, chapterId, isDraft, csrf, value: chapter)
+     *                     (slug, position, chapterId, isDraft, csrf, value: chapter, note: editor)
      *   'story_settings'  the story edit page, outside its forms  (slug, csrf, value: story)
      *   'queue'           the moderator queue                     (value: queue)
      *   'follow'          the end of a comic episode           (slug, position, latest)

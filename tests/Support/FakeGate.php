@@ -13,6 +13,14 @@ final class FakeGate implements ChapterGate
     public static bool $refuseDelete = false;
     /** The review screen has been passed: the queue's approval goes through. */
     public static bool $reviewed = false;
+    /** @var list<int> who each wrapped cover or rating write was made by */
+    public static array $writers = [];
+    /** This gate has its own readers for the chapter in the editor. */
+    public static bool $audience = false;
+    /** @var list<array{0: int, 1: bool}> each save it was told about: chapter, held back */
+    public static array $held = [];
+    /** Runs before (true) and after (false) each wrapped write. */
+    public static ?\Closure $around = null;
 
     /** @var array<string, array<string, mixed>> the last context per slot */
     public static array $seen = [];
@@ -23,8 +31,12 @@ final class FakeGate implements ChapterGate
     {
         self::$deleted = [];
         self::$refuseDelete = false;
+        self::$around = null;
         self::$reviewed = false;
         self::$seen = [];
+        self::$writers = [];
+        self::$audience = false;
+        self::$held = [];
     }
 
     public function sql(string $slot, string $alias): string
@@ -32,12 +44,35 @@ final class FakeGate implements ChapterGate
         return match ($slot) {
             'chapter' => "CASE WHEN {$alias}.title LIKE 'Early%' OR {$alias}.word_count = 777 THEN 'tag:' || {$alias}.id END",
             'story' => "'story:' || {$alias}.slug",
+            'editor' => "'note:' || {$alias}.id",
             'profile' => "'profile:' || {$alias}.id",
             'queue' => "(SELECT 'queue:' || COUNT(*) FROM chapters qc WHERE qc.title LIKE 'Early%')",
             'queue_story' => "CASE WHEN {$alias}.title LIKE 'Held%' THEN 's' || {$alias}.id END",
             'queue_chapter' => "CASE WHEN {$alias}.title LIKE 'Early%' THEN 'c' || {$alias}.id END",
             default => '',
         };
+    }
+
+    public function audience(array $context): ?array
+    {
+        self::$seen['audience'] = $context;
+        if (!self::$audience) return null;
+        return ['label' => 'Club Members First', 'hint' => 'Members read it before anyone.', 'button' => 'Choose a Date',
+            'saved' => static function (Database $db, int $chapterId, bool $held): string {
+                self::$held[] = [$chapterId, $held];
+                return '/gate/next/' . $chapterId;
+            }];
+    }
+
+    public function writeAs(Database $db, int $actor, \Closure $write): mixed
+    {
+        self::$writers[] = $actor;
+        if (self::$around !== null) (self::$around)($db, true);
+        try {
+            return $write();
+        } finally {
+            if (self::$around !== null) (self::$around)($db, false);
+        }
     }
 
     public function mark(string $value): array

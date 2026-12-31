@@ -135,7 +135,7 @@ final class OtwArchiveExportTest extends TestCase
 
         [$rows] = $this->bundle($src);
 
-        self::assertSame([['creation_type' => 'Work', 'creation_id' => $work, 'user_id' => $writer]], $rows['creator']);
+        self::assertSame([['creation_type' => 'Work', 'creation_id' => $work, 'user_id' => $writer, 'pseud' => 'writer']], $rows['creator']);
     }
 
     public function testSpamWorksStayBehindWithEverythingAttached(): void // P3

@@ -138,6 +138,23 @@ Operators read this README; point members at the guides.
 Skins (site-wide template overrides; `classic` and `manuscript` ship) are
 documented in [SKINS.md](SKINS.md).
 
+## Moved Stories
+
+When a story or author moves to another site, the old addresses can redirect
+there:
+
+    php bin/kip move:add story <slug> <new-site-url> [--slug=<new-slug>]
+    php bin/kip move:add author <profile-slug> <new-site-url> [--slug=<new-slug>]
+    php bin/kip move:add path </local/path> <new-url>
+    php bin/kip move:remove story|author|path <slug-or-path>
+    php bin/kip move:list
+
+Reads answer 301 and writes to the moved story answer 409. Nothing is deleted
+or unpublished, so listings still show the story and members keep their
+bookmarks and favorites. The sitemap, the static build and scheduled releases
+skip it. Running `move:add` again changes the target, and both commands clear
+the page caches.
+
 ## Static page cache
 
 Anonymous guests are served pre-rendered HTML from `public/cache/` before PHP
@@ -853,6 +870,15 @@ visible to guests and anonymously cacheable. A listed restricted story
 renders for the owner and members but never for guests on a public
 list, and flipping a listed story restricted or deleting it purges every
 public list containing it, so no stale guest copy survives.
+A list can also hold whole series, added by their address.
+
+Subscriptions. A member can subscribe to a single work or series without
+following its author. `/subscriptions` lists them with a per-row alert
+mode (site inbox, immediate email, digest) and an unsubscribe button.
+New chapters notify work and series subscribers, and a work joining a
+series notifies that series' subscribers. Subscriptions are private: no
+public page counts or names them. Members can also add a note to a
+favorite; it shows beside the work on their public profile.
 
 ## Operating the archive
 
@@ -1293,7 +1319,8 @@ Check a few works as a guest and as a member before reopening the site.
 Old work and chapter links lead to the story page. Old profile, pseud,
 and series links also redirect while their targets are public.
 
-Kiption keeps one penname per account, approved coauthors, chapters,
+Kiption keeps each account's pseuds and the name every work was posted
+under, approved coauthors, chapters,
 tags, warnings, series order, comments, kudos, bookmarks, gifts,
 collections, subscriptions to members, and news. Replies nest one level
 deep.
@@ -1304,8 +1331,8 @@ behind. Each member's private bookmarks of
 works, with their notes, go to a private reading list. A collection
 becomes a closed challenge holding its approved works, and gift
 recipients show on the story. Icons, skins, gift exchange sign-ups,
-work and series subscriptions, private series bookmarks, and extra
-pseuds stay behind.
+work and series subscriptions, and private series bookmarks stay behind.
+Run the export script from this release, so the bundle carries pseuds.
 
 Anonymous works belong to a locked account. Their creators cannot edit
 them here. Unrevealed works become drafts. Restricted works remain
@@ -1374,6 +1401,25 @@ stay gzipped (`export.wordpress.2026-10-21.xml.gz` works as-is).
    fallbacks 301 to their new URLs, so search rankings move with the
    archive. Spot-check a story, a profile, and a comment thread against
    the old site before you flip.
+
+## Chapter Gates
+
+`chapter_gate` in `config.php` names a class implementing
+`App\Extension\ChapterGate`, which can treat chosen chapters differently. The
+interface file describes every method. Unset, nothing changes, and a named
+class that cannot load stops the boot.
+
+A list composes several gates in order:
+
+```php
+'chapter_gate' => [First\Gate::class, Second\Gate::class],
+```
+
+A single class name keeps working, and `KIP_CHAPTER_GATE` names one only. In a
+list, the first gate that gates a chapter supplies its badge and word count,
+panels from every gate print one after another, the first redirect wins, and
+every gate is asked before a delete. `app/src/Extension/GateChain.php` has the
+full rules.
 
 ## Versioning and releases
 

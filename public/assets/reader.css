@@ -581,7 +581,7 @@ a.btn.btn-primary, a.btn.btn-primary:hover { background: var(--btn); border-colo
 .section-label + .story-list > li:first-child { border-block-start: 0; }
 /* Same after the page head's ink rule: the first item's hairline drew a
    second line 8px to 16px under it on News, Series and a series page. */
-.page-head + :is(.story-list, .series-items) > li:first-child { border-block-start: 0; }
+.page-head + :is(.story-list, .series-items, .follow-rows) > li:first-child { border-block-start: 0; }
 .empty-state { margin: 20px 0; padding: 24px 0; color: var(--muted); font: 15px/1.6 var(--sans); }
 .site-main table {
   width: 100%; border-collapse: collapse; margin-block: 16px 24px;
@@ -651,6 +651,10 @@ a.btn.btn-primary, a.btn.btn-primary:hover { background: var(--btn); border-colo
 .follow-rows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 14px 4px; }
 .follow-rows .row-meta { flex: 1; }
 .row-actions { display: inline-flex; gap: 16px; }
+/* The title is a plain link here, not the whole-row link of .row-list a, and on
+   a phone it takes its own line so every row stacks the same way. */
+.follow-rows a.row-title { min-height: 0; padding: 0; }
+@media (max-width: 599px) { .follow-rows a.row-title { flex-basis: 100%; } }
 /* Feed addresses: monospace, selectable, never wrapping mid-address on wide screens. */
 .feed-rows code.row-meta { font: 13px var(--mono); color: var(--ink-2); white-space: normal; overflow-wrap: anywhere; text-align: end; }
 .feed-note { margin-block-start: 20px; }
@@ -751,6 +755,10 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 /* A short about text breaks into even lines on a phone, never one stray word.
    The bio sat 4px under the meta line; give it the card's 16px rhythm. */
 .profile-card .p-note { margin-block-start: 16px; max-width: 65ch; text-wrap: pretty; }
+.profile-card .profile-recs li { overflow-wrap: anywhere; }
+.profile-card #profile-pseuds-h { margin-block-start: 16px; }
+.pen-name { margin-block-end: 16px; }
+.pen-name summary { padding-block: 10px; overflow-wrap: anywhere; }
 .profile-empty { color: var(--muted); font-family: var(--sans); }
 /* The jump links are a finger wide and tall; the negative margin keeps the
    row where the text line sat. */
@@ -3463,6 +3471,10 @@ html.js .ed-pub-story .ed-prow-head[aria-expanded="true"] + .ed-prow-body { disp
 .ed-select select { appearance: none; padding-inline-end: 36px; }
 .ed-select::after { content: ""; position: absolute; inset-inline-end: 14px; inset-block-start: calc(50% - 5px); width: 7px; height: 7px; border-inline-end: 1.5px solid var(--ink-2); border-block-end: 1.5px solid var(--ink-2); transform: rotate(45deg); pointer-events: none; }
 .ed-choices { border: 0; margin: 0; padding: 0; min-width: 0; }
+.site-main form.ed fieldset.ed-choices.ed-audience { border: 0; margin: 0; padding: 0 24px 12px; }
+.site-main form.ed .ed-audience > legend { padding-inline: 0; }
+/* The audience's chapter is not scheduled or locked from this dialog. */
+.ed-pub:has([name="audience"][value="gate"]:checked) :is([data-ed-row="when"], [data-ed-row="who"]) { display: none; }
 .ed-choice { position: relative; cursor: pointer; }
 .ed-choice > input { position: absolute; inset-inline-start: 0; inset-block-start: 0; width: 18px; height: 18px; margin: 11px 0 0; opacity: 0; cursor: pointer; }
 .ed-choice > input:checked ~ .ed-radio-dot::after { content: ""; display: block; width: 8px; height: 8px; background: var(--accent); }
@@ -3554,6 +3566,7 @@ html.js .ed-pub-story .ed-prow-head[aria-expanded="true"] + .ed-prow-body { disp
   .ed-prow-head { grid-template-columns: 110px minmax(0, 1fr) 12px; padding-inline: 16px; }
   html.js .ed-prow-body { padding-inline: 16px; }
   .ed-pub-head, .ed-pub-foot { padding-inline: 16px; }
+  .site-main form.ed fieldset.ed-choices.ed-audience { padding-inline: 16px; }
 }
 
 @media (max-width: 52rem) { .ed-panel-close-phone { display: inline-flex; } }
@@ -3636,3 +3649,6 @@ html[data-mode="pages"] .reader.comic .reader-main .prose { column-width: auto; 
   .reader.comic #view .sheet-done, .reader.comic-paged .sheet .sheet-done { display: inline-flex; position: absolute; inset-block-start: 8px; inset-inline-end: 12px; z-index: 1; }
   .reader.comic #view .sheet-title { display: flex; align-items: center; min-height: 44px; margin-block: 0 4px; padding-inline-end: 72px; }
 }
+
+/* A favorite's private note, set apart from the story summary above it. */
+.fav-note { border-inline-start:2px solid var(--line-strong); padding-inline-start:1em; }

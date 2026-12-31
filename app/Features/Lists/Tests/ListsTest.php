@@ -193,6 +193,20 @@ final class ListsTest extends TestCase
         $this->assertSame(1, (int) $first['position']);
     }
 
+    public function test_long_non_ascii_notes_are_cut_on_a_character_boundary(): void
+    {
+        $this->seedComfortReads();
+        $this->db->query("DELETE FROM reading_list_items");
+        $this->db->query('INSERT INTO series (title, slug, owner_id, created_at) VALUES (?, ?, ?, ?)', ['Long Note Series', 'long-note-series', $this->authorId(), gmdate('c')]);
+        $note = 'x' . str_repeat('語', 499);
+        $member = $this->client($this->memberId());
+        $member->postWithToken('/lists/item/comfort-reads', ['story_slug' => 'after-hours', 'note' => $note . '語語']);
+        $member->postWithToken('/lists/series/comfort-reads', ['series_slug' => 'long-note-series', 'note' => $note . '語語']);
+        $body = $this->client()->get('/lists/view/comfort-reads')->body;
+        $this->assertStringContainsString('Long Note Series', $body);
+        $this->assertSame(2, substr_count($body, $note . '</span>'), 'both notes keep 500 whole characters');
+    }
+
     public function test_owner_removes_and_reorders_items(): void
     {
         $this->seedComfortReads();

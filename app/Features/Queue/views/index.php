@@ -138,7 +138,7 @@
             <p class="queue-remove-go"><button type="submit" class="btn-danger"><?= \App\Lang::t($r['k'] === 'story' ? 'queue.remove_story_btn' : 'queue.remove_confirm_btn') ?></button> <a class="btn" data-queue-cancel href="<?= $cancelHref($r) ?>"><?= \App\Lang::t('common.cancel') ?></a></p>
           </form>
         </details>
-        <a class="queue-open" href="/story/view/<?= $this->e($r['c']) ?>"><?= \App\Lang::t('queue.open_story') ?></a>
+        <a class="queue-open" href="<?= $r['k'] === 'story' ? '/queue/preview/' . (int) $r['a'] : '/story/view/' . $this->e($r['c']) ?>"><?= \App\Lang::t('queue.open_story') ?></a>
       </div>
       <?php elseif ($r['k'] === '1takedown'): ?>
       <p class="queue-what"><?= \App\Lang::t('queue.takedown_intro') ?></p>

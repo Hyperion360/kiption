@@ -128,9 +128,11 @@ final class DiscoveryFold
             $head = substr(SearchRepository::likePattern($first), 1);   // prefix pattern: the typed word, then anything
             $whole = substr(SearchRepository::likePattern($typed), 1);
             $public = 's2.validated=1 AND s2.deleted_at IS NULL AND s2.access_hash IS NULL AND s2.is_restricted=0';
-            $sql .= "\n          UNION ALL SELECT 'a',0,json_object('penname',a.penname,'slug',a.profile_slug,'stories',a.n) FROM ("
-                . "SELECT * FROM (SELECT u.penname,u.profile_slug,(SELECT COUNT(*) FROM stories s2 WHERE s2.author_id=u.id AND {$public}) n "
-                . "FROM users u WHERE u.penname LIKE ? ESCAPE '\\' AND u.is_locked=0 AND u.approved_at IS NOT NULL "
+            $sql .= "\n          UNION ALL SELECT 'a',0,json_object('penname',a.byline,'slug',a.profile_slug,'stories',a.n) FROM ("
+                . "SELECT * FROM (SELECT u.penname,CASE WHEN u.penname LIKE ? ESCAPE '\\' THEN u.penname ELSE "
+                . "(SELECT pn.name||' ('||u.penname||')' FROM pseuds pn WHERE pn.user_id=u.id AND pn.name LIKE ? ESCAPE '\\' ORDER BY pn.name LIMIT 1) END AS byline,u.profile_slug,(SELECT COUNT(*) FROM stories s2 WHERE s2.author_id=u.id AND {$public}) n "
+                . "FROM users u WHERE (u.penname LIKE ? ESCAPE '\\' "
+                . "OR EXISTS (SELECT 1 FROM pseuds pm WHERE pm.user_id=u.id AND pm.name LIKE ? ESCAPE '\\')) AND u.is_locked=0 AND u.approved_at IS NOT NULL "
                 . "AND u.email_verified_at IS NOT NULL AND u.profile_slug IS NOT NULL) WHERE n>0 "
                 . "ORDER BY (penname LIKE ? ESCAPE '\\') DESC,n DESC,penname COLLATE NOCASE LIMIT 3) a"
                 . "\n          UNION ALL SELECT 'x',0,json_object('id',x.id,'name',x.name,'count',x.n) FROM ("
@@ -138,7 +140,7 @@ final class DiscoveryFold
                 . "WHERE (st.tag_id=t.id OR st.tag_id IN (SELECT id FROM tags WHERE canonical_id=t.id)) AND {$public}) n "
                 . "FROM tags t WHERE t.canonical_id IS NULL AND t.name LIKE ? ESCAPE '\\') WHERE n>0 "
                 . "ORDER BY (name LIKE ? ESCAPE '\\') DESC,n DESC,name COLLATE NOCASE LIMIT 3) x";
-            array_push($binds,$head,$whole,$head,$whole);
+            array_push($binds,$head,$head,$head,$head,$whole,$head,$whole);
         }
         return [$sql,$binds];
     }

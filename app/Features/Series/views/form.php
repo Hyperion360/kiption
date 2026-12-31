@@ -7,6 +7,13 @@
     <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
     <label><?= \App\Lang::t('common.title') ?> <input name="title" required maxlength="120" value="<?= $this->e($row['title'] ?? '') ?>"></label>
     <label><?= \App\Lang::t('common.summary') ?> <textarea name="summary" maxlength="2000" rows="3"><?= $this->e($row['summary'] ?? '') ?></textarea></label>
+    <?php if (($pseuds ?? []) !== []): ?>
+    <label><?= \App\Lang::t('story.post_as') ?>
+      <select name="post_as">
+<?= $this->render('story/_post_as_options', ['pseuds' => $pseuds, 'selected' => $row['pseud_id'] ?? 0]) ?>
+      </select>
+    </label>
+    <?php endif; ?>
     <label><?= \App\Lang::t('series.membership') ?>
       <select name="membership">
         <?php foreach (['open', 'moderated', 'closed'] as $m): ?>

@@ -107,6 +107,7 @@ final class SeriesController
         if ($error !== null) return new Response($this->form(null, $error), 422);
         $me = (int) $this->session->get('user_id');
         $slug = $this->series->create($me, $title, $summary, $membership);
+        $this->assignPseud($slug, $me);
         \App\ActivityLog::by($this->db, $this->session, 'series.create', $slug);
         $this->staticCache()->purgeSeries($slug); // its row joins the cached index
         return Response::redirect('/series/view/' . $slug);
@@ -130,8 +131,13 @@ final class SeriesController
         if ($error !== null) return new Response($this->form(null, $error), 422);
         try { $this->series->update($slug, $title, $summary, $membership, $me, $this->isAdmin($me)); }
         catch (\RuntimeException) { return new Response(\App\Lang::t('error.not_found'), 404); }
+        $this->assignPseud($slug, $me);
         \App\ActivityLog::by($this->db, $this->session, 'series.update', $slug);
         $this->staticCache()->purgeSeries($slug);
+        // a public reading list can name this series by its title
+        foreach ((new \App\Repositories\ListsRepository($this->db))->publicListSlugsForSeries($slug) as $list) {
+            $this->staticCache()->purgeList($list);
+        }
         return Response::redirect('/series/view/' . $slug);
     }
 
@@ -198,8 +204,29 @@ final class SeriesController
             'theme' => \App\Theme::current($this->request),
             'request' => $this->request,
             'navFile' => (string) $this->app->config('nav_file', ''),
-            'row' => $row, 'error' => $error, 'csrf' => $this->session->csrfToken(), 'loggedIn' => true,
+            'row' => $row, 'pseuds' => $this->pseudChoices($row), 'error' => $error, 'csrf' => $this->session->csrfToken(), 'loggedIn' => true,
         ]);
+    }
+
+    /** Write the form's "Post As" choice; assignSeries only touches the actor's own series. */
+    private function assignPseud(string $slug, int $me): void
+    {
+        $pseud = \App\StoryInput::postAs($this->request->post);
+        if ($pseud === null) return;
+        $id = (int) ($this->db->one('SELECT id FROM series WHERE slug = ?', [$slug])['id'] ?? 0);
+        (new \App\Repositories\PseudRepository($this->db))->assignSeries($id, $me, $pseud);
+    }
+
+    /** @return array<int, string> the owner's pseuds; the edit row carries them already */
+    private function pseudChoices(?array $row): array
+    {
+        $json = $row !== null ? ($row['pseuds'] ?? null) : ($this->db->one(
+            'SELECT json_group_array(json_array(id, name)) AS pseuds FROM pseuds WHERE user_id = ?',
+            [(int) $this->session->get('user_id')])['pseuds'] ?? null);
+        $out = [];
+        foreach (json_decode((string) $json, true) ?: [] as [$id, $name]) $out[(int) $id] = (string) $name;
+        natcasesort($out);
+        return $out;
     }
 
     #[AuthAttr] #[Post]
@@ -215,6 +242,7 @@ final class SeriesController
         }
         \App\ActivityLog::by($this->db, $this->session, 'series.add', $slug . ' + ' . $storySlug);
         if ($result === 'pending') $this->notifyOwner($slug, $me, $storySlug);
+        if ($result === 'added' || $result === 'confirmed') $this->fanout()->joinedSeries($storySlug, $slug, $me);
         if ($result === 'confirmed') {
             // same series_confirm notification to the story author as the confirm
             // action (coordinator ruling: the owner/admin re-add upgrade IS one)
@@ -276,6 +304,7 @@ final class SeriesController
             if ($authorId !== $me) { // no self-congratulation (the KudosController idiom)
                 (new \App\Notifications($this->db))->create($authorId, 'series_confirm', $this->storyId($storySlug), $me, $title);
             }
+            $this->fanout()->joinedSeries($storySlug, $slug, $me);
             $cache = $this->staticCache();
             $cache->purgeSeries($slug);
             $cache->purgeStory($storySlug, [], $this->series->seriesSlugsForStory($this->storyId($storySlug)), '');
@@ -328,5 +357,11 @@ final class SeriesController
             ogImage: (string) $this->app->config('og_image', ''),
             baseUrl: rtrim((string) $this->app->config('base_url', ''), '/'),
         );
+    }
+
+    private function fanout(): \App\PublishFanout
+    {
+        return new \App\PublishFanout($this->db, $this->app->container->make(\App\MailGuard::class),
+            rtrim((string) $this->app->config('base_url', 'http://localhost:8080'), '/'));
     }
 }

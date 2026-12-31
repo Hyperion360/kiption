@@ -44,7 +44,7 @@ final class HomeController
         //     otherwise; the anonymous render binds no member arms.
         $weight = static fn(string $c): string => \App\Comic::weightSql($c, 's');
         $cardCols = "s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.comic_view,
-                    u.penname, " . \App\Repositories\UserRepository::CARD_PROFILE_SLUG . ", r.label AS rating_label,
+                    " . \App\Pseud::byline('u', 's.pseud_id') . " AS penname, " . \App\Repositories\UserRepository::CARD_PROFILE_SLUG . ", r.label AS rating_label,
                     (SELECT json_group_array(json_object('slug', c.slug, 'name', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id WHERE sc.story_id = s.id) AS cats_blob";
         $shelveCols = 'NULL AS resume, NULL AS words_before, NULL AS words_total, 0 AS is_admin';

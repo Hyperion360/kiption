@@ -4,7 +4,7 @@
   <h1><?= $this->e($list['title']) ?></h1>
   <p class="chapter-meta">
     <?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $list['owner_slug'], 'name' => $list['owner_penname']]) ?>
-    | <?= \App\Lang::t('common.works_count', ['n' => number_format(count($items))]) ?>
+    | <?= \App\Lang::t('common.works_count', ['n' => number_format(count($items) + count($series))]) ?>
     | <?= \App\Lang::t('story.published') ?> <?= $this->e(\App\Dates::format((string) $list['created_at'])) ?>
     <?php if ((int) $list['is_public'] !== 1): ?>| <?= \App\Lang::t('lists.private_label') ?><?php endif; ?>
   </p>
@@ -26,5 +26,16 @@
       </li>
     <?php endforeach; ?>
   </ol>
-  <?php if ($items === []): ?><p class="chapter-meta"><?= \App\Lang::t('lists.empty') ?></p><?php endif; ?>
+  <?php if ($series !== []): ?>
+  <h2><?= \App\Lang::t('lists.series_heading') ?></h2>
+  <ul>
+    <?php foreach ($series as $it): ?>
+      <li>
+        <a href="/series/view/<?= $this->e($it['slug']) ?>"><?= $this->e($it['title']) ?></a>
+        <?php if ((string) ($it['note'] ?? '') !== ''): ?><span class="chapter-meta"> - <?= $this->e($it['note']) ?></span><?php endif; ?>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+  <?php if ($items === [] && $series === []): ?><p class="chapter-meta"><?= \App\Lang::t('lists.empty') ?></p><?php endif; ?>
 </section>

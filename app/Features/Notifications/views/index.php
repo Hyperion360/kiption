@@ -53,6 +53,8 @@
           <span><?= \App\Lang::t('notifications.pm', ['actor' => $pmLink]) ?></span>
         <?php elseif ($n['kind'] === 'update' && $n['story_id'] !== null): ?>
           <span><?= \App\Lang::t('notifications.update', ['story' => $story]) ?></span>
+        <?php elseif ($n['kind'] === 'series_work' && $n['story_id'] !== null): ?>
+          <span><?= \App\Lang::t('notifications.series_work', ['story' => $story]) ?></span>
         <?php elseif ($n['kind'] === 'series_submit' && $n['story_id'] !== null): ?>
           <span><?= \App\Lang::t('notifications.series_submit', ['actor' => $actor('notifications.someone'), 'story' => $story]) ?></span>
         <?php elseif ($n['kind'] === 'series_confirm' && $n['story_id'] !== null): ?>

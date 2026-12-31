@@ -20,7 +20,7 @@ final class OtwArchiveImport
         'series' => 'otw_series', 'serial_works' => 'otw_serial_work', 'comments' => 'otw_comment', 'kudos' => 'otw_kudo',
         'bookmarks' => 'otw_favorite', 'admin_posts' => 'otw_post',
         'gifts' => null, 'private_bookmarks' => 'otw_private_bookmark', 'collection_items' => 'otw_collection_item',
-        'subscriptions' => 'otw_follow',
+        'subscriptions' => ['otw_follow', 'otw_subscription'], // members; works and series
     ];
 
     private Report $report;
@@ -35,6 +35,8 @@ final class OtwArchiveImport
     private array $workCreators = [];
     /** @var array<int, list<int>> source series id => approved creator user ids */
     private array $seriesCreators = [];
+    /** @var array<string, array<int, array<int, string>>> 'Work'|'Series' => source id => source user id => pseud credited */
+    private array $credited = [];
     /** @var array<int, int> source user id => users.id */
     private array $users = [];
     /** @var array<int, int> source work id => stories.id */
@@ -127,6 +129,7 @@ final class OtwArchiveImport
         }
         foreach ($this->rows('creator') as $c) {
             if (array_key_exists('approved', $c) && empty($c['approved'])) continue;
+            if (isset($c['pseud'])) $this->credited[(string) $c['creation_type']][(int) $c['creation_id']][(int) $c['user_id']] ??= (string) $c['pseud'];
             if ($c['creation_type'] === 'Work') $this->workCreators[(int) $c['creation_id']][] = (int) $c['user_id'];
             elseif ($c['creation_type'] === 'Series') $this->seriesCreators[(int) $c['creation_id']][] = (int) $c['user_id'];
         }
@@ -159,9 +162,10 @@ final class OtwArchiveImport
             }
             $login = (string) $u['login'];
             $email = strtolower(trim((string) $u['email']));
-            if ($email !== '' && ($existing = $this->db->one('SELECT id FROM users WHERE lower(email) = lower(?)', [$email])) !== null) {
+            $existing = $email === '' ? null : $this->db->one('SELECT id, penname FROM users WHERE lower(email) = lower(?)', [$email]);
+            if ($existing !== null) {
                 $id = (int) $existing['id'];
-                $this->report->drop('duplicate email (existing account kept unchanged)');
+                $this->report->drop('duplicate email (merged into the existing account)');
             } else {
                 if ($email === '') {
                     $email = "otw-{$source}@otw-import.invalid";
@@ -171,15 +175,36 @@ final class OtwArchiveImport
             }
             $this->users[$source] = $id;
             $this->record('otw_user', (string) $source, 'users', $id);
-            $extra = (array) ($u['pseuds'] ?? []);
-            if ($extra !== []) $this->report->drop('extra pseud (one account has one penname here)', count($extra));
+            $extra = array_map('strval', (array) ($u['pseuds'] ?? []));
+            // A new account already answers to the source pen name; an existing
+            // one keeps its own, so every source name it lacks becomes a pseud.
+            $this->addPseuds($id, $extra, (array) ($u['pseud_about'] ?? []),
+                (string) ($existing !== null ? $existing['penname'] : $u['penname']));
             if ($login !== '') {
                 $this->redirect('/users/' . rawurlencode($login), 'user', $id);
-                foreach ([...$extra, (string) $u['penname']] as $pseud) {
+                foreach (array_unique([...$extra, (string) $u['penname']]) as $pseud) {
                     $this->redirect('/users/' . rawurlencode($login) . '/pseuds/' . rawurlencode((string) $pseud), 'user', $id);
                 }
             }
         }
+    }
+
+    /** Imported names skip the settings form's limits: the source already published them. */
+    private function addPseuds(int $userId, array $names, array $about, string $penname): void
+    {
+        foreach ($names as $name) {
+            if (trim($name) === '' || mb_strtolower($name) === mb_strtolower($penname)) continue;
+            $this->db->query('INSERT OR IGNORE INTO pseuds (user_id, name, description, created_at) VALUES (?, ?, ?, ?)',
+                [$userId, $name, OtwArchiveMapper::plain($about[$name] ?? ''), gmdate('c')]);
+        }
+    }
+
+    /** The pseud a work or series was credited to; null means the pen name. */
+    private function pseudId(int $userId, ?string $name): ?int
+    {
+        if ($name === null) return null;
+        $row = $this->db->one('SELECT id FROM pseuds WHERE user_id = ? AND name = ?', [$userId, $name]);
+        return $row === null ? null : (int) $row['id'];
     }
 
     private function insertUser(array $u, string $email, bool $author): int
@@ -230,7 +255,9 @@ final class OtwArchiveImport
 
     private function slug(string $table, string $column, string $base, int $suffix): string
     {
-        $taken = fn(string $s): bool => $this->db->one("SELECT 1 AS x FROM {$table} WHERE {$column} = ?", [$s]) !== null;
+        // A moved author's address redirects away, so no imported member takes it.
+        $taken = fn(string $s): bool => $this->db->one("SELECT 1 AS x FROM {$table} WHERE {$column} = ?", [$s]) !== null
+            || ($table === 'users' && $this->db->one("SELECT 1 AS x FROM moved_addresses WHERE kind = 'author' AND source = ?", [$s]) !== null);
         if (!$taken($base)) return $base;
         $slug = "{$base}-{$suffix}";
         for ($n = 2; $taken($slug); $n++) $slug = "{$base}-{$suffix}-{$n}";
@@ -268,10 +295,12 @@ final class OtwArchiveImport
             if (!empty($w['spam'])) { $this->report->reject('spam work'); continue; }
             $mapped = $this->mappedId('otw_work', (string) $source);
             $anon = isset($this->anonWorks[$source]);
-            $creators = [];
+            $creators = $credit = [];
             if (!$anon) {
                 foreach ($this->workCreators[$source] ?? [] as $u) {
-                    if (isset($this->users[$u])) $creators[$this->users[$u]] = true;
+                    if (!isset($this->users[$u])) continue;
+                    $creators[$this->users[$u]] = true;
+                    $credit[$this->users[$u]] ??= $this->credited['Work'][$source][$u] ?? null;
                 }
                 $this->counts['creatorships'] = ($this->counts['creatorships'] ?? 0) + count($this->workCreators[$source] ?? []);
             }
@@ -305,6 +334,7 @@ final class OtwArchiveImport
 
             $title = OtwArchiveMapper::plain($w['title'] ?? null, 'Untitled');
             $createdAt = OtwArchiveMapper::date($w['created_at'] ?? null, gmdate('c'));
+            $pseud = isset($creators[0]) ? $this->pseudId($creators[0], $credit[$creators[0]]) : null;
             $this->db->query('INSERT INTO stories (title, slug, summary, notes, author_id, rating_id, completed, validated, is_draft, is_restricted, language, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
                 $title, $this->slug('stories', 'slug', \App\Slug::make($title), $source),
@@ -315,11 +345,14 @@ final class OtwArchiveImport
             ]);
             $story = (int) $this->db->lastInsertId();
             $this->stories[$source] = $story;
+            if ($pseud !== null) $this->db->query('UPDATE stories SET pseud_id = ? WHERE id = ?', [$pseud, $story]);
             $this->record('otw_work', (string) $source, 'stories', $story);
             $this->created[$source] = ['public' => $public, 'hidden' => $hidden, 'endnotes' => OtwArchiveMapper::prose($w['endnotes'] ?? '')];
             $this->counts['works'] = ($this->counts['works'] ?? 0) + 1;
             $this->redirect("/works/{$source}", 'story', $story);
-            foreach (array_slice($creators, 1) as $u) $this->db->query('INSERT OR IGNORE INTO coauthors (story_id, user_id) VALUES (?, ?)', [$story, $u]);
+            foreach (array_slice($creators, 1) as $u) {
+                $this->db->query('INSERT OR IGNORE INTO coauthors (story_id, user_id, pseud_id) VALUES (?, ?, ?)', [$story, $u, $this->pseudId($u, $credit[$u])]);
+            }
 
             foreach ($mine as $tag) {
                 $type = OtwArchiveMapper::tagType((string) $tag['type']);
@@ -418,9 +451,14 @@ final class OtwArchiveImport
             if ($id === null) {
                 if (!empty($s['hidden_by_admin'])) { $this->report->drop('series hidden by an admin'); continue; }
                 if (!$this->anyPublic($mine)) { $this->report->drop('series with no public, signed work'); continue; }
-                $owner = null;
+                $owner = $pseud = null;
                 if (empty($s['has_anon']) && !isset($anonymousSeries[$source])) {
-                    foreach ($this->seriesCreators[$source] ?? [] as $u) $owner ??= $this->users[$u] ?? null;
+                    foreach ($this->seriesCreators[$source] ?? [] as $u) {
+                        if (!isset($this->users[$u])) continue;
+                        $owner = $this->users[$u];
+                        $pseud = $this->pseudId($owner, $this->credited['Series'][$source][$u] ?? null);
+                        break;
+                    }
                 }
                 $title = OtwArchiveMapper::plain($s['title'] ?? null, 'Untitled Series');
                 $summary = implode("\n\n", array_filter([OtwArchiveMapper::plain($s['summary'] ?? ''), OtwArchiveMapper::plain($s['notes'] ?? '')]));
@@ -428,6 +466,7 @@ final class OtwArchiveImport
                     [$title, $this->slug('series', 'slug', \App\Slug::make($title, 'series'), $source), $summary,
                      $owner ?? $this->placeholder, OtwArchiveMapper::date($s['created_at'] ?? null, gmdate('c'))]);
                 $id = (int) $this->db->lastInsertId();
+                if ($pseud !== null) $this->db->query('UPDATE series SET pseud_id = ? WHERE id = ?', [$pseud, $id]);
                 $this->record('otw_series', (string) $source, 'series', $id);
                 $this->redirect("/series/{$source}", 'series', $id);
             }
@@ -530,8 +569,8 @@ final class OtwArchiveImport
             $id = $f['type'] === 'Series' ? ($this->series[$target] ?? null) : ($this->stories[$target] ?? null);
             $user = $this->users[$sourceUser] ?? null;
             if ($id === null || $user === null) { $this->report->drop('bookmark of something that did not import'); continue; }
-            $added = $this->db->query("INSERT OR IGNORE INTO favorites (user_id, {$column}, created_at) VALUES (?, ?, ?)",
-                [$user, $id, OtwArchiveMapper::date($f['created_at'] ?? null, gmdate('c'))])->rowCount();
+            $added = $this->db->query("INSERT OR IGNORE INTO favorites (user_id, {$column}, note, created_at) VALUES (?, ?, ?, ?)",
+                [$user, $id, OtwArchiveMapper::plain($f['notes'] ?? ''), OtwArchiveMapper::date($f['created_at'] ?? null, gmdate('c'))])->rowCount();
             if ($added === 0) { $this->report->drop('second bookmark of one thing by one member'); continue; }
             $seen[$key] = true;
             $this->record('otw_favorite', $key, 'favorites', (int) $this->db->lastInsertId());
@@ -572,13 +611,14 @@ final class OtwArchiveImport
     {
         foreach ($this->rows('private_bookmark') as $b) {
             $sourceUser = (int) $b['user_id'];
-            $work = (int) $b['target_id'];
-            $key = "{$sourceUser}:{$work}";
+            $target = (int) $b['target_id'];
+            $series = ($b['type'] ?? 'Work') === 'Series';
+            $key = $series ? "{$sourceUser}:Series:{$target}" : "{$sourceUser}:{$target}";
             if ($this->mappedId('otw_private_bookmark', $key) !== null) continue;
-            if ($this->isOwnAnonymousWork($work, $sourceUser)) continue;
-            $story = $this->stories[$work] ?? null;
+            if (!$series && $this->isOwnAnonymousWork($target, $sourceUser)) continue;
+            $id = $series ? ($this->series[$target] ?? null) : ($this->stories[$target] ?? null);
             $user = $this->users[$sourceUser] ?? null;
-            if ($story === null || $user === null) { $this->report->drop('private bookmark of something that did not import'); continue; }
+            if ($id === null || $user === null) { $this->report->drop('private bookmark of something that did not import'); continue; }
             $list = $this->mappedId('otw_private_list', (string) $sourceUser);
             if ($list === null) {
                 $this->db->query('INSERT INTO reading_lists (owner_id, title, slug, is_public) VALUES (?, ?, ?, 0)',
@@ -586,11 +626,16 @@ final class OtwArchiveImport
                 $list = (int) $this->db->lastInsertId();
                 $this->record('otw_private_list', (string) $sourceUser, 'reading_lists', $list);
             }
-            $added = $this->db->query('INSERT OR IGNORE INTO reading_list_items (list_id, story_id, position, note, added_at)
-                VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM reading_list_items WHERE list_id = ?), ?, ?)',
-                [$list, $story, $list, OtwArchiveMapper::plain($b['notes'] ?? ''), OtwArchiveMapper::date($b['created_at'] ?? null, gmdate('c'))])->rowCount();
+            $note = OtwArchiveMapper::plain($b['notes'] ?? '');
+            $at = OtwArchiveMapper::date($b['created_at'] ?? null, gmdate('c'));
+            $added = $series
+                ? $this->db->query('INSERT OR IGNORE INTO reading_list_series (list_id, series_id, note, added_at) VALUES (?, ?, ?, ?)',
+                    [$list, $id, $note, $at])->rowCount()
+                : $this->db->query('INSERT OR IGNORE INTO reading_list_items (list_id, story_id, position, note, added_at)
+                    VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM reading_list_items WHERE list_id = ?), ?, ?)',
+                    [$list, $id, $list, $note, $at])->rowCount();
             if ($added === 0) { $this->report->drop('second bookmark of one thing by one member'); continue; }
-            $this->record('otw_private_bookmark', $key, 'reading_list_items', (int) $this->db->lastInsertId());
+            $this->record('otw_private_bookmark', $key, $series ? 'reading_list_series' : 'reading_list_items', (int) $this->db->lastInsertId());
         }
     }
 
@@ -649,6 +694,7 @@ final class OtwArchiveImport
     {
         foreach ($this->rows('subscription') as $s) {
             $source = (string) (int) $s['id'];
+            if (($s['type'] ?? 'User') !== 'User') { $this->subscribeTo($source, $s); continue; }
             if ($this->mappedId('otw_follow', $source) !== null) continue;
             $follower = $this->users[(int) $s['user_id']] ?? null;
             $author = $this->users[(int) $s['author_id']] ?? null;
@@ -658,6 +704,23 @@ final class OtwArchiveImport
             if ($added === 0) { $this->report->drop('repeat subscription'); continue; }
             $this->record('otw_follow', $source, 'follows', (int) $this->db->lastInsertId());
         }
+    }
+
+    /** A work or series subscription; private here, as on the source. */
+    private function subscribeTo(string $source, array $s): void
+    {
+        if ($this->mappedId('otw_subscription', $source) !== null) return;
+        $series = $s['type'] === 'Series';
+        $target = (int) $s['target_id'];
+        if (!$series && $this->isOwnAnonymousWork($target, (int) $s['user_id'])) return;
+        $id = $series ? ($this->series[$target] ?? null) : ($this->stories[$target] ?? null);
+        $user = $this->users[(int) $s['user_id']] ?? null;
+        if ($id === null || $user === null) { $this->report->drop('subscription to something that did not import'); return; }
+        $column = $series ? 'series_id' : 'story_id';
+        $added = $this->db->query("INSERT OR IGNORE INTO subscriptions (user_id, {$column}, created_at) VALUES (?, ?, ?)",
+            [$user, $id, OtwArchiveMapper::date($s['created_at'] ?? null, gmdate('c'))])->rowCount();
+        if ($added === 0) { $this->report->drop('repeat subscription'); return; }
+        $this->record('otw_subscription', $source, 'subscriptions', (int) $this->db->lastInsertId());
     }
 
     private function ratingId(string $label): int
@@ -737,7 +800,8 @@ final class OtwArchiveImport
         foreach ((array) ($this->reader->manifest()['counts'] ?? []) as $table => $c) {
             if (!array_key_exists($table, self::VERIFY)) continue;
             $imported = self::VERIFY[$table] === null ? ($this->counts[$table] ?? 0)
-                : (int) $this->db->one('SELECT COUNT(*) c FROM import_map WHERE legacy_table = ?', [self::VERIFY[$table]])['c'];
+                : array_sum(array_map(fn (string $map): int => (int) $this->db->one('SELECT COUNT(*) c FROM import_map WHERE legacy_table = ?', [$map])['c'],
+                    (array) self::VERIFY[$table]));
             $exported = (int) $c['exported'];
             $flag = $imported > $exported ? ' MISMATCH' : ($imported < $exported ? ' (short by ' . ($exported - $imported) . ', see the dropped lines)' : '');
             $lines[] = sprintf('%-14s source %d, exported %d, imported %d%s', $table, (int) $c['source'], $exported, $imported, $flag);

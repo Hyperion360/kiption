@@ -27,7 +27,7 @@ final class Notifications
      *  never published or has been pulled. */
     public static function mayName(): string
     {
-        return "(n.kind NOT IN ('update', 'series_submit', 'challenge_submit') OR EXISTS (SELECT 1 FROM stories sg
+        return "(n.kind NOT IN ('update', 'series_work', 'series_submit', 'challenge_submit') OR EXISTS (SELECT 1 FROM stories sg
                  WHERE sg.id = n.story_id AND sg.deleted_at IS NULL AND " . Repositories\StoryGate::visible('sg', 'n.user_id') . '))';
     }
 

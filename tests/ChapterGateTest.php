@@ -257,11 +257,74 @@ final class ChapterGateTest extends TestCase
         $this->assertSame(1, FakeGate::$seen['editor']['position']);
         $this->assertSame($this->chapterId(1), FakeGate::$seen['editor']['chapterId']);
         $this->assertNotSame('', FakeGate::$seen['editor']['csrf']);
+        $this->assertSame('note:' . $this->chapterId(1), FakeGate::$seen['editor']['note']);
         $this->assertStringContainsString('<span data-gate="story_settings">story:gx</span>', $this->client(1)->get('/story/edit/gx')->body);
         $res = $this->client(1)->get('/chapter/new/gx');
         $this->assertSame('/gate/new/gx', $res->headers['Location'] ?? null);
         $this->assertSame('story:gx', FakeGate::$seen['redirect_new_chapter']['value']);
         $this->assertSame(200, $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->status);
+    }
+
+    private function row(int $pos): array
+    {
+        return $this->db->one('SELECT * FROM chapters WHERE story_id = ? AND position = ?', [$this->storyId, $pos]);
+    }
+
+    /** A gate with its own audience for a chapter: the dialog names it and Publish never reaches everyone. */
+    public function test_the_publish_dialog_shows_the_gates_audience(): void
+    {
+        $this->on();
+        FakeGate::$audience = true;
+        $body = $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->body;
+        $this->assertStringContainsString('Club Members First', $body);
+        $this->assertStringContainsString('name="audience" value="gate" checked', $body);
+        $this->assertStringContainsString('name="audience" value="everyone"', $body);
+        $this->assertMatchesRegularExpression('~data-ed-go>Choose a Date<~', $body);
+        $this->assertSame(['answered' => '1'], FakeGate::$seen['audience']['query']);
+        $this->assertNull(FakeGate::$seen['audience']['chapterId']);
+        // A live chapter is already everyone's.
+        $this->assertStringNotContainsString('name="audience"', $this->client(1)->get('/chapter/edit/gx/1')->body);
+    }
+
+    public function test_publishing_for_the_gates_audience_saves_a_draft_and_moves_on(): void
+    {
+        $this->on();
+        FakeGate::$audience = true;
+        $res = $this->answeredCreate(['title' => 'Four', 'content' => 'Held words.', 'publish_at' => '2000-01-01T00:00', 'access_password' => 'x']);
+        $row = $this->row(4);
+        $this->assertSame('/gate/next/' . $row['id'], $res->headers['Location'] ?? null);
+        $this->assertSame([1, 0, null, null], [(int) $row['is_draft'], (int) $row['validated'], $row['publish_at'], $row['access_hash']]);
+        $this->assertSame([[(int) $row['id'], true]], FakeGate::$held);
+
+        $res = $this->post('/chapter/update/gx/4', ['title' => 'Four', 'content' => 'More held words.', 'base_revision' => \App\ChapterRevision::of(['chapter_id' => $row['id']] + $row)]);
+        $this->assertSame('/gate/next/' . $row['id'], $res->headers['Location'] ?? null);
+        $this->assertSame(1, (int) $this->row(4)['is_draft']);
+    }
+
+    public function test_save_draft_keeps_the_audience_and_stays_in_the_editor(): void
+    {
+        $this->on();
+        FakeGate::$audience = true;
+        $res = $this->answeredCreate(['title' => 'Four', 'content' => 'Held words.', 'draft' => '1']);
+        $this->assertStringStartsWith('/chapter/edit/gx/4', $res->headers['Location'] ?? '');
+        $this->assertSame([[(int) $this->row(4)['id'], true]], FakeGate::$held);
+    }
+
+    public function test_choosing_everyone_publishes_and_lets_the_gate_forget(): void
+    {
+        $this->on();
+        FakeGate::$audience = true;
+        $this->answeredCreate(['title' => 'Four', 'content' => 'Open words.', 'audience' => 'everyone']);
+        $row = $this->row(4);
+        $this->assertSame(0, (int) $row['is_draft']);
+        $this->assertSame([[(int) $row['id'], false]], FakeGate::$held);
+    }
+
+    public function test_a_chain_asks_each_gate_for_an_audience(): void
+    {
+        Gate::init(['chapter_gate' => [\App\Tests\Support\SilentGate::class, FakeGate::class]]);
+        FakeGate::$audience = true;
+        $this->assertStringContainsString('Club Members First', $this->client(1)->get('/chapter/new/gx', ['answered' => '1'])->body);
     }
 
     private function chapterCount(): int
@@ -454,6 +517,20 @@ final class ChapterGateTest extends TestCase
         $this->assertSame(1, $this->validated('chapters', $ids['chapter']));
     }
 
+    public function test_a_scheduled_release_the_installation_holds_is_not_reported_as_released(): void
+    {
+        $held = $this->chapterId(2);
+        $sent = $this->chapterId(3);
+        $this->db->query("UPDATE chapters SET validated = 0, publish_at = '2000-01-01T00:00:00Z', release_cleared = 1 WHERE id IN (?, ?)", [$held, $sent]);
+        // An installation's own database rule may put a released chapter back on hold.
+        $this->db->query("CREATE TRIGGER hold_one AFTER UPDATE OF validated ON chapters WHEN NEW.validated = 1 AND NEW.id = {$held}
+                          BEGIN UPDATE chapters SET validated = 0 WHERE id = NEW.id; END");
+        $released = (new AuthoringRepository($this->db))->releaseDue();
+        $this->assertCount(1, $released, 'only the live chapter is announced');
+        $this->assertSame(0, $this->validated('chapters', $held));
+        $this->assertSame(1, $this->validated('chapters', $sent));
+    }
+
     public function test_a_held_item_can_still_be_removed(): void
     {
         $ids = $this->queued();
@@ -479,6 +556,56 @@ final class ChapterGateTest extends TestCase
         $page = $this->client(1)->get('/queue', ['tab' => 'stories', 'item' => (string) $ids['story']])->body;
         $this->assertStringContainsString('[Picture: A red door]', $page);
         $this->assertStringNotContainsString('![', $page);
+    }
+
+    /** A gate that holds changes for review must know who made a cover or rating change. */
+    public function test_cover_and_rating_writes_tell_the_gate_who_made_them(): void
+    {
+        $this->on();
+        $this->db->query("UPDATE users SET role = 'admin', is_admin = 1 WHERE id = 1");
+        $rating = (int) $this->db->one('SELECT rating_id FROM stories WHERE id = ?', [$this->storyId])['rating_id'];
+        (new AuthoringRepository($this->db))->updateStory('gx', 1, 'Gated Fixture', 's.', '', $rating, [], false, false, 'en');
+        $this->assertSame([1], FakeGate::$writers, 'story settings');
+
+        @mkdir(sys_get_temp_dir() . '/kiption-gate-upl');
+        $file = tempnam(sys_get_temp_dir(), 'png') . '.png';
+        file_put_contents($file, (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
+        // The default mover refuses a file that did not arrive over HTTP.
+        $app = new App($this->config());
+        $app->container->instance(\Kip\Storage::class, new \Kip\Storage(sys_get_temp_dir() . '/kiption-gate-upl', 2097152, ['png'],
+            mover: fn(string $from, string $to): bool => copy($from, $to)));
+        $uploader = (new TestClient($app))->actingAs(1);
+        $res = $uploader->postWithFile('/story/cover/gx', [], 'cover',
+            ['name' => 'c.png', 'type' => 'image/png', 'tmp_name' => $file, 'error' => UPLOAD_ERR_OK, 'size' => filesize($file)]);
+        $this->assertSame(302, $res->status, $res->body);
+        $this->assertSame([1, 1], FakeGate::$writers, 'cover upload');
+
+        $other = (int) $this->db->one('SELECT id FROM ratings WHERE id <> ? LIMIT 1', [$rating])['id'];
+        $this->assertSame(302, $this->post('/ratings/delete/' . $rating, ['move_to' => (string) $other])->status);
+        $this->assertSame([1, 1, 1], FakeGate::$writers, 'rating removal moves stories');
+
+        $this->db->query("INSERT INTO takedown_requests (path, url, refs, complainant_name, email, signature, statement, status, created_at)
+            VALUES ('/uploads/0123456789abcdef.png', 'u', ?, 'n', 'e@example.test', 's', 't', 'suspended', '2026-01-01')",
+            [json_encode([['cover', $this->storyId]])]);
+        $this->db->query('UPDATE stories SET cover_path = NULL WHERE id = ?', [$this->storyId]);
+        $take = new \App\Features\Takedown\ImageTakedown($this->db, sys_get_temp_dir(), sys_get_temp_dir() . '/kiption-gate-quarantine');
+        $this->assertTrue($take->restore((int) $this->db->lastInsertId(), 1));
+        $this->assertSame([1, 1, 1, 1], FakeGate::$writers, 'takedown restore');
+    }
+
+    public function test_choosing_a_pen_name_is_written_as_the_writer(): void
+    {
+        $this->on();
+        $this->db->query("INSERT INTO pseuds (user_id, name, description, created_at) VALUES (1, 'Night Owl', '', '2026-01-01')");
+        $pseud = (int) $this->db->lastInsertId();
+        // Stands for an installation's rule that reads who is writing.
+        $this->db->query('CREATE TEMP TABLE writing (x)');
+        $this->db->query("CREATE TEMP TRIGGER writer_known BEFORE UPDATE ON stories WHEN NOT EXISTS (SELECT 1 FROM writing)
+                          BEGIN SELECT RAISE(ABORT, 'no writer'); END");
+        FakeGate::$around = fn (Database $db, bool $on) => $db->query($on ? 'INSERT INTO writing VALUES (1)' : 'DELETE FROM writing');
+        $rating = (int) $this->db->one('SELECT rating_id FROM stories WHERE id = ?', [$this->storyId])['rating_id'];
+        (new AuthoringRepository($this->db))->updateStory('gx', 1, 'Gated Fixture', 's.', '', $rating, [], false, false, 'en', postAs: $pseud);
+        $this->assertSame($pseud, (int) $this->db->one('SELECT pseud_id FROM stories WHERE id = ?', [$this->storyId])['pseud_id']);
     }
 
     public function test_delete_hooks_run_for_chapters_stories_and_accounts(): void

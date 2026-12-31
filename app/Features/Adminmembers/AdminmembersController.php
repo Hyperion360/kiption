@@ -40,7 +40,8 @@ final class AdminmembersController
         // accounts on the unfiltered roster (an operator must see every
         // account). Wildcards in the prefix are escaped (the SearchRepository idiom).
         $pattern = ($q === '' ? '' : str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q)) . '%';
-        $where = "(COALESCE(penname, '') LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\') AND " . self::FILTERS[$filter];
+        $where = "(COALESCE(penname, '') LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'
+                     OR EXISTS (SELECT 1 FROM pseuds p WHERE p.user_id = users.id AND p.name LIKE ? ESCAPE '\\')) AND " . self::FILTERS[$filter];
         // One statement: the counts row (k = 'c') comes first, then the page of
         // members (k = 'm'). The counts row reuses the member columns: id is the
         // total for this search and filter, then penname, email, role,
@@ -54,14 +55,15 @@ final class AdminmembersController
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['admin'] . ") AS is_locked,
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['locked'] . ") AS approved_at,
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['waiting'] . ") AS email_verified_at,
-                    (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['unverified'] . ") AS profile_slug, NULL AS stories, NULL AS open_reports, NULL AS last_signin
+                    (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['unverified'] . ") AS profile_slug, NULL AS stories, NULL AS open_reports, NULL AS last_signin, NULL AS pseuds
              UNION ALL
              SELECT * FROM (SELECT 'm', id, penname, email, role, is_locked, approved_at, email_verified_at, profile_slug,
                     (SELECT COUNT(*) FROM stories s WHERE s.author_id = users.id AND s.deleted_at IS NULL),
                     (SELECT COUNT(*) FROM reports r JOIN stories s ON s.id = r.story_id WHERE s.author_id = users.id AND r.resolved_at IS NULL),
-                    (SELECT MAX(a.created_at) FROM activity_log a WHERE a.actor_id = users.id AND a.action IN ('auth.signin', 'auth.link_used'))
+                    (SELECT MAX(a.created_at) FROM activity_log a WHERE a.actor_id = users.id AND a.action IN ('auth.signin', 'auth.link_used')),
+                    (SELECT GROUP_CONCAT(p.name, ', ') FROM pseuds p WHERE p.user_id = users.id)
              FROM users WHERE {$where} ORDER BY penname COLLATE NOCASE, id LIMIT ? OFFSET ?)",
-            [$pattern, $pattern, $pattern, $pattern, $perPage, $offset]);
+            [$pattern, $pattern, $pattern, $pattern, $pattern, $pattern, $perPage, $offset]);
         $counts = array_shift($all);
         $rows = $all;
         $total = (int) $counts['id'];
@@ -286,6 +288,8 @@ final class AdminmembersController
             // Pending tokens die with the account; the email-keyed ones need
             // the address from before the scrub.
             $this->db->query('DELETE FROM email_changes WHERE user_id = ?', [$uid]);
+            // no cascade reaches these: the row stays. Works fall back to whoever holds them now.
+            $this->db->query('DELETE FROM pseuds WHERE user_id = ?', [$uid]);
             $this->db->query('DELETE FROM login_links WHERE user_id = ?', [$uid]);
             $this->db->query('DELETE FROM password_resets WHERE email = ?', [(string) $target['email']]);
             $this->db->query('DELETE FROM email_verifications WHERE email = ?', [(string) $target['email']]);

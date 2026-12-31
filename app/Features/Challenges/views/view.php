@@ -31,7 +31,7 @@
       <li>
         <a href="/story/view/<?= $this->e($it['slug']) ?>"><?= $this->e($it['title']) ?></a>
         <span class="chapter-meta">
-          (<?= \App\Lang::t('challenges.chapters_count', ['n' => number_format((int) $it['chapter_count'])]) ?>
+          (<?= \App\Lang::t((int) $it['chapter_count'] === 1 ? 'challenges.chapters_count_one' : 'challenges.chapters_count', ['n' => number_format((int) $it['chapter_count'])]) ?>
           <?php if (!$it['comic']): ?>| <?= number_format((int) $it['word_count']) ?> <?= \App\Lang::t('story.words') ?><?php endif; ?>
 
           | <?= \App\Lang::t('story.updated', ['date' => $this->e(\App\Dates::format((string) $it['updated_at']))]) ?>)

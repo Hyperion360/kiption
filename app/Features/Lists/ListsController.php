@@ -24,7 +24,8 @@ final class ListsController
         $list = $this->lists->view($slug, $me);
         if ($list === null) return new Response(\App\Lang::t('error.not_found'), 404);
         $items = $list['items'];
-        unset($list['items']);
+        $series = $list['series'];
+        unset($list['items'], $list['series']);
         $isOwner = $me !== 0 && $me === $list['owner_id'];
         // Private lists are owner-only surfaces: noindex, nothing worth caching
         // or indexing; public ones are canonical, indexable pages.
@@ -38,7 +39,7 @@ final class ListsController
             'theme' => \App\Theme::current($this->request),
             'request' => $this->request,
             'navFile' => (string) $this->app->config('nav_file', ''),
-            'list' => $list, 'items' => $items,
+            'list' => $list, 'items' => $items, 'series' => $series,
             'isOwner' => $isOwner, 'me' => $me,
             'csrf' => $me !== 0 ? $this->session->csrfToken() : '',
             'loggedIn' => $me !== 0,
@@ -124,7 +125,7 @@ final class ListsController
     {
         if (($r = \App\Features::guard('lists')) !== null) return $r;
         $me = (int) $this->session->get('user_id');
-        $note = substr(trim($this->request->postStr('note')), 0, 500);
+        $note = mb_substr(trim($this->request->postStr('note')), 0, 500);
         try {
             $this->lists->addItem($slug, trim($this->request->postStr('story_slug')), $note, $me);
         } catch (\RuntimeException $e) {
@@ -135,6 +136,38 @@ final class ListsController
         }
         \App\ActivityLog::by($this->db, $this->session, 'lists.add', $slug . ' + ' . trim($this->request->postStr('story_slug')));
         $this->staticCache()->purgeList($slug); // every list write path (finding 4)
+        return Response::redirect('/lists/edit/' . $slug);
+    }
+
+    #[AuthAttr] #[Post]
+    public function series(string $slug): Response|string
+    {
+        if (($r = \App\Features::guard('lists')) !== null) return $r;
+        $me = (int) $this->session->get('user_id');
+        $seriesSlug = trim($this->request->postStr('series_slug'));
+        $note = mb_substr(trim($this->request->postStr('note')), 0, 500);
+        try {
+            $this->lists->addSeries($slug, $seriesSlug, $note, $me);
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() === 'not found') return new Response(\App\Lang::t('error.not_found'), 404);
+            try { $row = $this->lists->own($slug, $me); }
+            catch (\RuntimeException) { return new Response(\App\Lang::t('error.not_found'), 404); }
+            return new Response($this->form($row, $this->itemError($e->getMessage())), 422);
+        }
+        \App\ActivityLog::by($this->db, $this->session, 'lists.add', $slug . ' + ' . $seriesSlug);
+        $this->staticCache()->purgeList($slug);
+        return Response::redirect('/lists/edit/' . $slug);
+    }
+
+    #[AuthAttr] #[Post]
+    public function unseries(string $slug, string $seriesSlug): Response
+    {
+        if (($r = \App\Features::guard('lists')) !== null) return $r;
+        if (!$this->lists->removeSeries($slug, $seriesSlug, (int) $this->session->get('user_id'))) {
+            return new Response(\App\Lang::t('error.not_found'), 404);
+        }
+        \App\ActivityLog::by($this->db, $this->session, 'lists.remove', $slug . ' - ' . $seriesSlug);
+        $this->staticCache()->purgeList($slug);
         return Response::redirect('/lists/edit/' . $slug);
     }
 
@@ -168,6 +201,7 @@ final class ListsController
         return match ($code) {
             'unvalidated' => \App\Lang::t('lists.err_unvalidated'),
             'duplicate' => \App\Lang::t('lists.err_duplicate'),
+            'unknown series' => \App\Lang::t('lists.err_unknown_series'),
             default => \App\Lang::t('lists.err_unknown_story'),
         };
     }

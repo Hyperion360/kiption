@@ -260,3 +260,25 @@ test('formatted mode measures the editing surface, never the hidden field', () =
   f.event('input', f.box, { inputType: 'insertText' }); f.flush(); assert.equal(f.scrolls.length, 1);
   f.doc.getSelection = () => null; f.event('input', surface, { inputType: 'insertText' }); f.flush(); assert.equal(f.scrolls.length, 1); f.api.destroy();
 });
+
+test('a chosen gate audience offers its own button, with no schedule in the way', () => {
+  const radio = Object.assign(new EventTarget(), { checked: false, dataset: { button: 'Choose Readers' } });
+  const go = { disabled: false, textContent: '', addEventListener() {} };
+  const later = Object.assign(new EventTarget(), { setAttribute() {} });
+  const found = { 'input[name="audience"][value="gate"]': radio, '[data-ed-go]': go, '#ed-when-later': later };
+  const form = Object.assign(new EventTarget(), {
+    dataset: { writerLabels: '{}', edState: 'draft', edLabels: JSON.stringify({ publishNow: 'Publish Now', themeNames: { auto: 'Auto' } }) },
+    elements: { namedItem: n => n === 'content' ? Object.assign(new EventTarget(), { value: 'A line' }) : null },
+    querySelector: sel => found[sel] || null,
+    querySelectorAll: sel => sel === 'input[name="audience"]' ? [radio] : [],
+  });
+  const env = Object.assign(new EventTarget(), { setTimeout, clearTimeout });
+  comfort.init({ defaultView: env, documentElement: new Node(), body: new Node(), querySelectorAll: () => [form], querySelector: () => null, getElementById: () => null, addEventListener() {} });
+  assert.ok(form.kipEditor, 'the editor wired up');
+  later.dispatchEvent(new Event('click')); // scheduled, with no date chosen
+  assert.deepEqual([go.disabled, go.textContent], [true, 'Publish Now']);
+  radio.checked = true; radio.dispatchEvent(new Event('change'));
+  assert.deepEqual([go.disabled, go.textContent], [false, 'Choose Readers']);
+  radio.checked = false; radio.dispatchEvent(new Event('change'));
+  assert.deepEqual([go.disabled, go.textContent], [true, 'Publish Now']);
+});

@@ -50,6 +50,32 @@ final class QueueController
         ]);
     }
 
+    /** A waiting story read in full. The public page stays closed until approval. */
+    #[AuthAttr]
+    public function preview(string $id): Response|string
+    {
+        if (!$this->moderator()) return new Response(\App\Lang::t('error.forbidden'), 403);
+        $rows = $this->db->all(
+            'SELECT s.title, s.summary, s.notes, ' . \App\Pseud::byline('au', 's.pseud_id') . ' AS penname, ch.position, ch.title AS ch_title, ch.notes_before, ch.content, ch.notes_after
+             FROM stories s JOIN users au ON au.id = s.author_id
+             LEFT JOIN chapters ch ON ch.story_id = s.id AND ch.is_draft = 0
+             WHERE s.id = ? AND s.validated = 0 AND s.is_draft = 0 AND s.deleted_at IS NULL
+             ORDER BY ch.position', [(int) $id]);
+        if ($rows === []) return new Response(\App\Lang::t('error.not_found'), 404);
+        return $this->view->render('queue/preview', [
+            'title' => $rows[0]['title'],
+            'head' => $this->head()->withTitle((string) $rows[0]['title'])->withNoindex(),
+            'theme' => \App\Theme::current($this->request),
+            'request' => $this->request,
+            'navFile' => (string) $this->app->config('nav_file', ''),
+            'path' => $this->request->path,
+            'rows' => $rows,
+            'csrf' => $this->session->csrfToken(),
+            'loggedIn' => true,
+            'staff' => true,
+        ]);
+    }
+
     #[AuthAttr] #[Post]
     public function story(string $id, string $op): Response
     {

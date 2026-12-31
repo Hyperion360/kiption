@@ -141,7 +141,7 @@ final class ImageTakedown
                 $sql = ['avatar' => 'UPDATE users SET avatar_path = ? WHERE id = ? AND avatar_path IS NULL',
                     'cover' => 'UPDATE stories SET cover_path = ? WHERE id = ? AND cover_path IS NULL',
                     'series_cover' => 'UPDATE series SET cover_path = ? WHERE id = ? AND cover_path IS NULL'][$kind] ?? null;
-                if ($sql !== null) $this->db->query($sql, [$r['path'], (int) $refId]);
+                if ($sql !== null) \App\Extension\Gate::writeAs($this->db, $by, fn () => $this->db->query($sql, [$r['path'], (int) $refId]));
             }
             if (is_file($from)) {
                 if (is_file($to) || !@rename($from, $to)) throw new \RuntimeException('The image file could not be put back.');

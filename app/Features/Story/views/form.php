@@ -17,6 +17,13 @@
     <?php endif; ?>
     <label><?= \App\Lang::t('common.title') ?> <input name="title" required maxlength="200" value="<?= $this->e($values['title'] ?? '') ?>"></label>
     <label><?= \App\Lang::t('common.summary') ?> <textarea name="summary" maxlength="1000" rows="3"><?= "\n" . $this->e($values['summary'] ?? '') ?></textarea></label>
+    <?php if (($pseuds ?? []) !== []): ?>
+    <label><?= \App\Lang::t('story.post_as') ?>
+      <select name="post_as">
+<?= $this->render('story/_post_as_options', ['pseuds' => $pseuds, 'selected' => $postAs ?? 0]) ?>
+      </select>
+    </label>
+    <?php endif; ?>
     <?php $chosenLanguage = (string) ($values['language'] ?? ($story === null ? \App\Languages::DEFAULT : '')); ?>
     <label><?= \App\Lang::t('common.language') ?>
       <select name="language">

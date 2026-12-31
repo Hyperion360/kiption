@@ -7,7 +7,7 @@ final class OtwSource
 {
     private const TABLES = [
         'users' => 'id, email, login, confirmed_at, encrypted_password, password_salt, suspended, banned, suspended_until, created_at, reset_password_token, current_sign_in_ip',
-        'pseuds' => 'id, user_id, name, is_default, icon_file_name',
+        'pseuds' => 'id, user_id, name, is_default, description, icon_file_name',
         'profiles' => 'id, user_id, about_me',
         'languages' => 'id, short',
         'works' => 'id, title, summary, notes, endnotes, language_id, created_at, revised_at, posted, hidden_by_admin, restricted, complete, in_anon_collection, in_unrevealed_collection, spam, ip_address',

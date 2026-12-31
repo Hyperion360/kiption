@@ -18,14 +18,15 @@ final class Digest
         $members = $this->db->all(
             "SELECT DISTINCT u.id, u.email, p.digest_sent_at
              FROM users u
-             JOIN user_prefs p ON p.user_id = u.id
+             LEFT JOIN user_prefs p ON p.user_id = u.id
              WHERE u.email_verified_at IS NOT NULL AND u.approved_at IS NOT NULL
                AND (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.notify_mode = 'digest')
+                    OR EXISTS (SELECT 1 FROM subscriptions sb WHERE sb.user_id = u.id AND sb.notify_mode = 'digest')
                     OR p.notify_favorite_digest = 1)");
         // One template fetch per digest run, not per member (mail sends are not
         // page surfaces; the per-member values interpolate at send time).
         [$subject, $body] = Templates::get($this->db, 'digest', 'Your archive digest',
-            "Since {since}:\n\n{lines}\n--\nYou receive this because at least one follow is in digest mode.");
+            "Since {since}:\n\n{lines}\n--\nYou receive this because at least one follow or subscription is in digest mode.");
         $mailed = 0;
         foreach ($members as $m) {
             $since = $m['digest_sent_at'] ?? '1970-01-01T00:00:00Z';
@@ -38,6 +39,7 @@ final class Digest
             foreach ($rows as $r) {
                 $lines .= '- ' . match ($r['kind']) {
                     'update' => 'New chapter in ' . $r['story_title'],
+                    'series_work' => 'New work in a series: ' . $r['story_title'],
                     'kudos' => 'Kudos on ' . $r['story_title'],
                     'favorite' => 'A new favorite: ' . $r['story_title'],
                     'review' => 'A review on ' . $r['story_title'],
@@ -65,7 +67,9 @@ final class Digest
                 // next run's string comparison against notifications.created_at is exact:
                 // a PHP date('c') marker sorts around the '.mmmZ' suffix and re-mails rows
                 // batched in the same second.
-                $this->db->query("UPDATE user_prefs SET digest_sent_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ?", [$m['id']]);
+                // upsert: a member can follow in digest mode and never have saved a preference
+                $this->db->query("INSERT INTO user_prefs (user_id, digest_sent_at) VALUES (?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                    ON CONFLICT (user_id) DO UPDATE SET digest_sent_at = excluded.digest_sent_at", [$m['id']]);
                 $mailed++;
             } catch (\Throwable $e) {
                 error_log("digest mail failed for user {$m['id']}: {$e->getMessage()}");

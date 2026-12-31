@@ -46,7 +46,8 @@ final class Builder
         foreach ($db->all('SELECT slug FROM categories') as $c) {
             $urls[] = '/browse/category/' . $c['slug'];
         }
-        foreach ($db->all('SELECT slug FROM stories WHERE validated = 1 AND deleted_at IS NULL AND is_restricted = 0') as $s) {
+        foreach ($db->all("SELECT s.slug FROM stories s WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0
+            AND NOT EXISTS (SELECT 1 FROM moved_addresses m WHERE m.kind = 'story' AND m.source = s.slug)") as $s) {
             $urls[] = '/story/view/' . $s['slug'];
             $n = (int) $db->one('SELECT COUNT(*) c FROM chapters WHERE story_id = (SELECT id FROM stories WHERE slug = ?) AND validated = 1', [$s['slug']])['c'];
             for ($i = 1; $i <= $n; $i++) {
@@ -92,7 +93,8 @@ final class Builder
         }
         // Profiles: every approvable member's view page, which carries their
         // stories and favorites (the unpaged listing URLs are 301s now).
-        foreach ($db->all("SELECT profile_slug FROM users WHERE penname IS NOT NULL AND is_locked = 0 AND approved_at IS NOT NULL AND email_verified_at IS NOT NULL") as $u) {
+        foreach ($db->all("SELECT u.profile_slug FROM users u WHERE u.penname IS NOT NULL AND u.is_locked = 0 AND u.approved_at IS NOT NULL AND u.email_verified_at IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM moved_addresses m WHERE m.kind = 'author' AND m.source = u.profile_slug)") as $u) {
             $urls[] = '/user/view/' . $u['profile_slug'];
         }
         // Directory: the index plus one letter page per distinct first character

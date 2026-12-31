@@ -74,7 +74,7 @@ final class Sitemap
         // per chapter row.
         $storyUrls = [];
         $lastSlug = null;
-        foreach ($db->all('SELECT s.slug, s.updated_at, c.position FROM stories s LEFT JOIN chapters c ON c.story_id = s.id AND c.validated = 1 AND c.access_hash IS NULL WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0 AND s.canonical_url IS NULL AND s.access_hash IS NULL ORDER BY s.id, c.position') as $r) {
+        foreach ($db->all('SELECT s.slug, s.updated_at, c.position FROM stories s LEFT JOIN chapters c ON c.story_id = s.id AND c.validated = 1 AND c.access_hash IS NULL WHERE s.validated = 1 AND s.deleted_at IS NULL AND s.is_restricted = 0 AND s.canonical_url IS NULL AND s.access_hash IS NULL AND NOT EXISTS (SELECT 1 FROM moved_addresses m WHERE m.kind = \'story\' AND m.source = s.slug) ORDER BY s.id, c.position') as $r) {
             $slug = rawurlencode((string) $r['slug']);
             if ($r['slug'] !== $lastSlug) {
                 $storyUrls[] = [$baseUrl . '/story/view/' . $slug, $r['updated_at']];
@@ -92,7 +92,7 @@ final class Sitemap
         // is a profile without about text (it serves noindex, follow).
         if (\App\Settings::on('profiles_public')) $segments[] = ['sitemap-authors.xml', array_map(static fn(array $u): array
             => [$baseUrl . '/user/view/' . rawurlencode((string) $u['profile_slug']), $u['created_at']],
-            $db->all('SELECT profile_slug, created_at FROM users WHERE penname IS NOT NULL AND is_locked = 0 AND approved_at IS NOT NULL AND email_verified_at IS NOT NULL AND TRIM(COALESCE(bio, \'\'), \' \' || char(9, 10, 13)) <> \'\''))];
+            $db->all('SELECT u.profile_slug, u.created_at FROM users u WHERE u.penname IS NOT NULL AND u.is_locked = 0 AND u.approved_at IS NOT NULL AND u.email_verified_at IS NOT NULL AND TRIM(COALESCE(u.bio, \'\'), \' \' || char(9, 10, 13)) <> \'\' AND NOT EXISTS (SELECT 1 FROM moved_addresses m WHERE m.kind = \'author\' AND m.source = u.profile_slug)'))];
         // Categories carry no timestamp columns: loc only.
         $segments[] = ['sitemap-categories.xml', array_map(static fn(array $c): array
             => [$baseUrl . '/browse/category/' . rawurlencode((string) $c['slug']), null],

@@ -6,7 +6,7 @@ return new class extends Kip\Migrations\Migration {
         $db->query('CREATE UNIQUE INDEX idx_users_profile_slug ON users (profile_slug)');
         $repo = new \App\Repositories\UserRepository($db);
         foreach ($db->all('SELECT id FROM users WHERE penname IS NOT NULL AND profile_slug IS NULL') as $u) {
-            $repo->backfillProfileSlug((int) $u['id']);
+            $repo->backfillProfileSlug((int) $u['id'], false); // no moves table yet
         }
         $db->query('CREATE TABLE contact_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

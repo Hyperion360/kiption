@@ -754,7 +754,7 @@ final class StoryController
             if (!\App\SaveKeys::valid($key)) return $this->json(['error' => \App\Lang::t('chapter.err_save_key')], 422);
             $hash = hash('sha256', json_encode(['story-create', $title, $summary, $notes, $ratingId, $categoryIds, $completed, $restricted, $language,
                 $roundRobin, $isOriginal, $giftTo, $tagIds, hash('sha256', $accessPassword), $accessClear, $characterIds, $suggest, $withdraw,
-                $chapterTitle, $content, $before, $after, $rawPublishAt, $draft, \App\Comic::posted($this->request->post)], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+                $chapterTitle, $content, $before, $after, $rawPublishAt, $draft, \App\StoryInput::postAs($this->request->post), \App\Comic::posted($this->request->post)], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
             if (($seen = $keys->lookup($key, $hash)) !== null) {
                 return isset($seen['redirect']) ? $this->json(['redirect' => $seen['redirect']]) : $this->json(['error' => \App\Lang::t('chapter.err_save_key_reused')], 409);
             }
@@ -792,6 +792,7 @@ final class StoryController
                 'restricted' => $restricted, 'language' => $language, 'round_robin' => $roundRobin, 'gift_to' => $giftTo, 'is_original' => $isOriginal,
                 'tag_ids' => $tagIds, 'access_hash' => $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT),
                 'character_ids' => $characterIds, 'completed' => $completed, 'suggest' => $suggest, 'withdraw' => $withdraw,
+                'post_as' => \App\StoryInput::postAs($this->request->post),
             ], $auto, ['title' => $chapterTitle, 'content' => $content, 'before' => $before, 'after' => $after, 'publish_at' => $publishAt, 'draft' => $draft], $hook);
         } catch (\PDOException $e) {
             if ($key !== null && ($seen = $keys->lookup($key, $hash)) !== null && isset($seen['redirect'])) return $this->json(['redirect' => $seen['redirect']]);
@@ -829,7 +830,7 @@ final class StoryController
         try {
             [$id, $slug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut] = $this->authoring()->createStory(
                 $this->uid(), $title, $summary, $notes, $ratingId, $categoryIds, $this->autoValidates(), $restricted, $language, $roundRobin, $giftTo, $isOriginal, $tagIds,
-                $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT), $characterIds, $completed, $suggest, $withdraw);
+                $accessPassword === '' ? null : password_hash($accessPassword, PASSWORD_DEFAULT), $characterIds, $completed, $suggest, $withdraw, \App\StoryInput::postAs($this->request->post));
             if ($view !== null) \App\Comic::save($this->db, $slug, $view);
             $this->db->commit();
         } catch (\Throwable $e) {
@@ -886,7 +887,7 @@ final class StoryController
             [$newSlug, $cats, $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut] = \App\Comic::savingView($this->db, $slug, \App\Comic::posted($this->request->post),
                 fn(): array => $this->authoring()->updateStory(
                     $slug, $this->uid(), $title, $summary, $notes, $ratingId, $categoryIds, $completed, $restricted, $language,
-                    $roundRobin, $giftTo, $canonicalUrl, $crosspostUrl, $isOriginal, $tagIds, $accessPassword, $accessClear, $characterIds, $suggest, $withdraw));
+                    $roundRobin, $giftTo, $canonicalUrl, $crosspostUrl, $isOriginal, $tagIds, $accessPassword, $accessClear, $characterIds, $suggest, $withdraw, \App\StoryInput::postAs($this->request->post)));
         } catch (\RuntimeException) {
             return new Response(\App\Lang::t('error.not_found'), 404);
         }
@@ -988,7 +989,7 @@ final class StoryController
         }
         if ($path === null) return new Response(\App\Lang::t('images.storage_full'), 422);
         $old = (string) ($this->db->one('SELECT cover_path FROM stories WHERE id = ?', [$story['id']])['cover_path'] ?? '');
-        $this->db->query('UPDATE stories SET cover_path = ? WHERE id = ?', [$path, $story['id']]);
+        \App\Extension\Gate::writeAs($this->db, (int) $this->uid(), fn () => $this->db->query('UPDATE stories SET cover_path = ? WHERE id = ?', [$path, $story['id']]));
         \App\ActivityLog::by($this->db, $this->session, 'story.cover', $slug);
         [$seriesSlugs, $authorSlug] = $this->authoring()->purgeData((int) $story['id'], (int) $story['author_id']);
         $this->staticCache()->purgeStory($slug, $this->authoring()->categorySlugs((int) $story['id']), $seriesSlugs, $authorSlug);

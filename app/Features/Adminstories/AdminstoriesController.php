@@ -40,7 +40,7 @@ final class AdminstoriesController
         if ($target === null) return new Response(\App\Lang::t('error.not_found'), 404);
         [$storyId, $oldId, $newId] = [(int) $story['id'], (int) $story['author_id'], (int) $target['id']];
         if ($newId === $oldId) return Response::redirect('/story/view/' . $slug); // no-op: nothing to move or purge
-        $this->db->query('UPDATE stories SET author_id = ? WHERE id = ?', [$newId, $storyId]);
+        $this->db->query('UPDATE stories SET author_id = ?, pseud_id = NULL WHERE id = ?', [$newId, $storyId]);
         // Finding 14: the coauthor rows of BOTH authors pointing at this story
         // go. A target who was already a coauthor would otherwise end up author
         // AND coauthor; the old author's stale row must not survive either.

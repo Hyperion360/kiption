@@ -12,18 +12,25 @@ final class Gate
 {
     private static ?ChapterGate $gate = null;
 
-    /** Fail closed: a named class that cannot load must stop the boot, never
-     *  quietly serve gated chapters as ordinary ones. */
+    /** config['chapter_gate'] is one class name, or a list of them composed in
+     *  order (GateChain). Fail closed: a named class that cannot load must stop
+     *  the boot, never quietly serve gated chapters as ordinary ones. */
     public static function init(array $config): void
     {
         self::$gate = null;
-        $class = $config['chapter_gate'] ?? null;
-        if ($class === null || $class === '') return;
-        if (!is_string($class) || !class_exists($class) || !is_subclass_of($class, ChapterGate::class)) {
-            throw new \RuntimeException('chapter_gate: ' . (is_string($class) ? $class : get_debug_type($class))
-                . ' cannot be loaded as ' . ChapterGate::class);
+        $named = $config['chapter_gate'] ?? null;
+        if ($named === null || $named === '' || $named === []) return;
+        if (is_array($named) && !array_is_list($named)) {
+            throw new \RuntimeException('chapter_gate: give one class name or a plain list of class names');
         }
-        self::$gate = new $class($config);
+        $gates = array_map(static function (mixed $class) use ($config): ChapterGate {
+            if (!is_string($class) || !class_exists($class) || !is_subclass_of($class, ChapterGate::class)) {
+                throw new \RuntimeException('chapter_gate: ' . (is_string($class) ? $class : get_debug_type($class))
+                    . ' cannot be loaded as ' . ChapterGate::class);
+            }
+            return new $class($config);
+        }, is_array($named) ? $named : [$named]);
+        self::$gate = count($gates) === 1 ? $gates[0] : new GateChain($gates);
     }
 
     public static function current(): ?ChapterGate
@@ -76,6 +83,18 @@ final class Gate
     public static function approval(string $kind, int $id, mixed $value): ?string
     {
         return $value === null ? null : self::redirect('approve_' . $kind, ['id' => $id, 'value' => (string) $value]);
+    }
+
+    /** A cover or rating write made by user $actor; see ChapterGate. */
+    public static function writeAs(Database $db, int $actor, \Closure $write): mixed
+    {
+        return self::$gate !== null && method_exists(self::$gate, 'writeAs') ? self::$gate->writeAs($db, $actor, $write) : $write();
+    }
+
+    /** The audience the gate offers for this new or draft chapter, or null; see ChapterGate. */
+    public static function audience(array $context): ?array
+    {
+        return self::$gate !== null && method_exists(self::$gate, 'audience') ? self::$gate->audience($context) : null;
     }
 
     public static function beforeDelete(Database $db, string $kind, int $id): void

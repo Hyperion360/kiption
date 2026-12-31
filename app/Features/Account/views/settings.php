@@ -25,6 +25,33 @@
     <button type="submit" class="btn-secondary"><?= \App\Lang::t('account.penname_save') ?></button>
   </form>
 
+  <h3 class="section-label" id="pseuds"><?= \App\Lang::t('account.pseuds_heading') ?></h3>
+  <p class="hint"><?= \App\Lang::t('account.pseuds_help') ?></p>
+  <?php $pf = $pseudForm ?? null; foreach ($pseuds ?? [] as $p): $bad = $pf !== null && $pf['id'] === $p['id']; ?>
+  <details class="pen-name"<?= $bad ? ' open' : '' ?>>
+    <summary><?= $this->e($p['name']) ?></summary>
+    <form method="post" action="/account/pseudsave/<?= $p['id'] ?>">
+      <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+      <label><?= \App\Lang::t('account.pseud_name') ?> <input name="name" required maxlength="40" value="<?= $this->e($bad ? $pf['name'] : $p['name']) ?>"></label>
+      <label><?= \App\Lang::t('account.pseud_description') ?> <textarea name="description" maxlength="500" rows="2"><?= "\n" . $this->e($bad ? $pf['description'] : $p['description']) ?></textarea></label>
+      <?php if ($bad): ?><p class="field-error" role="alert"><?= $this->e($pf['error']) ?></p><?php endif; ?>
+      <button type="submit" class="btn-secondary"><?= \App\Lang::t('account.pseud_save') ?></button>
+    </form>
+    <form method="post" action="/account/pseuddelete/<?= $p['id'] ?>">
+      <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+      <p class="hint"><?= \App\Lang::t('account.pseud_delete_help') ?></p>
+      <button type="submit" class="btn-secondary"><?= \App\Lang::t('account.pseud_delete') ?></button>
+    </form>
+  </details>
+  <?php endforeach; $bad = $pf !== null && $pf['id'] === 0; ?>
+  <form method="post" action="/account/pseud">
+    <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+    <label><?= \App\Lang::t('account.pseud_new_name') ?> <input name="name" required maxlength="40" value="<?= $this->e($bad ? $pf['name'] : '') ?>"></label>
+    <label><?= \App\Lang::t('account.pseud_description') ?> <textarea name="description" maxlength="500" rows="2"><?= "\n" . $this->e($bad ? $pf['description'] : '') ?></textarea></label>
+    <?php if ($bad): ?><p class="field-error" role="alert"><?= $this->e($pf['error']) ?></p><?php endif; ?>
+    <button type="submit" class="btn-secondary"><?= \App\Lang::t('account.pseud_add') ?></button>
+  </form>
+
   <?php if (!empty($me['d'])): ?>
     <img class="avatar" src="<?= $this->e($me['d']) ?>" alt="<?= $this->e(\App\Lang::t('account.avatar_alt')) ?>" width="80" height="80">
   <?php endif; ?>

@@ -161,6 +161,14 @@ final class EditorContractTest extends TestCase
         $this->assertStringNotContainsString('<style', $html, 'no inline styles');
     }
 
+    public function test_the_manuscript_panel_goes_by_one_name(): void
+    {
+        $html = $this->client()->get('/chapter/new/the-rabbit-hole')->body;
+        $this->assertStringContainsString('<span class="ed-tool-label">Manuscript</span>', $html);
+        $this->assertStringContainsString('aria-label="Manuscript"', $html);
+        $this->assertStringNotContainsString('Manuscript Settings', $html);
+    }
+
     public function test_the_editor_language_keys_exist(): void
     {
         $lang = require dirname(__DIR__, 1) . '/app/lang/en.php';

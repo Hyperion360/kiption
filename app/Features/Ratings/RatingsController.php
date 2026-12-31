@@ -91,7 +91,8 @@ final class RatingsController extends AdminScreen
             return new Response($this->confirm($row, $stories, Lang::t('ratings.err_in_use', ['n' => $stories])), 422);
         }
         $this->atomically(function () use ($row, $target): void {
-            if ($target !== null) $this->db->query('UPDATE stories SET rating_id = ? WHERE rating_id = ?', [(int) $target['id'], (int) $row['id']]);
+            if ($target !== null) \App\Extension\Gate::writeAs($this->db, (int) $this->session->get('user_id'),
+                fn () => $this->db->query('UPDATE stories SET rating_id = ? WHERE rating_id = ?', [(int) $target['id'], (int) $row['id']]));
             $this->db->query('DELETE FROM ratings WHERE id = ?', [(int) $row['id']]);
         });
         \App\ActivityLog::by($this->db, $this->session, 'ratings.delete', (string) $row['label']);

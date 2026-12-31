@@ -178,7 +178,7 @@ $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
 // Feature flags: resolve once per request, AFTER the static-cache HIT and legacy
 // 301 exits above (a cached serve or a maintenance 503 never opens the flags DB)
 // and BEFORE the app boots, so every controller and view shares one resolution.
-\App\Features::init(new \Kip\Database($config['db']['dsn']), $config['features'] ?? []);
+\App\Features::init(new \Kip\Database($config['db']['dsn']), $config['features'] ?? [], \App\Moves::keys($request->path));
 // The settings seam: operator settings ride the SAME resolution (one statement,
 // no new round trip) and overlay config in place, so every $app->config(...) read
 // point picks up DB values with zero downstream edits. Guarded: an unmigrated
@@ -219,6 +219,13 @@ if (isset($request->cookies[session_name()])) {
 // The owner's maintenance switch: visitors get the 503, admins browse (never cached or stored).
 if (($closed = \App\Maintenance::gate($config, $request, $session)) !== null) {
     $closed->withHeader('Cache-Control', 'private, no-store')->send();
+    exit;
+}
+// Stories and authors that moved to another site: redirect reads, refuse writes.
+// The lookup rode the boot statement above, so it costs no query of its own.
+if (($moved = \App\Moves::response($request, \App\Features::move())) !== null) {
+    $moved->send();
+    ob_end_flush();
     exit;
 }
 $app = new Kip\App($config, $session);

@@ -133,7 +133,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
 <?php if (!$newStory): ?>
         <button type="button" class="ed-tool js-only" data-ed-panel="contents" aria-pressed="false" aria-controls="ed-contents" aria-label="<?= $this->e($t('ed.contents')) ?>"><span class="ed-icon ed-icon-lines" aria-hidden="true"><i></i><i></i><i></i></span><span class="ed-tool-label"><?= $this->e($t('ed.contents')) ?></span></button>
 <?php endif; ?>
-        <button type="button" class="ed-tool js-only" data-ed-panel="manuscript" aria-pressed="false" aria-controls="ed-manuscript" aria-label="<?= $this->e($t('ed.manuscript_settings')) ?>"><span class="ed-icon ed-icon-aa" aria-hidden="true">A<small>a</small></span><span class="ed-tool-label"><?= $this->e($t('ed.manuscript')) ?></span></button>
+        <button type="button" class="ed-tool js-only" data-ed-panel="manuscript" aria-pressed="false" aria-controls="ed-manuscript" aria-label="<?= $this->e($t('ed.manuscript')) ?>"><span class="ed-icon ed-icon-aa" aria-hidden="true">A<small>a</small></span><span class="ed-tool-label"><?= $this->e($t('ed.manuscript')) ?></span></button>
         <button type="button" class="ed-tool js-only" data-ed-theme-toggle aria-label="<?= $this->e($t('nav.theme_toggle')) ?>"><span class="ed-icon ed-icon-theme" aria-hidden="true"></span><span class="ed-tool-label" data-ed-theme-label><?= $this->e($t('theme.paper')) ?></span></button>
         <div class="ed-more js-only">
           <button type="button" class="ed-tool ed-tool-dots" data-ed-more aria-haspopup="menu" aria-expanded="false" aria-controls="ed-menu" aria-label="<?= $this->e($t('ed.more')) ?>"><i></i><i></i><i></i></button>
@@ -313,7 +313,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
       </div>
     </div>
 
-    <aside class="ed-panel ed-manuscript js-only" id="ed-manuscript" aria-label="<?= $this->e($t('ed.manuscript_settings')) ?>" hidden>
+    <aside class="ed-panel ed-manuscript js-only" id="ed-manuscript" aria-label="<?= $this->e($t('ed.manuscript')) ?>" hidden>
       <div class="ed-panel-head"><h2><?= $this->e($t('ed.manuscript')) ?></h2><button type="button" class="ed-link-btn" data-ed-panel-close="manuscript"><?= $this->e($t('ed.close')) ?></button></div>
       <div class="ed-field"><span class="ed-cap"><?= $this->e($t('ed.theme')) ?></span>
         <div class="ed-swatches" role="radiogroup" aria-label="<?= $this->e($t('ed.theme')) ?>"><?= $swatch('paper') . $swatch('sepia') . $swatch('night') . $swatch('auto') ?></div>
@@ -397,6 +397,12 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
             <p class="ed-row-error" role="alert" id="ed-err-story" data-ed-error="story"<?= $openRow === 'story' ? '' : ' hidden' ?>><?= $this->e($t('ed.need_story')) ?></p>
             <label class="ed-flabel" for="ed-f-summary"><?= $this->e($t('common.summary')) ?></label>
             <textarea class="ed-input ed-area" id="ed-f-summary" name="summary" maxlength="1000" rows="3"><?= "\n" . $this->e($values['summary'] ?? '') ?></textarea>
+<?php if (($pseuds ?? []) !== []): ?>
+            <label class="ed-flabel" for="ed-f-post-as"><?= $this->e($t('story.post_as')) ?></label>
+            <span class="ed-select"><select class="ed-input" id="ed-f-post-as" name="post_as">
+<?= $this->render('story/_post_as_options', ['pseuds' => $pseuds, 'selected' => $postAs ?? 0]) ?>
+            </select></span>
+<?php endif; ?>
           </div>
         </div>
         <div class="ed-prow" data-ed-row="rating">
@@ -456,6 +462,13 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
             <p class="ed-hint nojs-only" data-utc-note><?= $this->e($t('chapter.publish_hint')) ?> <?= $this->e($t('chapter.utc_note')) ?></p>
           </div>
         </div>
+<?php if (($audience ?? null) !== null): ?>
+        <fieldset class="ed-radios ed-choices ed-audience" data-ed-audience>
+          <legend class="ed-group-label"><?= $this->e($t('ed.row_who')) ?></legend>
+          <label class="ed-radio ed-choice"><input type="radio" name="audience" value="gate"<?= $audience['everyone'] ? '' : ' checked' ?> data-button="<?= $this->e($audience['button']) ?>"><span class="ed-radio-dot" aria-hidden="true"></span><span class="ed-radio-text"><span class="ed-radio-label"><?= $this->e($audience['label']) ?></span><span class="ed-radio-hint"><?= $this->e($audience['hint']) ?></span></span></label>
+          <label class="ed-radio ed-choice"><input type="radio" name="audience" value="everyone"<?= $audience['everyone'] ? ' checked' : '' ?>><span class="ed-radio-dot" aria-hidden="true"></span><span class="ed-radio-text"><span class="ed-radio-label"><?= $this->e($t('ed.who_everyone')) ?></span><span class="ed-radio-hint"><?= $this->e($t('ed.who_everyone_hint')) ?></span></span></label>
+        </fieldset>
+<?php endif; ?>
 <?php if (!$storyMode): ?>
         <div class="ed-prow" data-ed-row="who">
           <button type="button" class="ed-prow-head js-only" aria-expanded="false" aria-controls="ed-who"><span class="ed-prow-name"><?= $this->e($t('ed.row_who')) ?></span><span class="ed-prow-value" data-ed-who-value></span><span class="ed-chev" aria-hidden="true"></span></button>
@@ -497,7 +510,7 @@ $seg = static function (string $key, string $title, string $note, array $opts): 
       </div>
       <div class="ed-pub-foot">
         <div class="ed-pub-buttons">
-          <button type="submit" class="ed-btn ed-primary" data-ed-go><?= $this->e($t($live ? 'ed.save_changes' : 'ed.publish_now')) ?></button>
+          <button type="submit" class="ed-btn ed-primary" data-ed-go><?= $this->e(($audience ?? null) !== null && !$audience['everyone'] ? $audience['button'] : $t($live ? 'ed.save_changes' : 'ed.publish_now')) ?></button>
           <button type="button" class="ed-btn js-only" data-ed-cancel><?= $this->e($t($live ? 'common.cancel' : 'ed.not_yet')) ?></button>
 <?php if (!$live): ?>
           <button type="submit" class="ed-btn" name="draft" value="1" data-ed-draft<?= $storyMode ? ' formnovalidate' : '' ?>><?= $this->e($t('ed.save_draft')) ?></button>

@@ -76,6 +76,8 @@ return [
     'maintenance_allow' => [],
     // Optional class implementing App\Extension\ChapterGate. Unset: no chapter is
     // treated differently. A named class that cannot load stops the boot.
+    // A list composes several in order: [First::class, Second::class].
+    // KIP_CHAPTER_GATE names one class only.
     'chapter_gate' => getenv('KIP_CHAPTER_GATE') ?: null,
     'static_cache' => ['enabled' => true, 'dir' => getenv('KIP_STATIC_CACHE_DIR') ?: $publicDir . '/cache'], // KIP_STATIC_CACHE_DIR: tests/imports point pages:build at a throwaway dir
     'public_dir' => $publicDir, // web-served root: sitemap/robots regeneration target (never derived from the cache dir, env-free like app_dir)

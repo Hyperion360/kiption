@@ -16,6 +16,29 @@ final class FavoritesController
     #[AuthAttr]
     public function index(): string
     {
+        return $this->shelf();
+    }
+
+    /** The note shows beside the favorite on the member's public profile. */
+    #[AuthAttr] #[Post]
+    public function note(string $id): Response
+    {
+        $userId = (int) $this->session->get('user_id');
+        $note = mb_substr(trim($this->request->postStr('note')), 0, 5000);
+        if (($blocked = \App\Features\Wordfilter\WordFilter::refusal($this->db, $note)) !== null) {
+            return new Response($this->shelf($blocked), 422);
+        }
+        if (!(new EngagementRepository($this->db))->setFavoriteNote((int) $id, $userId, $note)) {
+            return new Response(\App\Lang::t('error.not_found'), 404);
+        }
+        \App\ActivityLog::by($this->db, $this->session, 'favorites.note', $id);
+        $member = $this->db->one('SELECT profile_slug FROM users WHERE id = ?', [$userId]);
+        if ($member !== null) \App\StaticCache\Cache::configured($this->app)->purgeUser((string) $member['profile_slug']);
+        return Response::redirect('/favorites');
+    }
+
+    private function shelf(?string $error = null): string
+    {
         $rows = (new EngagementRepository($this->db))->favoritesRows((int) $this->session->get('user_id'));
         return $this->view->render('favorites/index', [
             'title' => \App\Lang::t('favorites.heading'),
@@ -25,6 +48,8 @@ final class FavoritesController
             'navFile' => (string) $this->app->config('nav_file', ''),
             'path' => $this->request->path,
             'rows' => $rows,
+            'error' => $error,
+            'csrf' => $this->session->csrfToken(),
             'loggedIn' => true,
         ]);
     }

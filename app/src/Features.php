@@ -41,10 +41,19 @@ final class Features
      *  pass (empty until resolve() runs with a settings table present). */
     private static array $settings = [];
 
-    /** Capture the DB handle and deploy defaults; re-init re-reads everything. */
-    public static function init(\Kip\Database $db, array $defaults = []): void
+    /** @var array{0: string, 1: string, 2: string}|null the request's moved-address keys (Moves::keys) */
+    private static ?array $moveKeys = null;
+
+    /** @var array{kind: string, target: string, slug: string}|null */
+    private static ?array $move = null;
+
+    /** Capture the DB handle and deploy defaults; re-init re-reads everything.
+     *  $moveKeys folds the request's moved-address lookup into the same statement. */
+    public static function init(\Kip\Database $db, array $defaults = [], ?array $moveKeys = null): void
     {
         self::$db = $db;
+        self::$moveKeys = $moveKeys;
+        self::$move = null;
         self::$defaults = $defaults;
         self::$memo = null;
         self::$settings = [];
@@ -58,6 +67,15 @@ final class Features
         self::$defaults = [];
         self::$memo = null;
         self::$settings = [];
+        self::$moveKeys = null;
+        self::$move = null;
+    }
+
+    /** @return array{kind: string, target: string, slug: string}|null where the request's address moved to */
+    public static function move(): ?array
+    {
+        self::resolve();
+        return self::$move;
     }
 
     /** @return array<string, string> the settings rows from the last (or next)
@@ -155,15 +173,29 @@ final class Features
         }
         self::$settings = [];
         if (self::$db !== null) {
+            $rows = null;
+            $base = "SELECT key, enabled AS v, 'flag' AS src, '' AS slug FROM feature_flags
+                     UNION ALL SELECT key, value, 'setting', '' FROM settings";
+            if (self::$moveKeys !== null) {
+                try {
+                    $rows = self::$db->all($base . " UNION ALL SELECT kind, target, 'move', slug FROM moved_addresses
+                        WHERE (kind = 'path' AND source = ?) OR (kind = ? AND source = ?)", self::$moveKeys);
+                } catch (\Throwable) {
+                    // pre-moves DB: read flags and settings alone below
+                }
+            }
             try {
-                $rows = self::$db->all("SELECT key, enabled AS v, 'flag' AS src FROM feature_flags
-                                        UNION ALL SELECT key, value, 'setting' FROM settings");
+                $rows ??= self::$db->all($base);
             } catch (\Throwable) {
                 $rows = self::$db->all('SELECT key, enabled AS v, \'flag\' AS src FROM feature_flags'); // pre-settings DB
             }
             foreach ($rows as $row) {
                 if ($row['src'] === 'flag' && \array_key_exists($row['key'], $map)) $map[$row['key']] = (bool) $row['v'];
                 if ($row['src'] === 'setting') self::$settings[$row['key']] = (string) $row['v'];
+                // a path row wins over the story or author the same address names
+                if ($row['src'] === 'move' && (self::$move['kind'] ?? '') !== 'path') {
+                    self::$move = ['kind' => (string) $row['key'], 'target' => (string) $row['v'], 'slug' => (string) $row['slug']];
+                }
             }
         }
         return self::$memo = $map;

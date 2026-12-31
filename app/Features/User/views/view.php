@@ -23,6 +23,16 @@
   <?php if (($profile['bio'] ?? '') !== ''): ?>
     <div class="prose p-note"><?= \App\Markdown::render((string) $profile['bio']) /* markdown at rest; raw HTML cannot be stored */ ?></div>
   <?php endif; ?>
+  <?php if ($pseuds !== []): ?>
+  <section class="profile-recs" aria-labelledby="profile-pseuds-h">
+    <h2 id="profile-pseuds-h"><?= \App\Lang::t('user.pseuds_heading') ?></h2>
+    <ul>
+      <?php foreach ($pseuds as $p): ?>
+      <li><?= $this->e($p['name']) ?><?php if ($p['description'] !== ''): ?> <span class="chapter-meta"><?= $this->e($p['description']) ?></span><?php endif; ?></li>
+      <?php endforeach; ?>
+    </ul>
+  </section>
+  <?php endif; ?>
   <?php if ($fields !== []): ?>
   <dl class="profile-fields">
     <?php foreach ($fields as $f): ?>

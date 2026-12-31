@@ -55,6 +55,14 @@ final class StoryInput
         ];
     }
 
+    /** The "Post As" choice: a pseud id, 0 for the pen name, or null when
+     *  the form did not offer it. Ownership is checked where it is written. */
+    public static function postAs(array $post): ?int
+    {
+        $value = $post['post_as'] ?? null;
+        return is_scalar($value) && ctype_digit((string) $value) ? (int) $value : null;
+    }
+
     /** @return array<int, string> tag type id => typed comma list. A scalar,
      *  a nested array, or a non-numeric key is ignored entirely (the policy
      *  decides nothing for junk input; TagSuggestionRepository owns the rest). */
@@ -86,6 +94,7 @@ final class StoryInput
             $draft[$name] = array_values(array_filter((array) ($post[$name] ?? []), 'is_numeric'));
         }
         if (!isset($post['characters_shown'])) $draft['characters'] = null;
+        $draft['postAs'] = self::postAs($post);
         return $draft;
     }
 }

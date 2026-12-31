@@ -100,6 +100,16 @@
         </div>
         <div class="action-aux">
           <?php if (\App\Features::on('lists')): ?><a href="/lists"><?= \App\Lang::t('story.lists_link') ?></a><?php endif; ?>
+          <?php if (!\App\ReadOnlyMode::locked()): ?>
+            <?php if (empty($csrf)): ?>
+            <a href="/auth/login"><?= \App\Lang::t('subscriptions.subscribe') ?></a>
+            <?php elseif (empty($isAuthor)): ?>
+            <form method="post" action="/subscriptions/story/<?= $this->e($story['slug']) ?>" class="inline">
+              <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+              <button type="submit"><?= \App\Lang::t((int) ($story['subscribed_by_me'] ?? 0) === 1 ? 'subscriptions.unsubscribe' : 'subscriptions.subscribe') ?></button>
+            </form>
+            <?php endif; ?>
+          <?php endif; ?>
           <?php /* The public recommendation count rides the same one-query fold
                (rec_count); the forms are member-gated beside the Report
                disclosure (the zero-JS details pattern). */ ?>
@@ -150,7 +160,7 @@
            desktop widths. */ ?>
       <div class="byline"><?= \App\Lang::t('story.by') ?> <?= $this->render('user/_author_link', ['slug' => $story['profile_slug'], 'name' => $story['penname']]) ?><?php foreach ($coauthors as $co): ?>, <?= $this->render('user/_author_link', ['slug' => $co['p'], 'name' => $co['n']]) ?><?php endforeach; ?><?php if (!empty($csrf) && empty($isAuthor) && !\App\ReadOnlyMode::locked()): ?><?php if ((int) $following_author === 1): ?> · <span class="follow-state"><?= \App\Lang::t('story.you_follow_author') ?></span><?php else: ?> · <form method="post" action="/follow/author/<?= (int) $story['author_id'] ?>" class="inline"><input type="hidden" name="_token" value="<?= $this->e($csrf) ?>"><button type="submit" class="follow-btn"><?= \App\Lang::t('story.follow_author') ?></button></form><?php endif; ?><?php endif; ?><?php if (!empty($csrf) && (!empty($isAuthor) || !empty($amCoauthor) || ($viewerRole ?? '') === 'admin') && !\App\ReadOnlyMode::locked()): ?> · <a class="story-edit-link" href="/story/edit/<?= $this->e($story['slug']) ?>"><?= \App\Lang::t('story.edit_link') ?></a><?php endif; ?></div>
       <?php /* one markup, two presentations: the meta line shows below 1024px, the stats dl from 1024px up. The reading time is public (word_count at 250 wpm); the member-only minutes-left note joins it. */ ?>
-      <p class="meta meta-line"><?= $this->e($story['rating_label']) ?> · <?php if ($comic): ?><?= $episodes ?><?php else: ?><?= number_format((int) $story['word_count']) ?> <?= \App\Lang::t('story.words') ?> · <?= \App\Lang::t('reader.chapters_n', ['n' => count($chapters)]) ?> · <?= \App\Lang::t('story.read_time', ['time' => $readTime]) ?><?php /* a finished story (0 min) says so through its 100% marker, not "about 0 min left" */ if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?> · <?= \App\Lang::t('reader.about_left', ['min' => (int) $progress['minutes_left']]) ?><?php endif; ?><?php endif; ?>
+      <p class="meta meta-line"><?= $this->e($story['rating_label']) ?> · <?php if ($comic): ?><?= $episodes ?><?php else: ?><?= number_format((int) $story['word_count']) ?> <?= \App\Lang::t('story.words') ?> · <?= \App\Lang::t(count($chapters) === 1 ? 'reader.chapters_n_one' : 'reader.chapters_n', ['n' => count($chapters)]) ?> · <?= \App\Lang::t('story.read_time', ['time' => $readTime]) ?><?php /* a finished story (0 min) says so through its 100% marker, not "about 0 min left" */ if ($progress !== null && ($progress['minutes_left'] ?? 0) > 0): ?> · <?= \App\Lang::t('reader.about_left', ['min' => (int) $progress['minutes_left']]) ?><?php endif; ?><?php endif; ?>
         <?php if ((int) $story['is_adult'] === 1): ?><span class="badge"><?= \App\Lang::t('story.adult') ?></span><?php endif; ?>
         <?php if ((int) $story['is_restricted'] === 1): ?><span class="badge"><?= \App\Lang::t('story.registered_only') ?></span><?php endif; ?>
         <?php if ($story['round_robin']): ?><span class="badge"><?= \App\Lang::t('story.round_robin') ?></span><?php endif; ?>

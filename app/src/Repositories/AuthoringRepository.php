@@ -100,10 +100,20 @@ final class AuthoringRepository
                      WHERE s5.slug = ?
                        AND (ts.suggested_by = ?
                             OR (SELECT COUNT(*) FROM users sadm WHERE sadm.id = ? AND sadm.role = 'admin') = 1)";
+        // 'ps': the viewer's pseuds for the "Post As" choice, e = 1 on the one
+        // this story is posted under. None for someone who did not write it.
+        $pseudColumns = 'NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS n, NULL AS o, NULL AS p, NULL AS q, NULL AS l, NULL AS m, NULL AS r';
         if ($slug === null) {
             // The NULL slug binds make the selected concats yield NULL.
-            return $this->db->all($taxonomy . $tags . $characters . $suggestions . ' ORDER BY k, d', [$userId, null, null, null, $userId, $userId]);
+            $own = " UNION ALL SELECT 'ps' AS k, ps.id AS a, ps.name AS b, NULL AS c, ps.name AS d, 0 AS e, {$pseudColumns}
+                     FROM pseuds ps WHERE ps.user_id = ?";
+            return $this->db->all($taxonomy . $tags . $characters . $suggestions . $own . ' ORDER BY k, d', [$userId, null, null, null, $userId, $userId, $userId]);
         }
+        $pseuds = " UNION ALL
+                     SELECT 'ps' AS k, ps.id AS a, ps.name AS b, NULL AS c, ps.name AS d,
+                            CASE WHEN s6.author_id = ps.user_id THEN s6.pseud_id IS ps.id ELSE c6.pseud_id IS ps.id END AS e, {$pseudColumns}
+                     FROM stories s6 JOIN pseuds ps LEFT JOIN coauthors c6 ON c6.story_id = s6.id AND c6.user_id = ps.user_id
+                     WHERE s6.slug = ? AND ps.user_id = ? AND (s6.author_id = ps.user_id OR c6.user_id IS NOT NULL)";
         // A gate's story value rides as one more branch, with its own slug bind
         // appended last; without a gate the statement is unchanged.
         $value = Gate::expr('story', 's6');
@@ -137,7 +147,7 @@ final class AuthoringRepository
              SELECT 'co' AS k, cu.id AS a, cu.penname AS b, NULL AS c, cu.id AS d,
                      NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS n, NULL AS o, NULL AS p, NULL AS q, NULL AS l, NULL AS m, NULL AS r
              FROM coauthors c2 JOIN stories s2 ON s2.id = c2.story_id JOIN users cu ON cu.id = c2.user_id
-             WHERE s2.slug = ?" . $tags . $characters . $suggestions . $gate . $comic . "
+             WHERE s2.slug = ?" . $tags . $characters . $suggestions . $pseuds . $gate . $comic . "
              ORDER BY k, d",
             // TWELVE binds in text order: the 's' branch's SELECT-list admin scalar
             // first (SELECT-list binds precede WHERE binds), then the 's' WHERE
@@ -145,7 +155,7 @@ final class AuthoringRepository
             // 'tag' branch's slug, then the 'ch' branch's slug, then the 'sug'
             // branch's slug, viewer and admin probe (appended LAST).
             // Count the ?s before touching this array.
-            [$userId, $slug, $userId, $userId, $userId, $userId, $slug, $slug, $slug, $slug, $userId, $userId,
+            [$userId, $slug, $userId, $userId, $userId, $userId, $slug, $slug, $slug, $slug, $userId, $userId, $slug, $userId,
                 ...($gate === '' ? [] : [$slug]), ...($comic === '' ? [] : [$slug])]);
     }
 
@@ -190,13 +200,14 @@ final class AuthoringRepository
                                 array $categoryIds, bool $validated, bool $restricted, string $language,
                                 bool $roundRobin = false, string $giftTo = '', bool $isOriginal = false,
                                 array $tagIds = [], ?string $accessHash = null, ?array $characterIds = null,
-                                bool $completed = false, array $suggest = [], array $withdraw = []): array
+                                bool $completed = false, array $suggest = [], array $withdraw = [], ?int $postAs = null): array
     {
         $slug = \App\Slug::unique(fn(string $s): bool => $this->slugTaken($s), \App\Slug::make($title));
         $this->db->begin();
         try {
             [$storyId, $suggestOut] = $this->insertStory($userId, $slug, $title, $summary, $notes, $ratingId, $categoryIds, $validated, false,
                 $restricted, $language, $roundRobin, $giftTo, $isOriginal, $tagIds, $accessHash, $characterIds, $completed, $suggest, $withdraw);
+            $this->assignPseud($storyId, $userId, $postAs);
             $this->db->commit();
             [$seriesSlugs, $authorSlug, $challengeSlugs] = $this->purgeData($storyId, $userId);
             return [$storyId, $slug, $this->categorySlugs($storyId), $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut];
@@ -204,6 +215,12 @@ final class AuthoringRepository
             $this->db->rollBack();
             throw $e;
         }
+    }
+
+    /** Null when the form offered no "Post As" choice: leave the byline alone. */
+    private function assignPseud(int $storyId, int $userId, ?int $pseudId): void
+    {
+        if ($pseudId !== null) (new PseudRepository($this->db))->assignStory($storyId, $userId, $pseudId);
     }
 
     /** The story row and its category, tag, character and suggestion rows,
@@ -248,6 +265,7 @@ final class AuthoringRepository
             [$storyId, $suggestOut] = $this->insertStory($userId, $slug, $s['title'], $s['summary'], $s['notes'], $s['rating_id'], $s['category_ids'],
                 $live, $storyDraft, $s['restricted'], $s['language'], $s['round_robin'], $s['gift_to'], $s['is_original'], $s['tag_ids'],
                 $s['access_hash'], $s['character_ids'], $s['completed'], $s['suggest'], $s['withdraw']);
+            $this->assignPseud($storyId, $userId, $s['post_as'] ?? null);
             [$chapterId, $position] = $this->insertChapter($storyId, $chapter['title'], $chapter['content'], $chapter['before'], $chapter['after'],
                 $live, $chapter['publish_at'], null, $draft, $auto);
             $this->touchStory($storyId);
@@ -274,7 +292,7 @@ final class AuthoringRepository
                                 bool $roundRobin = false, string $giftTo = '',
                                 string $canonicalUrl = '', string $crosspostUrl = '', bool $isOriginal = false,
                                 array $tagIds = [], ?string $accessPassword = null, bool $accessClear = false,
-                                ?array $characterIds = null, array $suggest = [], array $withdraw = []): array
+                                ?array $characterIds = null, array $suggest = [], array $withdraw = [], ?int $postAs = null): array
     {
         $story = $this->ownStory($slug, $userId);
         $accessValue = $this->accessValue($accessClear, $accessPassword, $story['access_hash'] ?? null);
@@ -289,7 +307,7 @@ final class AuthoringRepository
                 'title' => $title, 'summary' => $summary, 'notes' => $notes, 'rating_id' => $ratingId, 'category_ids' => $categoryIds,
                 'completed' => $completed, 'restricted' => $restricted, 'language' => $language, 'round_robin' => $roundRobin,
                 'gift_to' => $giftTo, 'is_original' => $isOriginal, 'tag_ids' => $tagIds, 'character_ids' => $characterIds,
-                'suggest' => $suggest, 'withdraw' => $withdraw, 'userId' => $userId], $canonicalUrl, $crosspostUrl);
+                'suggest' => $suggest, 'withdraw' => $withdraw, 'userId' => $userId, 'post_as' => $postAs], $canonicalUrl, $crosspostUrl);
             $this->db->commit();
             [$seriesSlugs, $authorSlug, $challengeSlugs] = $this->purgeData((int) $story['id'], (int) $story['author_id']);
             return [$newSlug, array_values(array_unique(array_merge($oldCats, $this->categorySlugs((int) $story['id'])))), $seriesSlugs, $authorSlug, $challengeSlugs, $suggestOut];
@@ -313,7 +331,11 @@ final class AuthoringRepository
         if ($canonicalUrl !== null) { $sets[] = 'canonical_url = ?'; $args[] = $canonicalUrl === '' ? null : $canonicalUrl; }
         if ($crosspostUrl !== null) { $sets[] = 'crosspost_url = ?'; $args[] = $crosspostUrl === '' ? null : $crosspostUrl; }
         $args[] = $storyId;
-        $this->db->query('UPDATE stories SET ' . implode(', ', $sets) . ' WHERE id = ?', $args);
+        // The pen name is a column of the same row, so it is written as the writer too.
+        Gate::writeAs($this->db, (int) $s['userId'], function () use ($storyId, $s, $sets, $args): void {
+            $this->db->query('UPDATE stories SET ' . implode(', ', $sets) . ' WHERE id = ?', $args);
+            $this->assignPseud($storyId, $s['userId'], $s['post_as'] ?? null);
+        });
         // With Categories switched off the form never posts them: leave the stored rows alone.
         if (\App\Settings::on('categories_on')) $this->writeCategories($storyId, $s['category_ids']);
         $this->writeTags($storyId, $s['tag_ids']);
@@ -598,7 +620,7 @@ final class AuthoringRepository
             "SELECT s.id AS story_id, s.title AS story_title, s.slug, s.comic_view, ch.title, ch.notes_before, ch.content, ch.notes_after, ch.publish_at, ch.position,
                     ch.id AS chapter_id, ch.access_hash, ch.is_draft, ch.validated AS chapter_validated, s.is_draft AS story_draft, ch.updated_at AS saved_at,
                     CASE WHEN s.access_hash IS NOT NULL OR ch.access_hash IS NOT NULL THEN 1 ELSE 0 END AS recovery_protected,
-                    CASE WHEN s.is_draft = 1 THEN " . $this->draftStoryJson($userId) . " END AS story_json" . Gate::column('chapter', 'ch', 'gate') . Gate::column('story', 's', 'gate_story') . ",
+                    CASE WHEN s.is_draft = 1 THEN " . $this->draftStoryJson($userId) . " END AS story_json" . Gate::column('chapter', 'ch', 'gate') . Gate::column('story', 's', 'gate_story') . Gate::column('editor', 'ch', 'gate_editor') . ",
                     (SELECT json_group_array(json_object('position', c.position, 'title', c.title, 'words', c.word_count, 'publish_at', c.publish_at, 'draft', c.is_draft, 'pages', c.pages))
                      FROM (SELECT position, title, word_count, publish_at, is_draft,
                                   CASE WHEN s.comic_view IS NULL THEN 0 ELSE " . \App\Comic::pagesSql('content') . " END AS pages
@@ -629,6 +651,11 @@ final class AuthoringRepository
             'restricted', s.is_restricted, 'language', s.language, 'round_robin', s.round_robin, 'gift_to', s.gift_to,
             'is_original', s.is_original, 'comic_view', s.comic_view, 'has_password', CASE WHEN s.access_hash IS NOT NULL THEN 1 ELSE 0 END,
             'admin', (SELECT COUNT(*) FROM users va WHERE va.id = {$u} AND va.role = 'admin'),
+            'pseuds', (SELECT json_group_array(json_array(ps.id, ps.name,
+                        CASE WHEN s.author_id = ps.user_id THEN s.pseud_id IS ps.id
+                             ELSE EXISTS (SELECT 1 FROM coauthors c6 WHERE c6.story_id = s.id AND c6.user_id = ps.user_id AND c6.pseud_id = ps.id) END))
+                      FROM pseuds ps WHERE ps.user_id = {$u}
+                        AND (s.author_id = ps.user_id OR EXISTS (SELECT 1 FROM coauthors c7 WHERE c7.story_id = s.id AND c7.user_id = ps.user_id))),
             'cat_ids', (SELECT GROUP_CONCAT(sc.category_id) FROM story_categories sc WHERE sc.story_id = s.id),
             'tag_ids', (SELECT GROUP_CONCAT(st.tag_id) FROM story_tags st WHERE st.story_id = s.id),
             'char_ids', (SELECT GROUP_CONCAT(sh.character_id) FROM story_characters sh WHERE sh.story_id = s.id),
@@ -669,6 +696,9 @@ final class AuthoringRepository
         }
         foreach ($list($j['sugs'] ?? null) as $x) {
             $rows[] = ['k' => 'sug', 'a' => $x[0], 'b' => $x[1], 'c' => $x[2], 'd' => $x[3], 'e' => $x[4], 'f' => null] + $blank;
+        }
+        foreach ($list($j['pseuds'] ?? null) as $x) {
+            $rows[] = ['k' => 'ps', 'a' => $x[0], 'b' => $x[1], 'c' => null, 'd' => $x[1], 'e' => $x[2], 'f' => null] + $blank;
         }
         return $rows;
     }
@@ -899,11 +929,11 @@ final class AuthoringRepository
             "SELECT '0gate' AS k, u.id AS a, u.penname AS b, u.role AS c, " . (Gate::expr('queue', 'u') === '' ? 'NULL' : '(' . Gate::expr('queue', 'u') . ')') . " AS d, NULL AS e, NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS m, NULL AS n, NULL AS o, NULL AS p, NULL AS q" . $held('', ' AS r') . "
              FROM users u WHERE u.id = ? AND u.role IN ('moderator', 'admin')
              UNION ALL
-             SELECT 'story', s.id, s.title, s.slug, au.penname, s.updated_at, " . self::AUTHOR_FACTS . ", substr(s.summary, 1, 600) || CASE WHEN length(s.summary) > 600 THEN '...' ELSE '' END, s.word_count, " . self::STORY_PANE . $held($story) . "
+             SELECT 'story', s.id, s.title, s.slug, " . \App\Pseud::byline('au', 's.pseud_id') . ", s.updated_at, " . self::AUTHOR_FACTS . ", substr(s.summary, 1, 600) || CASE WHEN length(s.summary) > 600 THEN '...' ELSE '' END, s.word_count, " . self::STORY_PANE . $held($story) . "
              FROM stories s JOIN users au ON au.id = s.author_id
              WHERE " . self::WAITING_STORY . "
              UNION ALL
-             SELECT 'chapter', ch.id, ch.title, s.slug, au.penname, ch.updated_at, " . self::AUTHOR_FACTS . ", substr(ch.content, 1, 600) || CASE WHEN length(ch.content) > 600 THEN '...' ELSE '' END, ch.word_count, " . self::CHAPTER_PANE . $held($chapter) . "
+             SELECT 'chapter', ch.id, ch.title, s.slug, " . \App\Pseud::byline('au', 's.pseud_id') . ", ch.updated_at, " . self::AUTHOR_FACTS . ", substr(ch.content, 1, 600) || CASE WHEN length(ch.content) > 600 THEN '...' ELSE '' END, ch.word_count, " . self::CHAPTER_PANE . $held($chapter) . "
              FROM chapters ch JOIN stories s ON s.id = ch.story_id JOIN users au ON au.id = s.author_id
              WHERE " . self::WAITING_CHAPTER . "
              UNION ALL
@@ -997,11 +1027,14 @@ final class AuthoringRepository
             "SELECT ch.id, ch.story_id FROM chapters ch JOIN stories s ON s.id = ch.story_id
              WHERE ch.validated = 0 AND ch.is_draft = 0 AND ch.publish_at IS NOT NULL
                AND ch.publish_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-               AND s.deleted_at IS NULL" . ($reviewRequired ? ' AND ch.release_cleared > 0' : ''));
+               AND s.deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM moved_addresses m WHERE m.kind = 'story' AND m.source = s.slug)" . ($reviewRequired ? ' AND ch.release_cleared > 0' : ''));
         $released = [];
         foreach ($due as $row) {
             $coords = $this->approveChapter((int) $row['id']);
             if ($coords === null) continue; // raced to approved or vanished between the two queries
+            // The database may hold it again (an installation's own rule): then nothing went live to announce.
+            if ($this->db->one('SELECT 1 FROM chapters WHERE id = ? AND validated = 1', [(int) $row['id']]) === null) continue;
             $released[] = [$coords[0], $coords[1], $coords[2], $coords[3], $coords[4], (int) $row['story_id']];
         }
         return $released;
@@ -1068,6 +1101,7 @@ final class AuthoringRepository
                     COALESCE((SELECT c.position FROM chapters c WHERE c.story_id = s.id AND c.validated = 1
                               ORDER BY c.position DESC LIMIT 1), 0) AS latest_position,
                     (SELECT COUNT(*) FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1) AS live_chapters
-             FROM stories s WHERE s.slug = ? AND s.deleted_at IS NULL AND s.validated = 1", [$slug]);
+             FROM stories s WHERE s.slug = ? AND s.deleted_at IS NULL AND s.validated = 1
+               AND NOT EXISTS (SELECT 1 FROM moved_addresses m WHERE m.kind = 'story' AND m.source = s.slug)", [$slug]);
     }
 }

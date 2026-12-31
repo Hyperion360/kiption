@@ -43,7 +43,7 @@ final class ProfileShelfDecodeTest extends TestCase
         $this->assertSame([
             'slug' => 'harrowgate', 'title' => 'Harrowgate', 'summary' => '',
             'completed' => 0, 'word_count' => 0, 'updated_at' => '', 'penname' => '',
-            'rating_label' => null, 'comic_view' => null,
+            'rating_label' => null, 'comic_view' => null, 'fav_note' => '',
         ], $cards[0]);
     }
 

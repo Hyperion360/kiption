@@ -48,6 +48,8 @@ final class UserController
             $fields[] = ['label' => (string) $f['label'], 'type' => (string) $f['type'], 'value' => (string) $f['value'], 'url' => $url];
         }
         unset($profile['field_list']);
+        $pseuds = json_decode((string) ($profile['pseud_list'] ?? '[]'), true) ?: [];
+        unset($profile['pseud_list']);
         $site = (string) $this->app->config('site_name', 'Kiption');
         $head = $this->head()->withTitle($profile['penname'])
             ->withDescription($hasBio ? trim((string) $profile['bio']) : \App\Lang::t('user.meta_stories_by', ['name' => $profile['penname'], 'site' => $site]))
@@ -76,6 +78,7 @@ final class UserController
             'profile' => $profile,
             'recs' => $recs,
             'fields' => $fields,
+            'pseuds' => $pseuds,
             'stories' => $stories,
             'moreStories' => $moreStories,
             'favorites' => $favorites,

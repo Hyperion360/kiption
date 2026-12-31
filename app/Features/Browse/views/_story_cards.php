@@ -75,6 +75,9 @@
     <?php else: ?>
     <p class="summary clamp-2"><?= $this->e($s['summary']) ?></p>
     <?php endif; ?>
+    <?php if ((string) ($s['fav_note'] ?? '') !== ''): // favorites shelves only ?>
+    <p class="fav-note"><?= nl2br($this->e($s['fav_note'])) ?></p>
+    <?php endif; ?>
     <?php if ($boxSegs !== null): ?>
     <p class="passage-where"><span class="passage-label"><?= $this->e($where) ?></span> <span class="passage"><?php foreach ($boxSegs as $seg): ?><?= $seg['hit'] ? '<mark>' . $this->e($seg['text']) . '</mark>' : $this->e($seg['text']) ?><?php endforeach; ?></span></p>
     <?php endif; ?>

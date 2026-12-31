@@ -171,6 +171,39 @@ final class OtwArchiveImportTest extends TestCase
         self::assertStringNotContainsString('writer@example.test', $out);
     }
 
+    public function testPseudsArriveAndEachWorkKeepsItsName(): void
+    {
+        $src = new OtwSource();
+        [$uid, $main] = $src->user('writer');
+        $alt = $src->add('pseuds', ['user_id' => $uid, 'name' => 'Night Owl', 'is_default' => 0, 'description' => '<p>Late things.</p>']);
+        [$helper, ] = $src->user('helper');
+        $mask = $src->add('pseuds', ['user_id' => $helper, 'name' => 'Masked Moth', 'is_default' => 0]);
+        $src->work('Signed Main', [$main]);
+        $src->work('Signed Alt', [$alt, $mask]);
+        $src->work('Signed Anon', [$alt], ['in_anon_collection' => 1]);
+        $series = $src->add('series', ['title' => 'Owl Set']);
+        $src->add('creatorships', ['creation_id' => $series, 'creation_type' => 'Series', 'pseud_id' => $alt]);
+        [$work] = $src->work('In The Set', [$alt]);
+        $src->add('serial_works', ['series_id' => $series, 'work_id' => $work, 'position' => 1]);
+
+        // One export, imported twice: a second export is a different file, which is refused.
+        $bundle = $src->export($this->dir . '/out');
+        $this->import($bundle);
+
+        $names = fn(string $title): ?string => $this->row('SELECT p.name FROM stories s JOIN pseuds p ON p.id = s.pseud_id WHERE s.title = ?', [$title])['name'] ?? null;
+        self::assertNull($names('Signed Main'));
+        self::assertSame('Night Owl', $names('Signed Alt'));
+        self::assertNull($names('Signed Anon'));
+        self::assertSame('Masked Moth', $this->row('SELECT p.name FROM coauthors c JOIN pseuds p ON p.id = c.pseud_id')['name']);
+        self::assertSame('Night Owl', $this->row("SELECT p.name FROM series s JOIN pseuds p ON p.id = s.pseud_id WHERE s.title = 'Owl Set'")['name']);
+        self::assertSame('Late things.', $this->row("SELECT description FROM pseuds WHERE name = 'Night Owl'")['description']);
+        self::assertSame(0, (int) $this->row("SELECT COUNT(*) c FROM pseuds WHERE name IN ('writer', 'helper')")['c']);
+        self::assertStringContainsString('Night Owl (writer)', $this->page('/story/view/' . $this->story('Signed Alt')['slug']));
+        $before = $this->n('pseuds');
+        $this->import($bundle);
+        self::assertSame($before, $this->n('pseuds'));
+    }
+
     public function testNotRatedLandsAsUnratedAndAdult(): void
     {
         $src = new OtwSource();
@@ -735,7 +768,55 @@ final class OtwArchiveImportTest extends TestCase
             ON m.new_id = i.challenge_id AND m.legacy_table = 'otw_collection'"));
         self::assertSame(1, $n('SELECT COUNT(*) c FROM follows'));
         self::assertSame(1, $n('SELECT COUNT(*) c FROM reading_lists'));
-        self::assertStringContainsString('not carried, work and series subscriptions: 1', $report);
+        self::assertSame(1, $n('SELECT COUNT(*) c FROM subscriptions WHERE story_id IS NOT NULL'));
+        self::assertStringNotContainsString('not carried, work and series subscriptions', $report);
+        self::assertSame('Read this.', $db->one('SELECT note FROM favorites')['note']);
+        self::assertStringNotContainsString('MISMATCH', $report);
+    }
+
+    public function testSubscriptionsToAPenNamedWorkArriveWithThePenName(): void
+    {
+        $src = new OtwSource();
+        [$uid] = $src->user('writer');
+        $alt = $src->add('pseuds', ['user_id' => $uid, 'name' => 'Night Owl', 'is_default' => 0]);
+        [$reader] = $src->user('reader');
+        [$work] = $src->work('Signed Alt', [$alt]);
+        $src->add('subscriptions', ['user_id' => $reader, 'subscribable_id' => $uid]);
+        $src->add('subscriptions', ['user_id' => $reader, 'subscribable_id' => $work, 'subscribable_type' => 'Work']);
+
+        $this->load($src);
+
+        self::assertSame(1, $this->n('follows'));
+        self::assertSame('Night Owl', $this->row('SELECT p.name FROM subscriptions sb
+            JOIN stories s ON s.id = sb.story_id JOIN pseuds p ON p.id = s.pseud_id')['name']);
+    }
+
+    public function testSeriesSubscriptionsAndPrivateSeriesBookmarksArrive(): void
+    {
+        $src = new OtwSource();
+        [$creator, $pseud] = $src->user('writer');
+        [$reader, $readerPseud] = $src->user('reader');
+        [$work] = $src->work('Part One', [$pseud]);
+        $series = $src->add('series', ['title' => 'The Arc']);
+        $src->add('serial_works', ['series_id' => $series, 'work_id' => $work, 'position' => 1]);
+        $src->add('creatorships', ['creation_id' => $series, 'creation_type' => 'Series', 'pseud_id' => $pseud]);
+        [$anon] = $src->work('Unsigned', [$pseud], ['in_anon_collection' => 1]);
+        $src->add('subscriptions', ['user_id' => $reader, 'subscribable_id' => $series, 'subscribable_type' => 'Series']);
+        $src->add('subscriptions', ['user_id' => $creator, 'subscribable_id' => $anon, 'subscribable_type' => 'Work']);
+        $src->add('bookmarks', ['bookmarkable_id' => $series, 'bookmarkable_type' => 'Series', 'pseud_id' => $readerPseud,
+            'private' => 1, 'bookmarker_notes' => '<p>Binge later.</p>']);
+
+        $bundle = $src->export($this->dir . '/out');
+        $report = $this->import($bundle);
+        $this->import($bundle); // a rerun adds nothing
+
+        $db = new Database('sqlite:' . $this->dbPath);
+        $sub = $db->one('SELECT u.penname, se.title FROM subscriptions s JOIN users u ON u.id = s.user_id JOIN series se ON se.id = s.series_id');
+        self::assertSame(['reader', 'The Arc'], array_values($sub));
+        self::assertSame(1, (int) $db->one('SELECT COUNT(*) c FROM subscriptions')['c'], 'the anonymous creator is not linked to their work');
+        $item = $db->one('SELECT l.is_public, ls.note FROM reading_list_series ls JOIN reading_lists l ON l.id = ls.list_id');
+        self::assertSame([0, 'Binge later.'], [(int) $item['is_public'], $item['note']]);
+        self::assertSame(0, (int) $db->one('SELECT COUNT(*) c FROM favorites')['c']);
         self::assertStringNotContainsString('MISMATCH', $report);
     }
 
@@ -766,5 +847,17 @@ final class OtwArchiveImportTest extends TestCase
         self::assertStringContainsString('Open Work', $page);
         self::assertStringNotContainsString('Members Only', $page);
         self::assertStringNotContainsString('Unposted Draft', $page);
+    }
+
+    public function test_an_imported_member_never_takes_a_moved_authors_address(): void
+    {
+        // The mover's account is gone; the move still answers at that address.
+        $this->db->query("INSERT INTO moved_addresses (kind, source, target, slug) VALUES ('author', 'fan', 'https://elsewhere.example', 'fan')");
+        $src = new OtwSource();
+        $src->user('fan');
+
+        $this->load($src);
+
+        self::assertNotSame('fan', $this->db->one("SELECT profile_slug FROM users WHERE penname = 'fan'")['profile_slug']);
     }
 }

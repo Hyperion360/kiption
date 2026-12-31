@@ -205,12 +205,14 @@ final class UserRepository
     /** Deterministic URL key for a penname; suffixed on collision. Safe for the
      *  router and cache whitelists ([a-z0-9_-]+): pennames themselves are not
      *  (the seeder ships 'Demo Author', imports can be exotic). */
-    public function backfillProfileSlug(int $userId): string
+    public function backfillProfileSlug(int $userId, bool $skipMoved = true): string
     {
         $row = $this->db->one('SELECT penname FROM users WHERE id = ?', [$userId]);
         $base = \App\Slug::make((string) ($row['penname'] ?? ''), 'member');
         $slug = \App\Slug::unique(
-            fn (string $s): bool => $this->db->one('SELECT id FROM users WHERE profile_slug = ?', [$s]) !== null,
+            // A moved author's address redirects away, so it is nobody else's to take.
+            fn (string $s): bool => $this->db->one('SELECT 1 AS x FROM users WHERE profile_slug = ?', [$s]) !== null
+                || ($skipMoved && $this->db->one("SELECT 1 AS x FROM moved_addresses WHERE kind = 'author' AND source = ?", [$s]) !== null),
             $base
         );
         $this->db->query('UPDATE users SET profile_slug = ? WHERE id = ?', [$slug, $userId]);
@@ -288,10 +290,13 @@ final class UserRepository
         if (!preg_match('#^[a-z0-9_-]+$#', $slug)) return null;
         $order = $sort === 'alpha' ? 's.title COLLATE NOCASE ASC, s.id DESC' : 's.updated_at DESC, s.id DESC';
         $card = "json_object('slug', s.slug, 'title', s.title, 'summary', s.summary, 'completed', s.completed,
-                             'word_count', s.word_count, 'updated_at', s.updated_at, 'penname', u2.penname, 'rating_label', r.label,
+                             'word_count', s.word_count, 'updated_at', s.updated_at, 'penname', " . \App\Pseud::byline('u2', 's.pseud_id') . ", 'rating_label', r.label,
                              'comic_view', s.comic_view)";
         $limit = max(1, $perPage) + 1;
+        $favCard = substr($card, 0, -1) . ", 'note', f.note)";
         $extra = ",
+                    (SELECT json_group_array(json_object('name', p.name, 'description', p.description)) FROM (
+                       SELECT name, description FROM pseuds WHERE user_id = u.id ORDER BY name COLLATE NOCASE) p) AS pseud_list,
                     (SELECT json_group_array(json(x.card)) FROM (
                        SELECT {$card} AS card FROM stories s
                        JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
@@ -299,7 +304,7 @@ final class UserRepository
                          AND s.id IN (" . self::WRITTEN_BY_U . ")
                        ORDER BY {$order} LIMIT {$limit}) x) AS story_list,
                     (SELECT json_group_array(json(x.card)) FROM (
-                       SELECT {$card} AS card FROM favorites f
+                       SELECT {$favCard} AS card FROM favorites f
                        JOIN stories s ON s.id = f.story_id
                        JOIN users u2 ON u2.id = s.author_id JOIN ratings r ON r.id = s.rating_id
                        WHERE f.user_id = u.id AND f.story_id IS NOT NULL
@@ -320,7 +325,7 @@ final class UserRepository
             $rows[] = ['slug' => (string) $c['slug'], 'title' => (string) $c['title'], 'summary' => (string) ($c['summary'] ?? ''),
                 'completed' => (int) ($c['completed'] ?? 0), 'word_count' => (int) ($c['word_count'] ?? 0),
                 'updated_at' => (string) ($c['updated_at'] ?? ''), 'penname' => (string) ($c['penname'] ?? ''),
-                'rating_label' => $c['rating_label'] ?? null, 'comic_view' => $c['comic_view'] ?? null];
+                'rating_label' => $c['rating_label'] ?? null, 'comic_view' => $c['comic_view'] ?? null, 'fav_note' => (string) ($c['note'] ?? '')];
         }
         $perPage = max(1, $perPage);
         return [array_slice($rows, 0, $perPage), count($rows) > $perPage];
@@ -379,7 +384,7 @@ final class UserRepository
                        AND c.access_hash IS NULL AND s.access_hash IS NULL ORDER BY c.position LIMIT 1) AS first_chapter' : '';
         return $this->db->all(
             "SELECT u.penname AS feed_title, s.slug, s.title, s.summary, s.updated_at, s.created_at,
-                    (SELECT su.penname FROM users su WHERE su.id = s.author_id) AS penname{$chapter}
+                    (SELECT " . \App\Pseud::byline('su', 's.pseud_id') . " FROM users su WHERE su.id = s.author_id) AS penname{$chapter}
              FROM users u
              LEFT JOIN stories s ON s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
                    AND s.canonical_url IS NULL
@@ -463,7 +468,7 @@ final class UserRepository
              FROM users u WHERE u.profile_slug = ? AND u.is_locked = 0 AND u.penname IS NOT NULL
              UNION ALL
              SELECT '1' k, st.slug a, st.title b, st.summary c, CAST(st.completed AS TEXT) d,
-                    CAST(st.word_count AS TEXT) e, st.updated_at f, u2.penname g, r.label h,
+                    CAST(st.word_count AS TEXT) e, st.updated_at f, " . \App\Pseud::byline('u2', 'st.pseud_id') . " g, r.label h,
                     CAST(st.is_restricted AS TEXT) i, ROW_NUMBER() OVER (ORDER BY {$outer}) j, st.comic_view m
              FROM (SELECT s.* FROM stories s
                    WHERE s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
@@ -491,13 +496,13 @@ final class UserRepository
         if (!preg_match('#^[a-z0-9_-]+$#', $slug)) return null;
         $rows = $this->db->all(
             "SELECT '0' k, CAST(u.id AS TEXT) a, u.penname b, u.bio c, CAST(u.is_beta AS TEXT) d,
-                    u.support_url e, u.avatar_path f, u.created_at g, NULL h, NULL i, 0 j, NULL m
+                    u.support_url e, u.avatar_path f, u.created_at g, NULL h, NULL i, 0 j, NULL m, NULL l
              FROM users u WHERE u.profile_slug = ? AND u.is_locked = 0 AND u.penname IS NOT NULL
              UNION ALL
              SELECT '1' k, s.slug a, s.title b, s.summary c, CAST(s.completed AS TEXT) d,
-                    CAST(s.word_count AS TEXT) e, s.updated_at f, u2.penname g, r.label h,
-                    CAST(s.is_restricted AS TEXT) i, ROW_NUMBER() OVER (ORDER BY page.created_at DESC, page.story_id DESC) j, s.comic_view m
-             FROM (SELECT f2.story_id, f2.created_at FROM favorites f2
+                    CAST(s.word_count AS TEXT) e, s.updated_at f, " . \App\Pseud::byline('u2', 's.pseud_id') . " g, r.label h,
+                    CAST(s.is_restricted AS TEXT) i, ROW_NUMBER() OVER (ORDER BY page.created_at DESC, page.story_id DESC) j, s.comic_view m, page.note l
+             FROM (SELECT f2.story_id, f2.created_at, f2.note FROM favorites f2
                    JOIN stories s0 ON s0.id = f2.story_id
                    WHERE f2.user_id = (SELECT id FROM users WHERE profile_slug = ?) AND f2.story_id IS NOT NULL
                      AND s0.deleted_at IS NULL AND s0.validated = 1 AND s0.is_restricted = 0
@@ -528,7 +533,8 @@ final class UserRepository
             } else {
                 $stories[] = ['slug' => $r['a'], 'title' => $r['b'], 'summary' => $r['c'],
                     'completed' => (int) $r['d'], 'word_count' => (int) $r['e'], 'updated_at' => $r['f'],
-                    'penname' => $r['g'], 'rating_label' => $r['h'], 'is_restricted' => (int) $r['i'], 'comic_view' => $r['m']];
+                    'penname' => $r['g'], 'rating_label' => $r['h'], 'is_restricted' => (int) $r['i'], 'comic_view' => $r['m'],
+                    'fav_note' => (string) ($r['l'] ?? '')];
             }
         }
         if ($profile === null) return null;

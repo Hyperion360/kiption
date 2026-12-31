@@ -52,6 +52,7 @@
   <?php endif; ?>
   <?php if (!\App\ReadOnlyMode::locked()): ?><p class="section-more"><a href="/series/new"><?= \App\Lang::t('account.new_series') ?></a></p><?php endif; ?>
   <?php endif; ?>
+  <p class="section-more"><a href="/subscriptions"><?= \App\Lang::t('subscriptions.account_link') ?></a></p>
   <h2 class="section-label"><?= \App\Lang::t('account.following') ?></h2>
   <?php if ($following === []): ?><p class="empty-state"><?= \App\Lang::t('account.nobody_yet') ?></p>
   <?php else: ?>

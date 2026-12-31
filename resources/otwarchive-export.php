@@ -121,8 +121,8 @@ final class OtwArchiveExporter
     private function users(bool $peppered): void
     {
         $pseuds = [];
-        foreach ($this->each('SELECT `user_id`, `name`, `is_default` FROM `pseuds` ORDER BY `user_id`, `id`') as $p) {
-            $pseuds[(int) $p['user_id']][] = [(string) $p['name'], (int) $p['is_default']];
+        foreach ($this->each('SELECT `user_id`, `name`, `is_default`, `description` FROM `pseuds` ORDER BY `user_id`, `id`') as $p) {
+            $pseuds[(int) $p['user_id']][] = [(string) $p['name'], (int) $p['is_default'], (string) $p['description']];
         }
         $about = [];
         foreach ($this->each("SELECT `user_id`, `about_me` FROM `profiles` WHERE `about_me` IS NOT NULL AND `about_me` <> ''") as $p) {
@@ -141,14 +141,15 @@ final class OtwArchiveExporter
             $usable = !$peppered && preg_match('/^\$2[aby]\$/', $hash) === 1;
             $state = !$usable ? 'reset' : ((string) $u['password_salt'] === '' ? 'carried' : 'maybe');
             $penname = (string) $u['login'];
-            $others = [];
-            foreach ($pseuds[(int) $u['id']] ?? [] as [$name, $default]) {
+            $names = $descriptions = [];
+            foreach ($pseuds[(int) $u['id']] ?? [] as [$name, $default, $description]) {
                 if ($default === 1) $penname = $name;
-                if ($name !== $u['login']) $others[] = $name;
+                $names[] = $name;
+                if ($description !== '') $descriptions[$name] = $description;
             }
             $this->emit('user', [
                 'id' => (int) $u['id'], 'login' => (string) $u['login'], 'email' => (string) $u['email'],
-                'penname' => $penname, 'pseuds' => $others, 'about' => $about[(int) $u['id']] ?? '',
+                'penname' => $penname, 'pseuds' => $names, 'pseud_about' => $descriptions, 'about' => $about[(int) $u['id']] ?? '',
                 'created_at' => $u['created_at'], 'confirmed_at' => $u['confirmed_at'],
                 'banned' => $banned, 'bcrypt' => !$banned && $usable ? $hash : null,
                 'password_state' => $banned ? 'reset' : $state,
@@ -236,7 +237,7 @@ final class OtwArchiveExporter
     private function creators(): void
     {
         $n = 0;
-        foreach ($this->each("SELECT c.`creation_type`, c.`creation_id`, p.`user_id`
+        foreach ($this->each("SELECT c.`creation_type`, c.`creation_id`, p.`user_id`, p.`name` AS pseud
                 FROM `creatorships` c JOIN `pseuds` p ON p.`id` = c.`pseud_id`
                 WHERE c.`approved` = 1 AND (
                     (c.`creation_type` = 'Work' AND EXISTS (SELECT 1 FROM `works` w
@@ -244,7 +245,7 @@ final class OtwArchiveExporter
                     OR (c.`creation_type` = 'Series' AND NOT EXISTS (SELECT 1 FROM `serial_works` s
                         JOIN `works` w ON w.`id` = s.`work_id` WHERE s.`series_id` = c.`creation_id` AND w.`in_anon_collection` = 1)))
                 ORDER BY c.`id`") as $c) {
-            $this->emit('creator', ['creation_type' => $c['creation_type'], 'creation_id' => (int) $c['creation_id'], 'user_id' => (int) $c['user_id']]);
+            $this->emit('creator', ['creation_type' => $c['creation_type'], 'creation_id' => (int) $c['creation_id'], 'user_id' => (int) $c['user_id'], 'pseud' => (string) $c['pseud']]);
             $n++;
         }
         $this->count('creatorships', "SELECT COUNT(*) FROM `creatorships` WHERE `creation_type` IN ('Work', 'Series')", $n);
@@ -344,7 +345,7 @@ final class OtwArchiveExporter
         foreach ($this->each("SELECT p.`user_id`, b.`bookmarkable_type` AS type, b.`bookmarkable_id` AS target_id, b.`created_at`,
                 b.`bookmarker_notes` AS notes, b.`private`, b.`rec`
                 FROM `bookmarks` b JOIN `pseuds` p ON p.`id` = b.`pseud_id`
-                WHERE (b.`private` = 0 OR b.`bookmarkable_type` = 'Work') AND b.`hidden_by_admin` = 0 AND b.`bookmarkable_type` IN ('Work', 'Series')
+                WHERE b.`hidden_by_admin` = 0 AND b.`bookmarkable_type` IN ('Work', 'Series')
                 ORDER BY b.`id`") as $b) {
             $mine = $b['type'] === 'Work' ? $anon[(int) $b['target_id']] ?? [] : $anonSeries[(int) $b['target_id']] ?? [];
             if (isset($mine[(int) $b['user_id']])) continue;
@@ -399,17 +400,24 @@ final class OtwArchiveExporter
         $this->count('collection_items', 'SELECT COUNT(*) FROM `collection_items`', $n);
     }
 
-    /** Subscriptions to a member become follows. A work or series one has no
-     *  private equivalent on the new site. */
+    /** Subscriptions to a member become follows; work and series ones stay
+     *  subscriptions. */
     private function subscriptions(): void
     {
+        $anon = $this->anonymousCreators();
         $n = 0;
-        foreach ($this->each("SELECT `id`, `user_id`, `subscribable_id` AS author_id, `created_at` FROM `subscriptions`
-                WHERE `subscribable_type` = 'User' ORDER BY `id`") as $s) {
+        foreach ($this->each("SELECT `id`, `user_id`, `subscribable_type` AS type, `subscribable_id` AS target_id, `created_at`
+                FROM `subscriptions` WHERE `subscribable_type` IN ('User', 'Work', 'Series') ORDER BY `id`") as $s) {
+            if ($s['type'] === 'User') {
+                $s = ['id' => $s['id'], 'user_id' => $s['user_id'], 'author_id' => $s['target_id'], 'created_at' => $s['created_at']];
+            } elseif ($s['type'] === 'Work' && isset($anon[(int) $s['target_id']][(int) $s['user_id']])) {
+                // a creator watching their own anonymous work would name them
+                continue;
+            }
             $this->emit('subscription', $s);
             $n++;
         }
-        $this->count('subscriptions', "SELECT COUNT(*) FROM `subscriptions` WHERE `subscribable_type` = 'User'", $n);
+        $this->count('subscriptions', 'SELECT COUNT(*) FROM `subscriptions`', $n);
     }
 
     private function adminPosts(): void
@@ -430,13 +438,12 @@ final class OtwArchiveExporter
         foreach (['gift exchange sign-ups and matching' => 'gift_exchanges', 'skins' => 'skins'] as $label => $table) {
             try { $out[$label] = $this->total("SELECT COUNT(*) FROM `{$table}`"); } catch (\PDOException) {}
         }
-        $out['work and series subscriptions'] = $this->total("SELECT COUNT(*) FROM `subscriptions` WHERE `subscribable_type` <> 'User'");
+        $out['subscriptions to other things'] = $this->total("SELECT COUNT(*) FROM `subscriptions` WHERE `subscribable_type` NOT IN ('User', 'Work', 'Series')");
         $out['icons'] = 0;
         foreach (['pseuds', 'collections', 'skins'] as $table) {
             $out['icons'] += $this->total("SELECT COUNT(*) FROM `{$table}` WHERE `icon_file_name` IS NOT NULL AND `icon_file_name` <> ''");
         }
-        $out['admin-hidden or private series bookmarks'] = $this->total("SELECT COUNT(*) FROM `bookmarks`
-            WHERE `hidden_by_admin` = 1 OR (`private` = 1 AND `bookmarkable_type` <> 'Work')");
+        $out['admin-hidden bookmarks'] = $this->total('SELECT COUNT(*) FROM `bookmarks` WHERE `hidden_by_admin` = 1');
         $out['spam works'] = $this->total('SELECT COUNT(*) FROM `works` WHERE `spam` = 1');
         return $out;
     }

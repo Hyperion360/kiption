@@ -38,15 +38,25 @@ final class EngagementRepository
         return [true, (int) $story['author_id'], (string) $story['title']];
     }
 
-    /** ONE query: the user's favorited stories, newest first. */
+    /** ONE query: the member's favorited stories and series, newest first. */
     public function favoritesRows(int $userId): array
     {
         return $this->db->all(
-            'SELECT s.slug, s.title, s.summary, s.updated_at,
+            "SELECT f.id, 'story' AS kind, s.slug, s.title, s.summary, s.updated_at, f.note, f.created_at AS added_at,
                     (SELECT COUNT(*) FROM story_kudos k WHERE k.story_id = s.id) AS kudos_count
              FROM favorites f JOIN stories s ON s.id = f.story_id
              WHERE f.user_id = ? AND s.deleted_at IS NULL AND s.validated = 1
-             ORDER BY f.created_at DESC LIMIT 100', [$userId]);
+             UNION ALL
+             SELECT f.id, 'series', ser.slug, ser.title, ser.summary, NULL, f.note, f.created_at, 0
+             FROM favorites f JOIN series ser ON ser.id = f.series_id
+             WHERE f.user_id = ?
+             ORDER BY added_at DESC LIMIT 100", [$userId, $userId]);
+    }
+
+    /** False when the favorite is not this member's. */
+    public function setFavoriteNote(int $id, int $userId, string $note): bool
+    {
+        return $this->db->query('UPDATE favorites SET note = ? WHERE id = ? AND user_id = ?', [$note, $id, $userId])->rowCount() === 1;
     }
 
     /** @return array{0: bool inserted, 1: int authorId} fresh follows notify; idempotent re-follows do not.

@@ -19,6 +19,8 @@ final class AccountController
      *  member typed, so a refused form comes back as they left it. */
     private array $errorParams = [];
     private ?string $pennameError = null;
+    /** A refused pseud form: which one (0 = the add form), what was typed, why. */
+    private ?array $pseudForm = null;
     private ?string $pennameValue = null;
     private ?string $avatarError = null;
     private ?array $submittedFields = null;
@@ -200,7 +202,8 @@ final class AccountController
     {
         $done = (string) ($this->request->get['done'] ?? '');
         $notice = \in_array($done, self::DONE, true) ? 'account.done_' . $done : null;
-        if (\App\Saved::message($this->request) === 'saved.penname') $notice = 'saved.penname';
+        $saved = \App\Saved::message($this->request);
+        if ($saved === 'saved.penname' || $saved === 'saved.pseud') $notice = $saved;
         return $this->view->render('account/settings', $this->page('/account/settings', \App\Lang::t('account.settings'), $notice));
     }
 
@@ -265,8 +268,15 @@ final class AccountController
                     printf('%08d%08d', pf.position, pf.id) AS e,
                     NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS l, NULL AS m, NULL AS n, NULL AS o
              FROM profile_fields pf LEFT JOIN profile_field_values pv ON pv.field_id = pf.id AND pv.user_id = ?";
+        // '1pseud': the member's pen names. a=id, b=name, c=description; e sorts.
+        $pseudBranch = "
+             UNION ALL
+             SELECT '1pseud' AS k, CAST(ps.id AS TEXT) AS a, ps.name AS b, ps.description AS c, NULL AS d, ps.name AS e,
+                    NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS l, NULL AS m, NULL AS n, NULL AS o
+             FROM pseuds ps WHERE ps.user_id = ?";
         $binds = [$userId, $userId, $userId, $userId, $userId, $userId];
         if ($mutedBranch !== '') $binds[] = $userId;
+        $binds[] = $userId;
         $binds[] = $userId;
         $rows = $this->db->all(
             "SELECT '0me' AS k, u.penname AS a, u.email AS b, u.role AS c, u.avatar_path AS d, u.support_url AS e,
@@ -304,7 +314,7 @@ final class AccountController
                           WHERE si.series_id = ser.id AND si.confirmed = 0 AND st.deleted_at IS NULL
                             AND " . \App\Repositories\StoryGate::visible('st', 'ser.owner_id') . ") AS TEXT) d,
                     ser.membership e, NULL f, NULL g, NULL h, NULL i, NULL j, NULL l, NULL m, NULL n, NULL o
-             FROM series ser WHERE ser.owner_id = ?" . $mutedBranch . $fieldsBranch .
+             FROM series ser WHERE ser.owner_id = ?" . $mutedBranch . $fieldsBranch . $pseudBranch .
             ' ORDER BY k, e LIMIT 250', $binds);
         // New alias note: the notify toggles are j/l/m because k is already the
         // branch discriminator; all three COALESCE to 1 so a prefs-less member
@@ -320,8 +330,10 @@ final class AccountController
         $marked = [];
         $muted = [];
         $profileFields = [];
+        $pseuds = [];
         foreach ($rows as $r) {
             if ($r['k'] === '0me') { $me = $r; }
+            elseif ($r['k'] === '1pseud') { $pseuds[] = ['id' => (int) $r['a'], 'name' => (string) $r['b'], 'description' => (string) $r['c']]; }
             elseif ($r['k'] === '0fl') { $profileFields[] = ['id' => (int) $r['a'], 'label' => (string) $r['b'], 'type' => (string) $r['c'], 'value' => (string) ($r['d'] ?? '')]; }
             elseif ($r['k'] === '0mu') { $muted[] = ['profile_slug' => (string) $r['a'], 'penname' => (string) $r['b']]; }
             elseif ($r['k'] === '1follow') { $following[] = $r; }
@@ -367,6 +379,8 @@ final class AccountController
             'pennameValue' => $this->pennameValue,
             'avatarError' => $this->avatarError,
             'profileFields' => $profileFields,
+            'pseuds' => $pseuds,
+            'pseudForm' => $this->pseudForm,
         ];
     }
 
@@ -442,6 +456,60 @@ final class AccountController
         // Story pages and lists show the author's name; the local prune also covers the old profile URL.
         \App\CachePurge::run($this->app, $this->db);
         return \App\Saved::to('/account/settings', 'penname');
+    }
+
+    #[AuthAttr] #[Post]
+    public function pseud(): Response
+    {
+        return $this->savePseud(null);
+    }
+
+    #[AuthAttr] #[Post]
+    public function pseudsave(string $id): Response
+    {
+        return $this->savePseud((int) $id);
+    }
+
+    #[AuthAttr] #[Post]
+    public function pseuddelete(string $id): Response
+    {
+        $me = (int) $this->session->get('user_id');
+        if (($limited = $this->profileSaveThrottled($me)) !== null) return $limited;
+        $repo = new \App\Repositories\PseudRepository($this->db);
+        $pseud = $repo->own($me, (int) $id);
+        if ($pseud === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        $repo->delete($me, (int) $id);
+        \App\ActivityLog::by($this->db, $this->session, 'account.pseud_delete', (string) $pseud['name']);
+        // every page that carried the byline is stale now
+        \App\CachePurge::run($this->app, $this->db);
+        return \App\Saved::to('/account/settings', 'pseud');
+    }
+
+    private function savePseud(?int $id): Response
+    {
+        $me = (int) $this->session->get('user_id');
+        $name = trim($this->request->postStr('name'));
+        $description = trim(str_replace("\r\n", "\n", $this->request->postStr('description')));
+        if (($limited = $this->profileSaveThrottled($me)) !== null) return $limited;
+        $repo = new \App\Repositories\PseudRepository($this->db);
+        $old = $id === null ? null : $repo->own($me, $id);
+        if ($id !== null && $old === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        $name = (string) (\App\Repositories\UserRepository::normalizePenname($name) ?: $name);
+        $error = $repo->error($me, $name, $description, $id);
+        if ($error === null && \App\Features\Wordfilter\WordFilter::find($this->db, $name . "\n" . $description) !== null) {
+            $error = 'account.pseud_not_allowed'; // never echo the matched word
+        }
+        if ($error === null && !($id === null ? $repo->add($me, $name, $description) : $repo->update($me, $id, $name, $description))) {
+            $error = 'account.pseud_taken';
+        }
+        if ($error !== null) {
+            $this->pseudForm = ['id' => $id ?? 0, 'name' => $name, 'description' => $description, 'error' => \App\Lang::t($error)];
+            return new Response($this->view->render('account/settings', $this->page('/account/settings', \App\Lang::t('account.settings'))), 422);
+        }
+        \App\ActivityLog::by($this->db, $this->session, $id === null ? 'account.pseud_add' : 'account.pseud_edit',
+            $old === null ? $name : $old['name'] . ' -> ' . $name);
+        \App\CachePurge::run($this->app, $this->db);
+        return \App\Saved::to('/account/settings', 'pseud');
     }
 
     #[AuthAttr] #[Post]

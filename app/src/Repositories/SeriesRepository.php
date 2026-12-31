@@ -39,7 +39,7 @@ final class SeriesRepository
                        AND (s.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
                      WHERE si.series_id = se.id AND si.confirmed = 1';
         return $this->db->all(
-            "SELECT se.*, u.penname, (SELECT COUNT(*) {$visible}) AS story_count
+            "SELECT se.*, " . \App\Pseud::byline('u', 'se.pseud_id') . " AS penname, (SELECT COUNT(*) {$visible}) AS story_count
              FROM series se JOIN users u ON u.id = se.owner_id
              WHERE EXISTS (SELECT 1 {$visible})
              ORDER BY se.title, se.id
@@ -63,11 +63,13 @@ final class SeriesRepository
     public function forEdit(string $slug, int $actorId): array
     {
         $row = $this->db->one(
-            "SELECT slug, title, summary, membership,
+            "SELECT slug, title, summary, membership, pseud_id,
+                    CASE WHEN owner_id = CAST(? AS INTEGER) THEN
+                        (SELECT json_group_array(json_array(ps.id, ps.name)) FROM pseuds ps WHERE ps.user_id = series.owner_id) END AS pseuds,
                     (owner_id = CAST(? AS INTEGER)
                      OR EXISTS (SELECT 1 FROM users v WHERE v.id = CAST(? AS INTEGER) AND v.role = 'admin')) may_edit
              FROM series WHERE slug = ?",
-            [$actorId, $actorId, $slug]
+            [$actorId, $actorId, $actorId, $slug]
         );
         if ($row === null || (int) $row['may_edit'] !== 1) throw new \RuntimeException('not found');
         unset($row['may_edit']);
@@ -96,24 +98,25 @@ final class SeriesRepository
     {
         if (!preg_match('#^[a-z0-9-]+$#', $slug)) return null;
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
-        $binds = [$me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me];
+        $binds = [$me, $me, $me, $me, $slug, $slug, $me, $me, $me, $me, $me];
         if ($viewer > 0) $binds[] = $viewer;
         $rows = $this->db->all(
             "SELECT '0' AS k, ser.title a, ser.summary b, ser.membership c, ser.slug d,
-                    u.penname e, CASE WHEN u.is_locked = 0 THEN u.profile_slug END f, ser.created_at g,
+                    " . \App\Pseud::byline('u', 'ser.pseud_id') . " e, CASE WHEN u.is_locked = 0 THEN u.profile_slug END f, ser.created_at g,
                     CAST((SELECT COUNT(*) FROM series_items x JOIN stories xs ON xs.id = x.story_id
                           WHERE x.series_id = ser.id AND x.confirmed = 1 AND xs.deleted_at IS NULL
                             AND (xs.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
                             AND " . StoryGate::visible('xs') . ") AS TEXT) h,
                     CAST((SELECT COUNT(*) FROM users v WHERE v.id = ? AND v.role = 'admin') AS TEXT) i,
                     CAST(ser.owner_id AS TEXT) j,
-                    ser.cover_path l
+                    ser.cover_path l,
+                    CAST((SELECT COUNT(*) FROM subscriptions sb WHERE sb.series_id = ser.id AND sb.user_id = CAST(? AS INTEGER)) AS TEXT) m
              FROM series ser JOIN users u ON u.id = ser.owner_id WHERE ser.slug = ?
              UNION ALL
              SELECT '1' AS k, s.slug a, s.title b, si.position c, CAST(si.id AS TEXT) d,
                     CAST(si.confirmed AS TEXT) e, CAST((SELECT COUNT(*) FROM chapters ch WHERE ch.story_id = s.id AND ch.validated = 1) AS TEXT) f,
                     s.updated_at g, CAST(s.word_count AS TEXT) h, s.comic_view i, NULL j,
-                    NULL l
+                    NULL l, NULL m
              FROM series_items si
              JOIN series ser ON ser.id = si.series_id
              JOIN stories s ON s.id = si.story_id
@@ -124,10 +127,10 @@ final class SeriesRepository
                AND (si.confirmed = 1 OR ser.owner_id = CAST(? AS INTEGER) OR s.author_id = CAST(? AS INTEGER)
                     OR EXISTS (SELECT 1 FROM users v3 WHERE v3.id = CAST(? AS INTEGER) AND v3.role = 'admin')){$mute}
              ORDER BY k, c",
-            // ELEVEN binds when a viewer flows in, in order of appearance
+            // TWELVE binds when a viewer flows in, in order of appearance
             // (SELECT-list first, left to right): the count's restricted gate
             // and its story gate,
-            // the is_admin scalar, the series slug (twice), the list's
+            // the is_admin scalar, the subscription flag, the series slug (twice), the list's
             // restricted and story gates, the three pending binds, then the mute
             // clause's viewer. The Task 2 draft shipped eight of nine and PDO
             // silently left the ninth unbound; count the question marks.
@@ -140,6 +143,7 @@ final class SeriesRepository
             'created_at' => $rows[0]['g'], 'item_count' => (int) $rows[0]['h'],
             'is_admin' => (int) $rows[0]['i'], 'owner_id' => (int) $rows[0]['j'],
             'cover_path' => (string) ($rows[0]['l'] ?? ''),
+            'subscribed' => (int) $rows[0]['m'] > 0,
         ];
         $items = [];
         foreach (array_slice($rows, 1) as $r) {

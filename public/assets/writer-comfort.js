@@ -212,6 +212,7 @@
     // The old New Story page kept a copy of its fields on the device. Adopt it once into an empty form, then forget it.
     if (form.dataset.edMode === 'new-story') adoptOldDraft(form, env.localStorage, storyTitle, box);
     var pub = $('[data-ed-pub]'), scrim = $('[data-ed-scrim]'), menu = $('#ed-menu'), moreBtn = $('[data-ed-more]'), primary = $('[data-ed-primary]');
+    var gateAudience = $('input[name="audience"][value="gate"]');
     var go = $('[data-ed-go]'), toast = $('[data-ed-toast]'), del = $('[data-ed-delete]');
     var contents = $('#ed-contents'), manuscript = $('#ed-manuscript');
     var settings = loadSettings((function () { try { return env.localStorage; } catch (_) { return null; } })() || { getItem: function () { return null; }, setItem: function () {} });
@@ -423,12 +424,14 @@
       var av = $('[data-ed-who-value]'); if (av) av.textContent = audience === 'password' ? ed.whoPw : ed.whoAll;
       var note_ = $('[data-ed-clear-note]'); if (note_) note_.hidden = !(protectedNow && audience === 'everyone');
       var st = storyMode ? storyState() : {};
-      var okay = canPublish({ when: whenMode, utc: utc, audience: audience, protectedNow: protectedNow, password: password ? password.value : '', story: st.story, storyTitle: st.storyTitle, ratingChosen: st.ratingChosen, bodyFilled: st.bodyFilled });
+      // A gate's own audience: nothing to schedule or lock, and the button says where publishing goes.
+      var held = gateAudience && gateAudience.checked;
+      var okay = canPublish({ when: held ? 'now' : whenMode, utc: utc, audience: held ? 'everyone' : audience, protectedNow: protectedNow, password: password ? password.value : '', story: st.story, storyTitle: st.storyTitle, ratingChosen: st.ratingChosen, bodyFilled: st.bodyFilled });
       if (storyMode) { storyRows(); needNote(st, okay); clearErrors(st); }
       if (go) {
         // Story modes keep the button clickable so a press can say what is missing; it still looks and reads as unavailable.
         if (storyMode) go.setAttribute('aria-disabled', String(!okay)); else go.disabled = !okay;
-        go.textContent = live ? ed.saveChanges : (whenMode === 'later' && utc ? fill(ed.scheduleFor, { when: whenText(utc) }) : ed.publishNow);
+        go.textContent = held ? gateAudience.dataset.button : live ? ed.saveChanges : (whenMode === 'later' && utc ? fill(ed.scheduleFor, { when: whenText(utc) }) : ed.publishNow);
       }
       labelNotes();
     }
@@ -445,6 +448,7 @@
     }
     if (whenNow) whenNow.addEventListener('click', function () { whenMode = 'now'; whenTouched = true; refresh(); });
     if (whenLater) whenLater.addEventListener('click', function () { whenMode = 'later'; whenTouched = true; if (date && !date.value) { var d = new Date(Date.now() + 86400000); date.value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); if (time && !time.value) time.value = '09:00'; } refresh(); });
+    $$('input[name="audience"]').forEach(function (r) { r.addEventListener('change', refresh); });
     if (whoAll) whoAll.addEventListener('click', function () { audience = 'everyone'; refresh(); });
     if (whoPw) whoPw.addEventListener('click', function () { audience = 'password'; refresh(); if (password) password.focus(); });
     [date, time, password].forEach(function (el) { if (el) { el.addEventListener('input', refresh); el.addEventListener('change', refresh); } });

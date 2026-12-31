@@ -11,6 +11,15 @@
   </p>
   <?php if (($series['cover_path'] ?? '') !== ''): ?><img class="cover" src="<?= $this->e($series['cover_path']) ?>" alt=""><?php endif; ?>
   <?php if ($series['summary'] !== ''): ?><p class="summary"><?= $this->e($series['summary']) ?></p><?php endif; ?>
+  <?php if (!\App\ReadOnlyMode::locked()): ?>
+    <?php if (!$loggedIn): ?><p><a href="/auth/login"><?= \App\Lang::t('subscriptions.subscribe') ?></a></p>
+    <?php elseif (!$isOwner): ?>
+    <form method="post" action="/subscriptions/series/<?= $this->e($series['slug']) ?>">
+      <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
+      <button type="submit"><?= \App\Lang::t($series['subscribed'] ? 'subscriptions.unsubscribe' : 'subscriptions.subscribe') ?></button>
+    </form>
+    <?php endif; ?>
+  <?php endif; ?>
   </header>
   <?php if ($loggedIn && ($isOwner || $isAdmin) && !\App\ReadOnlyMode::locked()): ?><p><a href="/series/edit/<?= $this->e($series['slug']) ?>"><?= \App\Lang::t('series.edit') ?></a><span class="chapter-meta"> | <?= \App\Lang::t('series.membership_label') ?>: <?= $this->e(\App\Lang::t('series.m_' . $series['membership'])) ?><?= $series['membership'] === 'moderated' ? \App\Lang::t('series.moderated_note') : '' ?></span></p><?php endif; ?>
   <ol class="series-items">
@@ -20,7 +29,7 @@
         <div class="series-item">
         <a class="story-title" href="/story/view/<?= $this->e($it['slug']) ?>"><?= $this->e($it['title']) ?></a>
         <span class="meta">
-          <?= \App\Lang::t('series.chapters_count', ['n' => number_format((int) $it['chapter_count'])]) ?>
+          <?= \App\Lang::t((int) $it['chapter_count'] === 1 ? 'series.chapters_count_one' : 'series.chapters_count', ['n' => number_format((int) $it['chapter_count'])]) ?>
           <?php if (!$it['comic']): ?>· <?= number_format((int) $it['word_count']) ?> <?= \App\Lang::t('story.words') ?><?php endif; ?>
 
           · <?= \App\Lang::t('story.updated', ['date' => $this->e(\App\Dates::format((string) $it['updated_at']))]) ?>

@@ -63,17 +63,24 @@ final class ListsRepository
                            FROM reading_list_items li JOIN stories s ON s.id = li.story_id
                            WHERE li.list_id = l.id AND s.validated = 1 AND s.deleted_at IS NULL
                              AND (s.is_restricted = 0 OR CAST(? AS INTEGER) != 0)
-                           ORDER BY li.position) t) AS items_json
+                           ORDER BY li.position) t) AS items_json,
+                    (SELECT json_group_array(json_object('slug', q.slug, 'title', q.title, 'note', q.note))
+                     FROM (SELECT ser.slug, ser.title, ls.note
+                           FROM reading_list_series ls JOIN series ser ON ser.id = ls.series_id
+                           WHERE ls.list_id = l.id
+                           ORDER BY ls.added_at, ls.id) q) AS series_json
              FROM reading_lists l JOIN users u ON u.id = l.owner_id
              WHERE l.slug = ? AND (l.is_public = 1 OR l.owner_id = CAST(? AS INTEGER))",
             [$viewerId, $slug, $viewerId]
         );
         if ($row === null) return null;
         $items = json_decode((string) $row['items_json'], true);
-        unset($row['items_json']);
+        $series = json_decode((string) $row['series_json'], true);
+        unset($row['items_json'], $row['series_json']);
         $row['is_public'] = (int) $row['is_public'];
         $row['owner_id'] = (int) $row['owner_id'];
         $row['items'] = is_array($items) ? $items : []; // json_group_array yields [] for an empty list
+        $row['series'] = is_array($series) ? $series : [];
         return $row;
     }
 
@@ -85,7 +92,8 @@ final class ListsRepository
     {
         $rows = $this->db->all(
             "SELECT l.slug, l.title, l.summary, l.is_public, l.updated_at,
-                    (SELECT COUNT(*) FROM reading_list_items li WHERE li.list_id = l.id) AS item_count
+                    (SELECT COUNT(*) FROM reading_list_items li WHERE li.list_id = l.id)
+                      + (SELECT COUNT(*) FROM reading_list_series ls WHERE ls.list_id = l.id) AS item_count
              FROM reading_lists l WHERE l.owner_id = ? ORDER BY l.updated_at DESC, l.id DESC", [$ownerId]);
         foreach ($rows as &$r) {
             $r['is_public'] = (int) $r['is_public'];
@@ -95,14 +103,39 @@ final class ListsRepository
         return $rows;
     }
 
-    /** The edit form's item rows: raw again (the owner manages what they
-     *  added even after a story went unvalidated or away). Ordered by
-     *  position; gaps after a removal are fine, ordering is by position. */
+    /** The edit form's rows: raw again (the owner manages what they added even
+     *  after a story went unvalidated or away). ONE query for both kinds:
+     *  stories by position (gaps after a removal are fine), then series in the
+     *  order they were added (is_series 1; they do not move). */
     public function itemsForEdit(int $listId): array
     {
         return $this->db->all(
-            'SELECT li.id, li.position, li.note, s.slug, s.title FROM reading_list_items li
-             JOIN stories s ON s.id = li.story_id WHERE li.list_id = ? ORDER BY li.position', [$listId]);
+            'SELECT 0 AS is_series, li.id, li.position, li.note, s.slug, s.title FROM reading_list_items li
+             JOIN stories s ON s.id = li.story_id WHERE li.list_id = ?
+             UNION ALL
+             SELECT 1, ls.id, ls.id, ls.note, ser.slug, ser.title FROM reading_list_series ls
+             JOIN series ser ON ser.id = ls.series_id WHERE ls.list_id = ?
+             ORDER BY 1, 3', [$listId, $listId]);
+    }
+
+    /** Add a series by slug; same reject codes as addItem. */
+    public function addSeries(string $listSlug, string $seriesSlug, string $note, int $ownerId): void
+    {
+        $list = $this->own($listSlug, $ownerId);
+        if (!preg_match('#^[a-z0-9-]+$#', $seriesSlug)) throw new \RuntimeException('unknown series');
+        $series = $this->db->one('SELECT id FROM series WHERE slug = ?', [$seriesSlug]);
+        if ($series === null) throw new \RuntimeException('unknown series');
+        $guard = $this->db->query('INSERT OR IGNORE INTO reading_list_series (list_id, series_id, note) VALUES (?, ?, ?)',
+            [$list['id'], $series['id'], $note]);
+        if ($guard->rowCount() === 0) throw new \RuntimeException('duplicate');
+    }
+
+    public function removeSeries(string $listSlug, string $seriesSlug, int $ownerId): bool
+    {
+        try { $list = $this->own($listSlug, $ownerId); }
+        catch (\RuntimeException) { return false; }
+        return $this->db->query('DELETE FROM reading_list_series WHERE list_id = ?
+                AND series_id = (SELECT id FROM series WHERE slug = ?)', [$list['id'], $seriesSlug])->rowCount() === 1;
     }
 
     /** Add a story by slug to the owner's list. Honest rejects as exception
@@ -175,5 +208,14 @@ final class ListsRepository
         return array_column($this->db->all(
             'SELECT l.slug FROM reading_lists l JOIN reading_list_items li ON li.list_id = l.id
              WHERE li.story_id = ? AND l.is_public = 1', [$storyId]), 'slug');
+    }
+
+    /** Public lists naming this series, for the purge on rename or delete.
+     *  @return string[] */
+    public function publicListSlugsForSeries(string $seriesSlug): array
+    {
+        return array_column($this->db->all(
+            'SELECT l.slug FROM reading_lists l JOIN reading_list_series ls ON ls.list_id = l.id
+             JOIN series ser ON ser.id = ls.series_id WHERE ser.slug = ? AND l.is_public = 1', [$seriesSlug]), 'slug');
     }
 }

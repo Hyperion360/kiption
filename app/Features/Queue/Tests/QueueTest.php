@@ -285,7 +285,27 @@ final class QueueTest extends TestCase
         $this->assertStringContainsString('<dt>' . \App\Lang::t('queue.stat_since') . '</dt>', $body);
         $this->assertStringContainsString('<dt>' . \App\Lang::t('queue.stat_posted') . '</dt><dd>' . \App\Lang::t('queue.stat_nothing') . '</dd>', $body);
         $this->assertStringContainsString('<dt>' . \App\Lang::t('queue.stat_reports') . '</dt><dd>' . \App\Lang::t('queue.stat_none') . '</dd>', $body);
-        $this->assertStringContainsString('<a class="queue-open" href="/story/view/pending-work">' . \App\Lang::t('queue.open_story') . '</a>', $body);
+        $this->assertStringContainsString('<a class="queue-open" href="/queue/preview/' . $this->pendingStoryId . '">' . \App\Lang::t('queue.open_story') . '</a>', $body);
+    }
+
+    public function test_the_whole_story_link_opens_a_waiting_story_for_moderators_only(): void
+    {
+        $this->db->query('INSERT INTO chapters (story_id, position, title, content, validated) VALUES (?, 2, \'Two\', \'Second *part* text.\', 0)', [$this->pendingStoryId]);
+        $this->db->query('INSERT INTO chapters (story_id, position, title, content, validated, is_draft) VALUES (?, 3, \'Three\', \'Unsent words.\', 0, 1)', [$this->pendingStoryId]);
+        $path = '/queue/preview/' . $this->pendingStoryId;
+        $page = $this->clientAs(1)->get($path);
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('Pending Work', $page->body);
+        $this->assertStringContainsString('Body text.', $page->body);
+        $this->assertStringContainsString('Second <em>part</em> text.', $page->body);
+        $this->assertStringNotContainsString('Unsent words.', $page->body, 'a draft was never sent for review');
+        $this->assertStringContainsString('noindex', $page->body);
+        $this->db->query('UPDATE stories SET summary = ? WHERE id = ?', ['A *plain* summary.', $this->pendingStoryId]);
+        $this->assertStringContainsString('<p class="summary">A *plain* summary.</p>', $this->clientAs(1)->get($path)->body);
+        $this->assertSame(403, $this->clientAs($this->memberId)->get($path)->status);
+        $this->assertNull((new \App\Repositories\StoryRepository($this->db))->findStoryBySlug('pending-work'), 'the public page stays closed');
+        $this->db->query('UPDATE stories SET validated = 1 WHERE id = ?', [$this->pendingStoryId]);
+        $this->assertSame(404, $this->clientAs(1)->get($path)->status, 'only a waiting story has a preview');
     }
 
     // Regression: ISSUE-002 (qa-full catch-up): the chapter pane linked by slug and cut the excerpt mid-word with no ellipsis.
@@ -295,6 +315,8 @@ final class QueueTest extends TestCase
         $this->db->query('UPDATE chapters SET content = ? WHERE id = ?', [str_repeat('word ', 200), $this->pendingChapterId]);
         $body = $this->clientAs(1)->get('/queue')->body;
         $this->assertStringContainsString('href="/story/edit/pending-work">Pending Work</a>', $body);
+        $this->assertStringContainsString('<a class="queue-open" href="/story/view/pending-work">', $body);
+        $this->assertStringNotContainsString('/queue/preview/', $body, 'a chapter id is not a story id');
         $this->assertMatchesRegularExpression('/<p class="queue-excerpt">[^<]{600}\.\.\.<\/p>/', $body);
     }
 

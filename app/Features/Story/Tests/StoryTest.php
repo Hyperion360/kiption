@@ -69,6 +69,14 @@ final class StoryTest extends TestCase
         $this->assertStringContainsString('<span class="ch-num">II</span>', $res->body, 'C7: chapter rows carry Roman numerals');
     }
 
+    public function test_a_one_chapter_story_is_counted_in_the_singular(): void
+    {
+        $page = $this->client(1)->get('/story/view/after-hours')->body;
+        $body = $page . $this->client(null)->get('/story/view/the-rabbit-hole')->body;
+        $this->assertStringContainsString('2 chapters', $body);
+        $this->assertStringNotContainsString('1 chapters', $body);
+    }
+
     public function test_round_robin_story_shows_the_badge(): void
     {
         // The eFiction import preserves the rr flag as stories.round_robin;

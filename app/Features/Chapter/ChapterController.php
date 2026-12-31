@@ -68,6 +68,10 @@ final class ChapterController
             return $this->fail($slug, null, \App\Lang::t('chapter.publish_invalid'));
         }
         $auto = $this->autoValidates();
+        // A chapter meant for the gate's audience is never published here.
+        $audience = $this->audience($slug, null);
+        $held = $this->held($audience);
+        if ($held) $publishAt = null;
         // The round-robin expansion reaches chapter CREATION only (finding 7's
         // scope ruling): a full member may open the gate on rr stories, while
         // update/delete and every story form stay story-side.
@@ -75,14 +79,15 @@ final class ChapterController
         // The post-password field (Fictioneer parity): hashed here, stored by
         // the repository; a new chapter was never public, so no purge rider.
         // On a draft story the posted password belongs to the story; the chapter's own access stays as it is.
-        $accessPassword = $answers !== null ? '' : trim((string) ($this->request->post['access_password'] ?? ''));
+        $accessPassword = $answers !== null || $held ? '' : trim((string) ($this->request->post['access_password'] ?? ''));
         $land = $this->landing($slug);
-        $draft = $this->isDraft();
+        $draft = $this->isDraft() || $held;
         // A draft lands back in its own editor (the position is known only once the row exists).
         // A story-draft publish may rename the story, so its landing takes the slug the write settled on.
-        $redirect = $draft ? fn (int $chapterId, int $newPosition, string $newSlug = ''): string => \App\Saved::url('/chapter/edit/' . ($newSlug !== '' ? $newSlug : $slug) . '/' . $newPosition, 'draft')
+        $redirect = $this->isDraft() || $held ? fn (int $chapterId, int $newPosition, string $newSlug = ''): string => \App\Saved::url('/chapter/edit/' . ($newSlug !== '' ? $newSlug : $slug) . '/' . $newPosition, 'draft')
             : ($answers !== null ? fn (int $chapterId, int $newPosition, string $newSlug = ''): string => '/story/edit/' . ($newSlug !== '' ? $newSlug : $slug) : $land);
         $landed = $land;
+        $redirect = $this->tellGate($audience, $held, $redirect);
         try {
             [$cats, $seriesSlugs, $authorSlug, $challengeSlugs, $liveSlug, $suggestOut] = \App\Comic::savingView($this->db, $slug, $this->comicChoice($answers),
                 // Not an arrow function: the recorder writes $landed by reference.
@@ -144,11 +149,14 @@ final class ChapterController
         // live chapter is the delete path's forever-stale case: the pre-write
         // hash decides the deferred re-purge rider below.
         // On a draft story those two fields are the story's, and the chapter keeps its own access.
-        $accessPassword = $answers !== null ? '' : trim((string) ($this->request->post['access_password'] ?? ''));
+        $audience = $this->audience($slug, $position);
+        $held = $this->held($audience);
+        if ($held) $publishAt = null;
+        $accessPassword = $answers !== null || $held ? '' : trim((string) ($this->request->post['access_password'] ?? ''));
         $accessClear = $answers === null && ($this->request->post['access_clear'] ?? '') === '1';
         $locking = !$accessClear && $accessPassword !== '';
         $old = $this->formRow($slug, $position);
-        $draft = $this->isDraft();
+        $draft = $this->isDraft() || $held;
         // A live chapter never goes back to draft: readers would lose it. The editor
         // comes back with the writer's text intact and a plain notice; nothing is saved.
         // A stale form falls through so the revision check answers with its 409.
@@ -157,6 +165,8 @@ final class ChapterController
         }
         $editUrl = \App\Saved::url('/chapter/edit/' . $slug . '/' . $position, $draft ? 'draft' : '1');
         $recorded = $answers === null ? $editUrl : fn (int $chapterId, int $newPosition, string $newSlug = ''): string => \App\Saved::url('/chapter/edit/' . ($newSlug !== '' ? $newSlug : $slug) . '/' . $position, $draft ? 'draft' : '1');
+        $moving = $held && !$this->isDraft();
+        $recorded = $this->tellGate($audience, $held, $recorded);
         $wasOpen = ($old['access_hash'] ?? null) === null || (string) $old['access_hash'] === '';
         try {
             [$cats, $seriesSlugs, $authorSlug, $challengeSlugs, $newSlug, $suggestOut] = \App\Comic::savingView($this->db, $slug, $this->comicChoice($answers),
@@ -166,7 +176,7 @@ final class ChapterController
                 });
             if ($newSlug !== null && $newSlug !== '') {
                 $slug = $newSlug;
-                $editUrl = \App\Saved::url('/chapter/edit/' . $slug . '/' . $position, $draft ? 'draft' : '1');
+                if (!$moving) $editUrl = \App\Saved::url('/chapter/edit/' . $slug . '/' . $position, $draft ? 'draft' : '1');
             }
             $this->flashSuggestRefused($suggestOut ?? []);
         } catch (\App\ChapterGated $e) {
@@ -277,7 +287,8 @@ final class ChapterController
         return [['title' => $title, 'summary' => $summary, 'notes' => $notes, 'rating_id' => $ratingId, 'category_ids' => $categoryIds,
             'completed' => $completed, 'restricted' => $restricted, 'language' => $language, 'round_robin' => $roundRobin, 'gift_to' => $giftTo,
             'is_original' => $isOriginal, 'tag_ids' => $tagIds, 'character_ids' => $characterIds, 'suggest' => $suggest, 'withdraw' => $withdraw,
-            'access_password' => $accessPassword, 'access_clear' => $accessClear], null];
+            'access_password' => $accessPassword, 'access_clear' => $accessClear,
+            'post_as' => \App\StoryInput::postAs($this->request->post)], null];
     }
 
     /** Every story field that rides the save-key hash, so a retry with a changed story answer is a different request. */
@@ -286,6 +297,7 @@ final class ChapterController
         $in = \App\StoryInput::from($this->request->post, 'story_title');
         $in[12] = hash('sha256', (string) $in[12]); // the password never sits in the hash input
         $in[] = \App\Comic::posted($this->request->post);
+        $in[] = \App\StoryInput::postAs($this->request->post);
         return $in;
     }
 
@@ -331,7 +343,7 @@ final class ChapterController
         $p = $this->request->post;
         $this->saveKey = $key;
         $this->saveHash = hash('sha256', json_encode([$op, $slug, $position, $title, $content, $before, $after, $publishAt,
-            hash('sha256', trim((string) ($p['access_password'] ?? ''))), ($p['access_clear'] ?? '') === '1', $this->isDraft(),
+            hash('sha256', trim((string) ($p['access_password'] ?? ''))), ($p['access_clear'] ?? '') === '1', $this->isDraft(), ($p['audience'] ?? '') === 'everyone',
             $this->storyDraftMode($slug, $position) ? $this->storyHashFields() : null], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
         return $this->recorded();
     }
@@ -474,9 +486,12 @@ final class ChapterController
         }
         if ($position !== null && Gate::current() !== null) {
             $extra['gateEditor'] = Gate::slot('editor', ['slug' => $slug, 'position' => $position, 'chapterId' => (int) $baseRow['chapter_id'],
-                'isDraft' => (int) ($baseRow['is_draft'] ?? 0) === 1, 'csrf' => $this->session->csrfToken(), 'value' => $baseRow['gate'] ?? null]);
+                'isDraft' => (int) ($baseRow['is_draft'] ?? 0) === 1, 'csrf' => $this->session->csrfToken(), 'value' => $baseRow['gate'] ?? null,
+                'note' => $baseRow['gate_editor'] ?? null]);
         }
-        $html = $this->view->render('chapter/form', $vars + $extra + ['newQuery' => $newQuery, 'gateUrl' => $this->gateUrl]);
+        $audience = $this->audience($slug, $position);
+        if ($audience !== null) $audience['everyone'] = ($this->request->post['audience'] ?? '') === 'everyone';
+        $html = $this->view->render('chapter/form', $vars + $extra + ['newQuery' => $newQuery, 'gateUrl' => $this->gateUrl, 'audience' => $audience]);
         return $error === null ? $html : new Response($html, $status, $headers);
     }
 
@@ -507,6 +522,34 @@ final class ChapterController
         if ((int) ($row['chapter_validated'] ?? 0) === 1) return true;
         $at = (string) ($row['publish_at'] ?? '');
         return $at === '' || $at <= gmdate('Y-m-d\TH:i:s\Z');
+    }
+
+    /** The gate's audience for a chapter that is not published yet, or null. */
+    private function audience(string $slug, ?int $position): ?array
+    {
+        if (Gate::current() === null || ($row = $this->formRow($slug, $position)) === null) return null;
+        if ($position !== null && (int) ($row['is_draft'] ?? 0) !== 1) return null;
+        return Gate::audience(['slug' => $slug, 'chapterId' => $position === null ? null : (int) $row['chapter_id'],
+            'value' => $position === null ? null : ($row['gate'] ?? null), 'note' => $row['gate_editor'] ?? null, 'query' => $this->request->get]);
+    }
+
+    /** Only the author choosing everyone lets the gate's audience go. */
+    private function held(?array $audience): bool
+    {
+        return $audience !== null && ($this->request->post['audience'] ?? '') !== 'everyone';
+    }
+
+    /** $redirect, with the gate told about the save inside its transaction. A
+     *  held chapter whose author pressed publish goes where the gate says. */
+    private function tellGate(?array $audience, bool $held, string|\Closure $redirect): string|\Closure
+    {
+        if ($audience === null) return $redirect;
+        $publishing = !$this->isDraft();
+        return function (int $chapterId, int $newPosition = 0, string $newSlug = '') use ($audience, $held, $publishing, $redirect): string {
+            $next = $audience['saved']($this->db, $chapterId, $held);
+            if ($held && $publishing) return $next;
+            return $redirect instanceof \Closure ? $redirect($chapterId, $newPosition, $newSlug) : $redirect;
+        };
     }
 
     /** The posted draft switch: only the literal "1" saves a draft; absent means publish per the schedule. */

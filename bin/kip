@@ -276,6 +276,44 @@ match ($argv[1] ?? 'help') {
         \App\StaticCache\Builder::prune($dir, (string) ($config['cache_db']['dsn'] ?? ''));
         echo "Static layer and framework page cache pruned.\n";
     })(),
+    'move:add', 'move:remove' => (function () use ($config, $argv) {
+        $usage = "Usage: kip move:add story|author <slug> <new-site-url> [--slug=<new-slug>]\n"
+            . "       kip move:add path </local/path> <new-url>\n"
+            . "       kip move:remove story|author|path <slug-or-path>\n";
+        $add = $argv[1] === 'move:add';
+        [$kind, $source, $target] = [$argv[2] ?? '', $argv[3] ?? '', $argv[4] ?? ''];
+        if (!in_array($kind, ['story', 'author', 'path'], true) || $source === '' || ($add && $target === '')) {
+            fwrite(STDERR, $usage);
+            exit(1);
+        }
+        $slug = null;
+        foreach (array_slice($argv, $add ? 5 : 4) as $arg) {
+            if (!$add || $kind === 'path' || !str_starts_with($arg, '--slug=')) { fwrite(STDERR, $usage); exit(1); }
+            $slug = substr($arg, strlen('--slug='));
+        }
+        $db = new Kip\Database($config['db']['dsn']);
+        try {
+            if (!$add) {
+                if (!\App\Moves::remove($db, $kind, $source)) { fwrite(STDERR, "No such move.\n"); exit(1); }
+            } elseif ($kind === 'path') {
+                \App\Moves::path($db, $source, $target);
+            } else {
+                \App\Moves::$kind($db, $source, $target, $slug);
+            }
+        } catch (\InvalidArgumentException $e) {
+            fwrite(STDERR, $e->getMessage() . "\n");
+            exit(1);
+        }
+        $app = new Kip\App($config);
+        \App\CachePurge::run($app, $db); // cached copies would answer before the redirect
+        $app->runDeferred();
+        echo $add ? "Moved. Page caches cleared.\n" : "Move removed. Page caches cleared.\n";
+    })(),
+    'move:list' => (function () use ($config) {
+        foreach (\App\Moves::all(new Kip\Database($config['db']['dsn'])) as $m) {
+            echo "{$m['kind']}\t{$m['source']}\t{$m['target']}\t{$m['slug']}\t{$m['moved_at']}\n";
+        }
+    })(),
     'cache:clear' => (function () use ($config) {
         // Deploy-time page-cache invalidation (ported from the Kip skeleton):
         // a page cached while public stays servable until its TTL even after
@@ -695,5 +733,5 @@ match ($argv[1] ?? 'help') {
         $mailed = \App\MassMail::send($mailer, $recipients, $subject, $body);
         echo "mailed {$mailed}\n";
     })(),
-default => print("Usage: kip [migrate|rollback|serve|logs|logs:prune|doctor [--json]|version [--check]|backup|words:recount|pages:build|pages:prune|text:compile|look:compile|cache:clear|robots|storage:reconcile|digest:send|release:due [--mail-log=<path>]|import:token|import:efiction <bundle.tar.gz> (--dry-run|--commit)|import:epub <book.epub|directory> (--dry-run|--commit) [--author=<penname>|--author-id=<id>] [--unvalidated]|import:otwarchive <bundle.tar.gz> (--dry-run|--commit)|import:fictioneer <export.xml|export.xml.gz> (--dry-run|--commit) [--owner=<penname|id>]|mail:users <subject> <body> (--dry-run|--commit) [--template=<name>] [--mail-log=<path>]|db:seed [--force]|db:blank|db:demo [--force]|user:create <email> [password] [--admin]|auth:link <email> [--hours=1..168]]\n"),
+default => print("Usage: kip [migrate|rollback|serve|logs|logs:prune|doctor [--json]|version [--check]|backup|words:recount|pages:build|pages:prune|move:add|move:remove|move:list|text:compile|look:compile|cache:clear|robots|storage:reconcile|digest:send|release:due [--mail-log=<path>]|import:token|import:efiction <bundle.tar.gz> (--dry-run|--commit)|import:epub <book.epub|directory> (--dry-run|--commit) [--author=<penname>|--author-id=<id>] [--unvalidated]|import:otwarchive <bundle.tar.gz> (--dry-run|--commit)|import:fictioneer <export.xml|export.xml.gz> (--dry-run|--commit) [--owner=<penname|id>]|mail:users <subject> <body> (--dry-run|--commit) [--template=<name>] [--mail-log=<path>]|db:seed [--force]|db:blank|db:demo [--force]|user:create <email> [password] [--admin]|auth:link <email> [--hours=1..168]]\n"),
 };

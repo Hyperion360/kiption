@@ -37,6 +37,7 @@
         <span class="member-name"><?= $this->e($penname) ?></span><?= $isSelf ? ' <span class="member-you">' . \App\Lang::t('adminmembers.you') . '</span>' : '' ?>
         <?php if ($open > 0): ?><span class="member-reports"><?= \App\Lang::t($open === 1 ? 'adminmembers.open_reports_one' : 'adminmembers.open_reports', ['n' => $open]) ?></span><?php endif; ?>
         <span class="member-email"><?= $this->e($m['email']) ?></span>
+        <?php if (($m['pseuds'] ?? '') !== ''): ?><span class="member-email"><?= $this->e(\App\Lang::t('adminmembers.also_writes_as', ['names' => (string) $m['pseuds']])) ?></span><?php endif; ?>
       </th>
       <td data-label="<?= $this->e(\App\Lang::t('adminmembers.column_role')) ?>">
         <?php if ($isSelf || $deleted): ?>

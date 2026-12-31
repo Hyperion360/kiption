@@ -13,9 +13,16 @@ final class StoryFormVars
     public static function build(array $rows, array $selectedCats, array $saved, ?array $draft): array
     {
         $ratings = [];
+        $pseuds = [];
+        $postedAs = 0;
         foreach ($rows as $r) {
             if ($r['k'] === 'r') $ratings[] = $r;
+            if ($r['k'] === 'ps') {
+                $pseuds[(int) $r['a']] = (string) $r['b'];
+                if ((int) $r['e'] === 1) $postedAs = (int) $r['a'];
+            }
         }
+        natcasesort($pseuds);
         [$tagGroups, $selectedTags] = Repo::tagGroups($rows);
         [$characterGroups, $selectedCharacters] = Repo::characterGroups($rows);
         return [
@@ -27,6 +34,8 @@ final class StoryFormVars
             'selectedCategories' => $draft['categories'] ?? $selectedCats,
             'categories' => Repo::visibleCategories($rows, $selectedCats),
             'ratings' => $ratings,
+            'pseuds' => $pseuds,
+            'postAs' => $draft['postAs'] ?? $postedAs,
             'tagGroups' => $tagGroups,
             'selectedTags' => $draft['tags'] ?? $selectedTags,
             'suggestions' => Repo::suggestionGroups($rows),

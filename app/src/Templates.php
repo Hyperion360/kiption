@@ -45,6 +45,11 @@ final class Templates
             '{pos}' => 'the new chapter position',
             '{url}' => 'the read link for the new chapter',
         ],
+        'series_update' => [
+            '{title}' => 'the title of the work that joined the series',
+            '{slug}' => 'the story slug',
+            '{url}' => 'the link to the work',
+        ],
         'digest' => [
             '{since}' => 'the digest window start',
             '{lines}' => 'the notification lines',
@@ -101,8 +106,10 @@ final class Templates
             "{message}\n\nReply via {url}"],
         'story_update' => ['Story update: {title}',
             "A story you follow has a new chapter:\n\n{title}\n{url}"],
+        'series_update' => ['New work in a series: {title}',
+            "A series you subscribe to has a new work:\n\n{title}\n{url}"],
         'digest' => ['Your archive digest',
-            "Since {since}:\n\n{lines}\n--\nYou receive this because at least one follow is in digest mode."],
+            "Since {since}:\n\n{lines}\n--\nYou receive this because at least one follow or subscription is in digest mode."],
         'story_accepted' => ['Your story {title} was approved',
             "Good news. \"{title}\" was approved and is now live in the archive.\n\n{url}"],
         'story_rejected' => ['Your story {title} was not approved',

@@ -54,12 +54,13 @@ final class StoryRepository
         $bookmarksCols = self::bookmarksFold($me);
         [$gatePair, $gateCol] = self::gateFold('ch');
         return $this->db->one(
-            'SELECT s.*, u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label, r.is_adult, r.warning_text,
+            'SELECT s.*, ' . \App\Pseud::byline('u', 's.pseud_id') . ' AS penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label, r.is_adult, r.warning_text,
                     (SELECT COUNT(*) FROM story_kudos k WHERE k.story_id = s.id) AS kudos_count,
                     (SELECT COUNT(*) FROM favorites f WHERE f.story_id = s.id) AS favorite_count,
                     (SELECT COUNT(*) FROM story_kudos k2 WHERE k2.story_id = s.id AND k2.user_id = ?) AS kudos_by_me,
                     (SELECT COUNT(*) FROM favorites f2 WHERE f2.story_id = s.id AND f2.user_id = ?) AS favorite_by_me,
                     (SELECT COUNT(*) FROM follows fo WHERE fo.author_id = s.author_id AND fo.follower_id = ?) AS following_author,
+                    (SELECT COUNT(*) FROM subscriptions sb WHERE sb.story_id = s.id AND sb.user_id = ?) AS subscribed_by_me,
                     (SELECT COUNT(*) FROM recommendations WHERE story_id = s.id) AS rec_count,
                     (SELECT GROUP_CONCAT(c.name, ", ") FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
@@ -84,7 +85,7 @@ final class StoryRepository
                     (SELECT json_group_array(json_object(\'s\', ser.slug, \'t\', ser.title))
                      FROM series_items si JOIN series ser ON ser.id = si.series_id
                      WHERE si.story_id = s.id AND si.confirmed = 1) AS series_blob,
-                    (SELECT json_group_array(json_object(\'i\', cu.id, \'n\', cu.penname, \'p\', CASE WHEN cu.is_locked = 0 THEN cu.profile_slug END))
+                    (SELECT json_group_array(json_object(\'i\', cu.id, \'n\', ' . \App\Pseud::byline('cu', 'ca.pseud_id') . ', \'p\', CASE WHEN cu.is_locked = 0 THEN cu.profile_slug END))
                      FROM coauthors ca JOIN users cu ON cu.id = ca.user_id WHERE ca.story_id = s.id) AS coauthors_blob,
                     (SELECT json_group_array(json_object(\'type\', tt.name, \'name\', COALESCE(cu2.name, t.name), \'i\', COALESCE(t.canonical_id, t.id)))
                      FROM story_tags st
@@ -100,7 +101,7 @@ final class StoryRepository
              JOIN ratings r ON r.id = s.rating_id' . $progressJoin . '
              WHERE s.slug = ? AND s.validated = 1 AND s.deleted_at IS NULL
                AND (s.is_restricted = 0 OR CAST(? AS INTEGER) != 0)',
-            [$me, $me, $me, $slug, $me]
+            [$me, $me, $me, $me, $slug, $me]
         );
     }
 
@@ -122,7 +123,7 @@ final class StoryRepository
         if (!preg_match('/^[a-z0-9-]+$/', $slug)) return null;
         [$gatePair, $gateCol] = self::gateFold('c'); // only to know whether anything is gated
         return $this->db->one(
-            'SELECT s.*, u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label, r.is_adult, r.warning_text,
+            'SELECT s.*, ' . \App\Pseud::byline('u', 's.pseud_id') . ' AS penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label, r.is_adult, r.warning_text,
                     (SELECT COUNT(*) FROM story_kudos k WHERE k.story_id = s.id) AS kudos_count,
                     (SELECT COUNT(*) FROM favorites f WHERE f.story_id = s.id) AS favorite_count,
                     (SELECT COUNT(*) FROM story_kudos k2 WHERE k2.story_id = s.id AND k2.user_id = ?) AS kudos_by_me,
@@ -150,7 +151,7 @@ final class StoryRepository
                     (SELECT json_group_array(json_object(\'s\', ser.slug, \'t\', ser.title))
                      FROM series_items si JOIN series ser ON ser.id = si.series_id
                      WHERE si.story_id = s.id AND si.confirmed = 1) AS series_blob,
-                    (SELECT json_group_array(json_object(\'i\', cu.id, \'n\', cu.penname, \'p\', CASE WHEN cu.is_locked = 0 THEN cu.profile_slug END))
+                    (SELECT json_group_array(json_object(\'i\', cu.id, \'n\', ' . \App\Pseud::byline('cu', 'ca.pseud_id') . ', \'p\', CASE WHEN cu.is_locked = 0 THEN cu.profile_slug END))
                      FROM coauthors ca JOIN users cu ON cu.id = ca.user_id WHERE ca.story_id = s.id) AS coauthors_blob
              FROM stories s
              JOIN users u ON u.id = s.author_id
@@ -234,7 +235,7 @@ final class StoryRepository
         return $this->db->one(
             'SELECT s.id, s.slug, s.title, s.summary, s.completed, s.created_at, s.updated_at, s.word_count,
                     s.canonical_url, s.crosspost_url, s.access_hash, s.comic_view, s.is_original, u.support_url,
-                    u.penname, r.label AS rating_label, r.is_adult, r.warning_text,
+                    ' . \App\Pseud::byline('u', 's.pseud_id') . ' AS penname, r.label AS rating_label, r.is_adult, r.warning_text,
                     MAX(CASE WHEN ch.position = ? THEN ch.id END) AS ch_id,
                     MAX(CASE WHEN ch.position = ? THEN ch.title END) AS ch_title,
                     MAX(CASE WHEN ch.position = ? THEN ch.notes_before END) AS ch_notes_before,
@@ -320,7 +321,7 @@ final class StoryRepository
                       (SELECT SUM(' . $weight . ') FROM chapters c2 WHERE c2.story_id = s.id AND c2.validated = 1) END AS read_total' : '';
         $rows = $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at, s.comic_view,
-                    u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label,
+                    ' . \App\Pseud::byline('u', 's.pseud_id') . ' AS penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label,
                     (SELECT json_group_array(json_object(\'slug\', c.slug, \'name\', c.name)) FROM story_categories sc
                      JOIN categories c ON c.id = sc.category_id
                      WHERE sc.story_id = s.id) AS cats_blob' . $progressCols . '
@@ -365,7 +366,7 @@ final class StoryRepository
                     (SELECT c.content FROM chapters c WHERE c.story_id = s.id AND c.validated = 1
                        AND c.access_hash IS NULL AND s.access_hash IS NULL ORDER BY c.position LIMIT 1) AS first_chapter' : '';
         return $this->db->all(
-            "SELECT s.slug, s.title, s.summary, s.updated_at, s.created_at, u.penname{$chapter}
+            "SELECT s.slug, s.title, s.summary, s.updated_at, s.created_at, " . \App\Pseud::byline('u', 's.pseud_id') . " AS penname{$chapter}
              FROM stories s
              JOIN users u ON u.id = s.author_id
              JOIN ratings r ON r.id = s.rating_id
@@ -386,7 +387,7 @@ final class StoryRepository
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
         return $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.created_at, s.comic_view,
-                    u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label
+                    ' . \App\Pseud::byline('u', 's.pseud_id') . ' AS penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label
              FROM stories s
              JOIN users u ON u.id = s.author_id
              JOIN ratings r ON r.id = s.rating_id
@@ -407,7 +408,7 @@ final class StoryRepository
         $mute = $viewer > 0 ? MuteRepository::clause('s') : '';
         return $this->db->all(
             'SELECT s.slug, s.title, s.summary, s.completed, s.word_count, s.updated_at, s.comic_view,
-                    u.penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label
+                    ' . \App\Pseud::byline('u', 's.pseud_id') . ' AS penname, ' . UserRepository::CARD_PROFILE_SLUG . ', r.label AS rating_label
              FROM stories s
              JOIN users u ON u.id = s.author_id
              JOIN ratings r ON r.id = s.rating_id
@@ -442,7 +443,7 @@ final class StoryRepository
                        AND c.access_hash IS NULL AND s.access_hash IS NULL ORDER BY c.position LIMIT 1) AS first_chapter' : '';
         return $this->db->all(
             "SELECT cc.name AS feed_title, s.slug, s.title, s.summary, s.updated_at, s.created_at,
-                    (SELECT su.penname FROM users su WHERE su.id = s.author_id) AS penname{$chapter}
+                    (SELECT " . \App\Pseud::byline('su', 's.pseud_id') . " FROM users su WHERE su.id = s.author_id) AS penname{$chapter}
              FROM categories cc
              LEFT JOIN stories s ON s.id IN (SELECT sc.story_id FROM story_categories sc WHERE sc.category_id = cc.id)
                    AND s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0
