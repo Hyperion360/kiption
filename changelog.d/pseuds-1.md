@@ -1,1 +1,0 @@
-Added: Members can post under more than one pen name. Each extra name shows as "Name (Pen Name)", is listed on the profile and in the staff member list, and can be chosen when posting a story or series.

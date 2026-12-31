@@ -4,6 +4,25 @@ All notable changes to Kiption are documented here. Formats follow Keep a Change
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
+### Added
+- `chapter_gate` can be a list of classes, composed in order. A single class name works as before.
+- Members can post under more than one pen name. Each extra name shows as "Name (Pen Name)", is listed on the profile and in the staff member list, and can be chosen when posting a story or series.
+- The OTW Archive import keeps each account's pseuds and the name every work was posted under.
+- Members can subscribe to a single work or series and choose site, email, or digest alerts. Subscriptions are private.
+- Favorites take a note, shown on the member's public profile.
+- Private reading lists can hold whole series.
+
+### Changed
+- The OTW Archive importer also carries bookmarks with their notes, and subscriptions to works and series as well as members.
+
+### Fixed
+- A long note on a reading list item or series is shortened between characters, so a non-English note no longer hides that section of the list.
+- An OTW Archive import no longer gives a new member the profile address of an author who has moved to another site.
+- "Open the Whole Story" in the review queue opens the waiting story with every chapter sent for review. Before, it led to a "not found" page.
+- Members who follow in digest mode now receive the digest even if they never saved a preference.
+
 ## [0.5.0] - 2026-12-31
 
 ### Security
