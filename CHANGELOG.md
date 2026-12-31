@@ -4,6 +4,54 @@ All notable changes to Kiption are documented here. Formats follow Keep a Change
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-31
+
+### Security
+- The Favorites page leaves out stories that are unpublished or waiting for approval. They return when the story is public.
+- A member's profile now lists only recommendations for stories that visitors can open. Drafts, deleted stories, and members-only stories no longer show their titles there.
+- Followers are not told about a new chapter while its story is hidden or waiting for approval.
+- A story that is not public can no longer be added to favorites.
+- An old site's address for a hidden or deleted story, or a locked member, now answers "not found". Before, it redirected to an address that gave away the title or the pen name.
+- Work counts on series and challenge pages leave out works that the visitor cannot see.
+- Scheduled chapters from members who need approval now wait in the moderation queue. An approved chapter still goes out at its set time. After upgrading, check the queue: some schedules already waiting are listed there for approval.
+- Series and challenges no longer show the title of a draft or unapproved story to their owner. The owner cannot add one, and rows already there stay hidden until the story is published.
+- Notifications and digest mail about a story that is not published, or is deleted, no longer name it to series owners, challenge owners or followers, including notices saved before the upgrade.
+- Confirming a new account from a browser other than the one that signed up now asks for a new password, so nobody keeps access to an account made with an address that is not theirs. Opening the link alone, as mail scanners do, no longer confirms it.
+
+### Added
+- A `chapter_gate` setting (or `KIP_CHAPTER_GATE`) names a class that can treat chosen chapters differently: its own editor, a badge and word count in the contents, panels on story and account pages, and a say before anything is deleted. Kip refuses to start if the named class cannot load. A gate that asks something before a new chapter is asked on save too, and the writer keeps their text. With no class named, nothing changes.
+- Comics: mark a story as a comic and read it episode by episode, scrolling down or page by page, left to right or right to left. Comic pages need no description or word count, and listings leave out their word counts. Story cards show episode progress instead.
+- The image library records each upload's size.
+- The episode editor talks about episodes and pages, and has an Add Pages button so pages can be picked from a phone's photo library.
+- Owners of sites running OTW Archive can export their MySQL database and import the bundle with `php bin/kip import:otwarchive`. It carries gifts, private bookmarks, collections, and subscriptions to members. We tested the importer on sample records in the published schema. We haven't tested it on a live archive yet.
+- The `chapter_gate` class can hold a waiting story or chapter for review on a screen of its own: the queue links there in place of Approve, and an approval posted to the queue goes there too.
+- Owners can close registration and limit posting and editing to admins while keeping the archive open to readers.
+- Check Your Email page after signup, with Resend the Email and Change Email.
+- A Create an Account link on the login page while registration is open.
+- Signup, email confirmation, sign in, and sign-in links keep the page you were heading for. Sites can list their own pages in `signup_destinations`.
+
+### Changed
+- The confirmation link now shows one button that confirms your address and signs you in, on any device. On a device you did not sign up on, you choose a new password first.
+- The registration form no longer asks you to type your password twice.
+
+### Fixed
+- Comic pages pasted or added in the chapter editor publish without a description. Before, the editor refused the upload.
+- When the editor refuses a save, its reason shows right away and Publish works again. Before, it sat behind the publish dialog with the status stuck on Saving.
+- Visitors who carry only Cloudflare's own cookies, such as the one set after a security check, get the fast cached page again. Before, those cookies turned the page cache off for them and started a session.
+- Pages served by the optional Apache cache block carry the same caching headers as pages served by PHP, so browsers recheck a page instead of keeping an old copy.
+- The guides no longer say eFiction is unmaintained. It started releasing again in October 2026.
+- The OTW Archive importer turns the HTML codes in titles into plain characters, so `Salt &amp; Smoke` arrives as "Salt & Smoke" with the address `salt-smoke`.
+- The writing pages have a page heading for screen readers.
+- On narrow phones, the top bar fits the screen for signed-in members. Before, the page scrolled sideways.
+- The OTW Archive import report counts the second bookmark when a member bookmarked one work twice. Before, it left it out without a word.
+- When you import a newer OTW Archive export into a site that already holds one, the refusal says what to do next and which backup copy to restore.
+- The OTW Archive importer finds existing accounts by email much faster on large sites.
+- In every importer, a scene break followed directly by a paragraph stays a scene break. Before, the page showed three hyphens at the start of that paragraph.
+- Redirects from an old site's addresses now answer link checkers that send HEAD requests. Before, those requests got a "not found" answer.
+- The names of locked accounts, and of the Anonymous account an import creates, no longer link to a missing profile page.
+- The review queue names the pictures in an excerpt instead of printing their Markdown.
+- The page of a series you own, or administer, now has the form to add a story to it. Before, only other members saw it.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

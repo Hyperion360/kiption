@@ -1,1 +1,0 @@
-Fixed: Visitors who carry only Cloudflare's own cookies, such as the one set after a security check, get the fast cached page again. Before, those cookies turned the page cache off for them and started a session.
