@@ -342,7 +342,7 @@ final class FeatureGatesTest extends TestCase
     #[Group('process')]
     public function test_read_only_pauses_due_chapters_until_the_archive_reopens(): void
     {
-        $this->db->query("UPDATE chapters SET validated = 0, is_draft = 0, publish_at = '2001-01-01T00:00:00Z' WHERE id = (SELECT MIN(id) FROM chapters)");
+        $this->db->query("UPDATE chapters SET validated = 0, is_draft = 0, release_cleared = 1, publish_at = '2001-01-01T00:00:00Z' WHERE id = (SELECT MIN(id) FROM chapters)");
         $this->db->query("INSERT INTO settings (key, value) VALUES ('read_only_on', '1')");
         $command = 'release:due --mail-log=' . escapeshellarg($this->root . '/release-mail.log');
         foreach ([0, 1] as $expected) {
