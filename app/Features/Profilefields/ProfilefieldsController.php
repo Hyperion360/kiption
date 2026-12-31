@@ -20,7 +20,7 @@ final class ProfilefieldsController extends AdminScreen
     public function add(): Response|string
     {
         if ($r = $this->deny()) return $r;
-        $err = $this->fields()->add($this->request->postStr('label'), $this->request->postStr('type'));
+        $err = $this->fields()->add($this->request->postStr('label'), $this->request->postStr('type'), $this->request->postStr('staff_only') === '1');
         return $this->done($err, 'add', $this->request->postStr('label'));
     }
 
@@ -36,6 +36,14 @@ final class ProfilefieldsController extends AdminScreen
     {
         if ($r = $this->deny()) return $r;
         return $this->done($this->fields()->move((int) $id, $this->request->postStr('dir')), 'move', 'field ' . (int) $id . ' ' . $this->request->postStr('dir'));
+    }
+
+    #[AuthAttr] #[Post]
+    public function staff(string $id): Response|string
+    {
+        if ($r = $this->deny()) return $r;
+        $on = $this->request->postStr('staff_only') === '1';
+        return $this->done($this->fields()->setStaffOnly((int) $id, $on), 'staff', 'field ' . (int) $id . ($on ? ' on' : ' off'));
     }
 
     /** The confirm step: nothing is deleted by opening it. */

@@ -760,6 +760,13 @@ td .cell-strong:has(+ .badge) { margin-inline-end: 4px; }
 .pen-name { margin-block-end: 16px; }
 .pen-name summary { padding-block: 10px; overflow-wrap: anywhere; }
 .profile-empty { color: var(--muted); font-family: var(--sans); }
+/* The owner's profile fields: label and value share a row while they fit, and
+   a long label or host breaks inside the card instead of running past it. */
+.profile-fields { margin-block: 16px; font: 13px/1.5 var(--sans); }
+.profile-fields div { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; min-height: 44px; padding-block: 4px; border-block-start: 1px solid var(--line); }
+.profile-fields dt { color: var(--muted); }
+.profile-fields dt, .profile-fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.profile-fields a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 /* The jump links are a finger wide and tall; the negative margin keeps the
    row where the text line sat. */
 .profile-card .tabs a, .profile-contact a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; margin-inline: -4px; }

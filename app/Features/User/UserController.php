@@ -45,7 +45,8 @@ final class UserController
             if (!\is_array($f) || !isset($f['label'], $f['type'], $f['value'])) continue;
             $url = $f['type'] === 'url' ? \App\ProfileFields::safeUrl((string) $f['value']) : null;
             if ($f['type'] === 'url' && $url === null) continue;
-            $fields[] = ['label' => (string) $f['label'], 'type' => (string) $f['type'], 'value' => (string) $f['value'], 'url' => $url];
+            $fields[] = ['label' => (string) $f['label'], 'type' => (string) $f['type'], 'value' => (string) $f['value'], 'url' => $url,
+                'host' => $url === null ? '' : \App\ProfileFields::hostLabel($url), 'staff' => (int) ($f['staff'] ?? 0) === 1];
         }
         unset($profile['field_list']);
         $pseuds = json_decode((string) ($profile['pseud_list'] ?? '[]'), true) ?: [];

@@ -356,8 +356,8 @@ final class UserRepository
                     (SELECT json_group_array(json_object(\'id\', s.id, \'title\', s.title, \'slug\', s.slug, \'note\', r.note))
                      FROM recommendations r JOIN stories s ON s.id = r.story_id
                      WHERE r.user_id = u.id AND s.deleted_at IS NULL AND s.validated = 1 AND s.is_restricted = 0) AS rec_list,
-                    (SELECT json_group_array(json_object(\'label\', x.label, \'type\', x.type, \'value\', x.value))
-                     FROM (SELECT f.label, f.type, v.value FROM profile_field_values v JOIN profile_fields f ON f.id = v.field_id
+                    (SELECT json_group_array(json_object(\'label\', x.label, \'type\', x.type, \'value\', x.value, \'staff\', x.staff_only))
+                     FROM (SELECT f.label, f.type, f.staff_only AND v.staff_set AS staff_only, v.value FROM profile_field_values v JOIN profile_fields f ON f.id = v.field_id
                            WHERE v.user_id = u.id AND v.value != \'\' ORDER BY f.position, f.id) x) AS field_list' . $extra . '
              FROM users u WHERE u.profile_slug = ? AND u.is_locked = 0 AND u.penname IS NOT NULL';
     }

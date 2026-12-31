@@ -186,7 +186,7 @@ final class QueryBudgetTest extends TestCase
         return [['/manage'], ['/adminmembers'],
                 // The delete-member page: the live-session check supplies the admin gate, and one
                 // statement carries the member and the counts the card reads (betafriend is id 2).
-                ['/adminmembers/remove/2'], ['/story/new'], ['/story/edit/the-rabbit-hole'],
+                ['/adminmembers/remove/2'], ['/adminmembers/fields/2'], ['/story/new'], ['/story/edit/the-rabbit-hole'],
                 ['/chapter/new/the-rabbit-hole'], ['/chapter/edit/the-rabbit-hole/2'],
                 // C4: the member story view runs the progress-folded statement
                 // (reading_history LEFT JOIN + the pct/minutes columns); the
@@ -228,6 +228,10 @@ final class QueryBudgetTest extends TestCase
         if ($page === '/manage' || str_starts_with($page, '/adminmembers')) { // the admin home and the member roster: gate, counts and recent activity in one statement
             $demoId = (int) $db->one('SELECT id FROM users WHERE email = ?', ['demo@example.test'])['id'];
             \App\Adminness::setRole($db, $demoId, 'admin');
+        }
+        if ($page === '/adminmembers/fields/2') { // a staff field with a value, so the data path is counted
+            $db->query("INSERT INTO profile_fields (label, type, position, staff_only) VALUES ('Bibliography', 'url', 1, 1)");
+            $db->query("INSERT INTO profile_field_values (user_id, field_id, value) VALUES (2, ?, 'https://example.test/')", [(int) $db->lastInsertId()]);
         }
         $queries = 0;
         \App\Tests\Support\QueryTap::on($db, function (string $sql) use (&$queries): void {

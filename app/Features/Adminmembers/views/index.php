@@ -58,17 +58,20 @@
       <td class="member-num" data-label="<?= $this->e(\App\Lang::t('adminmembers.column_stories')) ?>"><?= (int) $m['stories'] ?></td>
       <td data-label="<?= $this->e(\App\Lang::t('adminmembers.column_signed_in')) ?>"><?= $m['last_signin'] !== null ? $signed : \App\Lang::t('adminmembers.never_signed_in') ?></td>
       <td class="member-act">
-        <?php if (!$isSelf && !$deleted): ?>
+        <?php if (!$deleted && (!$isSelf || $staffFields)): ?>
         <details class="member-menu">
           <summary aria-label="<?= $this->e(\App\Lang::t('adminmembers.more_for', ['name' => $penname])) ?>"><span aria-hidden="true"><?= \App\Lang::t('adminmembers.more') ?></span></summary>
           <div class="member-menu-list">
             <?php if ($m['profile_slug'] !== null): ?><a href="/user/view/<?= $this->e($m['profile_slug']) ?>"><?= \App\Lang::t('adminmembers.view_profile') ?></a><?php endif; ?>
+            <?php if ($staffFields): ?><a href="/adminmembers/fields/<?= (int) $m['id'] ?>"><?= \App\Lang::t('adminmembers.profile_fields') ?></a><?php endif; ?>
+            <?php if (!$isSelf): ?>
             <?php if ($open > 0): ?><a href="/queue?tab=reports"><?= \App\Lang::t($open === 1 ? 'adminmembers.see_reports_one' : 'adminmembers.see_reports', ['n' => $open]) ?></a><?php endif; ?>
             <form method="post" action="/adminmembers/<?= (int) $m['is_locked'] === 1 ? 'unlock' : 'lock' ?>/<?= (int) $m['id'] ?>" class="inline">
               <input type="hidden" name="_token" value="<?= $this->e($csrf) ?>">
               <button type="submit"><?= \App\Lang::t((int) $m['is_locked'] === 1 ? 'adminmembers.unlock_account' : 'adminmembers.lock_account') ?></button>
             </form>
             <a href="/adminmembers/remove/<?= (int) $m['id'] ?>" class="member-delete"><?= \App\Lang::t('adminmembers.delete_member') ?></a>
+            <?php endif; ?>
           </div>
         </details>
         <?php endif; ?>

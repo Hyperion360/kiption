@@ -121,6 +121,7 @@
       $pfMax = $pf['type'] === 'url' ? 500 : 200;
       $pfOn = $pf['value'] === '1' ? ' checked' : ''; ?>
     <?php if ($pf['type'] === 'yesno'): ?>
+    <input type="hidden" name="<?= $this->e($pfName) ?>" value="0">
     <label><input type="checkbox" value="1" name="<?= $this->e($pfName) ?>"<?= $pfOn ?>> <?= $this->e($pf['label']) ?></label>
     <?php else: ?>
     <label><?= $this->e($pf['label']) ?> <input <?= 'type="' . $pfKind . '" maxlength="' . $pfMax . '" name="' . $this->e($pfName) . '" value="' . $this->e($pf['value']) . '"' ?>></label>

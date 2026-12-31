@@ -68,8 +68,8 @@
 | [mass_mail_log](mass_mail_log.md) | 5 |  | table |
 | [email_changes](email_changes.md) | 6 |  | table |
 | [signup_check](signup_check.md) | 4 |  | table |
-| [profile_fields](profile_fields.md) | 4 |  | table |
-| [profile_field_values](profile_field_values.md) | 3 |  | table |
+| [profile_fields](profile_fields.md) | 5 |  | table |
+| [profile_field_values](profile_field_values.md) | 4 |  | table |
 | [activity_log](activity_log.md) | 6 |  | table |
 | [word_filter](word_filter.md) | 2 |  | table |
 | [profile_slug_history](profile_slug_history.md) | 3 |  | table |
@@ -2204,7 +2204,7 @@ CREATE TABLE password_resets (
 CREATE TABLE profile_field_values (
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             field_id INTEGER NOT NULL REFERENCES profile_fields(id) ON DELETE CASCADE,
-            value TEXT NOT NULL,
+            value TEXT NOT NULL, staff_set INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (user_id, field_id)
         )
 ```
@@ -2218,6 +2218,7 @@ CREATE TABLE profile_field_values (
 | user_id | INTEGER |  | false |  | [users](users.md) |  |
 | field_id | INTEGER |  | false |  | [profile_fields](profile_fields.md) |  |
 | value | TEXT |  | false |  |  |  |
+| staff_set | INTEGER | 0 | false |  |  |  |
 
 ## Constraints
 
@@ -2260,7 +2261,7 @@ CREATE TABLE profile_fields (
             label TEXT NOT NULL,
             type TEXT NOT NULL CHECK (type IN ('text', 'url', 'yesno')),
             position INTEGER NOT NULL DEFAULT 0
-        )
+        , staff_only INTEGER NOT NULL DEFAULT 0)
 ```
 
 </details>
@@ -2273,6 +2274,7 @@ CREATE TABLE profile_fields (
 | label | TEXT |  | false |  |  |  |
 | type | TEXT |  | false |  |  |  |
 | position | INTEGER | 0 | false |  |  |  |
+| staff_only | INTEGER | 0 | false |  |  |  |
 
 ## Constraints
 

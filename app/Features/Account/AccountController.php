@@ -267,7 +267,8 @@ final class AccountController
              SELECT '0fl' AS k, CAST(pf.id AS TEXT) AS a, pf.label AS b, pf.type AS c, pv.value AS d,
                     printf('%08d%08d', pf.position, pf.id) AS e,
                     NULL AS f, NULL AS g, NULL AS h, NULL AS i, NULL AS j, NULL AS l, NULL AS m, NULL AS n, NULL AS o
-             FROM profile_fields pf LEFT JOIN profile_field_values pv ON pv.field_id = pf.id AND pv.user_id = ?";
+             FROM profile_fields pf LEFT JOIN profile_field_values pv ON pv.field_id = pf.id AND pv.user_id = ?
+              WHERE pf.staff_only = 0";
         // '1pseud': the member's pen names. a=id, b=name, c=description; e sorts.
         $pseudBranch = "
              UNION ALL

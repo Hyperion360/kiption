@@ -897,6 +897,17 @@ pair consistent, and rejects unknown roles with a 422 instead of a
 crash. Moderators get no access: only admins change roles, so a
 moderator can never mint an admin.
 
+Profile fields (`/profilefields`, admin only) add extra details to member
+profiles: a line of text, a web link, or a yes/no. Members fill them in on
+their settings page. A field set by staff only is left off that page; an
+admin sets it from the member's row menu in `/adminmembers`, and web links
+saved that way carry no `nofollow`. A link a member typed before the field
+became staff only keeps it until an admin saves that member's fields; a
+ticked yes/no keeps showing, so check the existing answers. Server scripts
+can set one value with `App\ProfileFields::set($userId, $fieldId, $value)`,
+then run `php bin/kip cache:clear`. That clears the local cache only: a site
+behind a CDN must purge the CDN too.
+
 Story tools live at `/adminstories` (admin only): reassigning a story to
 another author by penname (the move also cleans up both authors'
 coauthor rows and purges every cached page it touches) and toggling the

@@ -36,8 +36,8 @@
   <?php if ($fields !== []): ?>
   <dl class="profile-fields">
     <?php foreach ($fields as $f): ?>
-    <dt><?= $this->e($f['label']) ?></dt>
-    <dd><?php if ($f['type'] === 'url'): ?><a href="<?= $this->e($f['url']) ?>" rel="noopener nofollow"><?= $this->e($f['value']) ?></a><?php elseif ($f['type'] === 'yesno'): ?><?= \App\Lang::t('profilefields.yes') ?><?php else: ?><?= $this->e($f['value']) ?><?php endif; ?></dd>
+    <div><dt><?= $this->e($f['label']) ?></dt>
+    <dd><?php if ($f['type'] === 'url'): ?><a href="<?= $this->e($f['url']) ?>" rel="<?= $f['staff'] ? 'noopener' : 'noopener nofollow' ?>"><?= $this->e($f['host']) ?></a><?php elseif ($f['type'] === 'yesno'): ?><?= \App\Lang::t('profilefields.yes') ?><?php else: ?><?= $this->e($f['value']) ?><?php endif; ?></dd></div>
     <?php endforeach; ?>
   </dl>
   <?php endif; ?>

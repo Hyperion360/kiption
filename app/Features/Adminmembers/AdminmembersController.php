@@ -47,7 +47,8 @@ final class AdminmembersController
         // total for this search and filter, then penname, email, role,
         // is_locked, approved_at, email_verified_at and profile_slug carry the
         // counts for all, trusted authors, moderators, admins, locked, waiting
-        // and email unverified.
+        // and email unverified; stories carries the number of staff-only profile
+        // fields, which decides whether the row menu links to them.
         $all = $this->db->all(
             "SELECT 'c' AS k, (SELECT COUNT(*) FROM users WHERE {$where}) AS id, (SELECT COUNT(*) FROM users) AS penname,
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['validated_author'] . ") AS email,
@@ -55,7 +56,8 @@ final class AdminmembersController
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['admin'] . ") AS is_locked,
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['locked'] . ") AS approved_at,
                     (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['waiting'] . ") AS email_verified_at,
-                    (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['unverified'] . ") AS profile_slug, NULL AS stories, NULL AS open_reports, NULL AS last_signin, NULL AS pseuds
+                    (SELECT COUNT(*) FROM users WHERE " . self::FILTERS['unverified'] . ") AS profile_slug,
+                    (SELECT COUNT(*) FROM profile_fields WHERE staff_only = 1) AS stories, NULL AS open_reports, NULL AS last_signin, NULL AS pseuds
              UNION ALL
              SELECT * FROM (SELECT 'm', id, penname, email, role, is_locked, approved_at, email_verified_at, profile_slug,
                     (SELECT COUNT(*) FROM stories s WHERE s.author_id = users.id AND s.deleted_at IS NULL),
@@ -87,6 +89,7 @@ final class AdminmembersController
             'to' => $offset + count($rows),
             'hasMore' => $offset + count($rows) < $total,
             'roles' => Adminness::ROLES,
+            'staffFields' => (int) $counts['stories'] > 0,
             'q' => $q,
             'page' => $this->page(),
             'me' => (int) ($this->session->get('user_id') ?? 0),
@@ -177,6 +180,79 @@ final class AdminmembersController
         $this->purgeMember($target);
         \App\ActivityLog::record($this->db, (int) $gate['id'], 'members.unlock', 'member ' . (int) $target['id']);
         return \App\Saved::withUndo('/adminmembers', 'unlocked', '/adminmembers/lock/' . (int) $target['id'] . '?from=unlocked', $this->session->csrfToken());
+    }
+
+    /** One member's staff-only profile fields, which their own settings form
+     *  leaves out. */
+    #[AuthAttr]
+    public function fields(string $id): Response|string
+    {
+        $refused = Adminness::adminFromSession($this->db, $this->session);
+        if ($refused !== null) return $refused;
+        $rows = $this->staffRows($id);
+        if ($rows === [] || $this->isDeleted($rows[0])) return new Response(\App\Lang::t('error.not_found'), 404);
+        return $this->fieldsForm($rows, null);
+    }
+
+    #[AuthAttr] #[Post]
+    public function setfields(string $id): Response|string
+    {
+        $gate = Adminness::requireAdmin($this->db, $this->session);
+        if ($gate instanceof Response) return $gate;
+        $target = $this->target($id);
+        if ($target === null) return new Response(\App\Lang::t('error.not_found'), 404);
+        if ($this->isDeleted($target)) return new Response(\App\Lang::t('adminmembers.err_deleted'), 422);
+        $given = $this->request->post['field'] ?? [];
+        $input = [];
+        foreach (is_array($given) ? $given : [] as $fid => $v) if (is_scalar($v)) $input[(int) $fid] = (string) $v;
+        $err = (new \App\ProfileFields($this->db))->saveStaff((int) $target['id'], $input);
+        if ($err !== null) {
+            $refusal = \App\Lang::t($err[0], ['label' => htmlspecialchars($err[1], ENT_QUOTES, 'UTF-8')]);
+            return new Response($this->fieldsForm($this->staffRows($id), $refusal, $input), 422);
+        }
+        \App\ActivityLog::record($this->db, (int) $gate['id'], 'members.fields', 'member ' . (int) $target['id']);
+        $this->purgeMember($target);
+        return \App\Saved::to('/adminmembers', \App\CachePurge::savedCode($this->app));
+    }
+
+    /** The member with each staff-only field and its value, in one statement.
+     *  A member with no such field still gets one row (field_id null). */
+    private function staffRows(string $id): array
+    {
+        if (preg_match('#^[1-9][0-9]{0,9}$#', $id) !== 1) return [];
+        return $this->db->all(
+            'SELECT u.id, u.penname, u.email, f.id AS field_id, f.label, f.type, v.value
+             FROM users u
+             LEFT JOIN profile_fields f ON f.staff_only = 1
+             LEFT JOIN profile_field_values v ON v.field_id = f.id AND v.user_id = u.id
+             WHERE u.id = ? ORDER BY f.position, f.id', [(int) $id]);
+    }
+
+    /** $input, when given, is a refused submission: show what was typed. */
+    private function fieldsForm(array $rows, ?string $error, ?array $input = null): string
+    {
+        $title = \App\Lang::t('adminmembers.fields_heading');
+        $fields = [];
+        foreach ($rows as $r) {
+            if ($r['field_id'] === null) continue;
+            $fid = (int) $r['field_id'];
+            $fields[] = ['id' => $fid, 'label' => (string) $r['label'], 'type' => (string) $r['type'],
+                'value' => $input === null ? (string) ($r['value'] ?? '') : ($input[$fid] ?? '')];
+        }
+        return $this->view->render('adminmembers/fields', [
+            'title' => $title,
+            'head' => $this->head()->withTitle($title)->withCanonical('/adminmembers/fields/' . (int) $rows[0]['id'])->withNoindex(),
+            'theme' => \App\Theme::current($this->request),
+            'request' => $this->request,
+            'navFile' => (string) $this->app->config('nav_file', ''),
+            'path' => $this->request->path,
+            'member' => $rows[0],
+            'fields' => $fields,
+            'error' => $error,
+            'csrf' => $this->session->csrfToken(),
+            'loggedIn' => true,
+            'isAdmin' => true,
+        ]);
     }
 
     /** The confirm step before a delete: asks what happens to their stories. */
@@ -270,6 +346,7 @@ final class AdminmembersController
             // the editor's rows. Save keys die with the account. Uploaded
             // images follow the stories: to the heir, or out with them.
             $this->db->query('DELETE FROM chapter_save_requests WHERE user_id = ?', [$uid]);
+            $this->db->query('DELETE FROM profile_field_values WHERE user_id = ?', [$uid]);
             if ($heir !== null) {
                 $this->db->query('UPDATE author_images SET owner_id = ?, upload_key = NULL WHERE owner_id = ?', [(int) $heir['id'], $uid]);
             } else {
