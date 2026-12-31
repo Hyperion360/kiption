@@ -193,6 +193,8 @@ final class ProfileFields
 
     private function cleanText(string $raw): string
     {
+        // A bad byte would make preg_replace return null, which clears the answer.
+        $raw = mb_scrub($raw, 'UTF-8');
         return mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]+/u', ' ', $raw) ?? ''), 0, self::MAX_TEXT);
     }
 

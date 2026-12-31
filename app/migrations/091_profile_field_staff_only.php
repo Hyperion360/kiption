@@ -1,4 +1,4 @@
-<?php // app/migrations/080_profile_field_staff_only.php
+<?php // app/migrations/091_profile_field_staff_only.php
 return new class extends Kip\Migrations\Migration {
     public function up(Kip\Database $db): void
     {

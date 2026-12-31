@@ -295,6 +295,14 @@ final class ProfilefieldsTest extends TestCase
         return (int) $this->db->one('SELECT staff_only FROM profile_fields WHERE id = ?', [$field])['staff_only'];
     }
 
+    public function test_a_script_value_with_a_bad_byte_is_not_treated_as_empty(): void
+    {
+        $f = $this->addStaffField('Role', 'text');
+        $this->assertNull($this->fields()->set($this->memberId, $f, 'Editor'));
+        $this->assertNull($this->fields()->set($this->memberId, $f, "Jos\xE9"));
+        $this->assertSame('Jos?', $this->value($f));
+    }
+
     public function test_the_staff_only_option_is_off_by_default_and_the_admin_turns_it_on_and_off(): void
     {
         $id = $this->addField('Website', 'url');
@@ -310,7 +318,7 @@ final class ProfilefieldsTest extends TestCase
 
     public function test_the_migration_leaves_fields_on_an_existing_database_member_editable(): void
     {
-        $migration = require dirname(__DIR__, 4) . '/app/migrations/080_profile_field_staff_only.php';
+        $migration = require dirname(__DIR__, 4) . '/app/migrations/091_profile_field_staff_only.php';
         $migration->down($this->db);
         $this->db->query("INSERT INTO profile_fields (label, type, position) VALUES ('Older Field', 'text', 1)");
         $older = (int) $this->db->lastInsertId();
