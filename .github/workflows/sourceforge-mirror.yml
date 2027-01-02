@@ -28,5 +28,6 @@ jobs:
             echo '  IdentityFile ~/.ssh/sf_ci_key'
             echo '  IdentitiesOnly yes'
           } >> ~/.ssh/config
-      - name: Push main and tags
-        run: git push git+ssh://git.code.sf.net/p/kiption/code main --tags
+      # A tag checkout has a detached HEAD and no local main branch.
+      - name: Mirror the pushed ref and all tags
+        run: git push git+ssh://git.code.sf.net/p/kiption/code "$GITHUB_REF" --tags
