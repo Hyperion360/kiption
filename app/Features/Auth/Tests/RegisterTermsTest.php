@@ -52,7 +52,7 @@ final class RegisterTermsTest extends TestCase
     public function test_configured_https_url_renders_the_anchor(): void
     {
         $body = $this->body(['signup_terms_url' => 'https://example.test/terms']);
-        $this->assertStringContainsString('By creating an account you accept the <a href="https://example.test/terms">the terms</a>.', $body);
+        $this->assertStringContainsString('By creating an account you accept the <a href="https://example.test/terms" rel="nofollow">the terms</a>.', $body);
     }
 
     public function test_site_relative_url_renders_the_anchor(): void

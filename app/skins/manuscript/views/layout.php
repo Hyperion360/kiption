@@ -82,14 +82,14 @@
   <?php $footSeen = ['/' => 1, '/browse' => 1, '/browse/recent' => 1, '/browse/authors' => 1, '/series' => 1, '/search' => 1,
                      '/account' => 1, '/auth/login' => 1, '/news' => 1, '/top' => 1, '/lists' => 1, '/challenges' => 1, '/feed' => 1]; ?>
   <footer class="site-foot">
-    <p class="foot-brand"><a href="/"><?= $this->e(\App\SiteName::get()) ?></a> <span><?= \App\Lang::t('foot.built_with') ?> <a href="https://github.com/Hyperion360/kip" rel="noopener"><?= \App\Lang::t('foot.kip') ?></a></span></p>
+    <p class="foot-brand"><a href="/"><?= $this->e(\App\SiteName::get()) ?></a> <span><?= \App\Lang::t('foot.built_with') ?> <a href="https://github.com/Hyperion360/kip" rel="noopener nofollow"><?= \App\Lang::t('foot.kip') ?></a></span></p>
     <nav class="foot-nav" aria-label="<?= $this->e(\App\Lang::t('foot.more_label')) ?>">
       <?php if (\App\Features::on('news')): ?><a href="/news"><?= \App\Lang::t('news.heading') ?></a><?php endif; ?>
       <?php if (\App\Features::on('toplists')): ?><a href="/top"><?= \App\Lang::t('top.heading') ?></a><?php endif; ?>
       <?php if (\App\Features::on('lists')): ?><a href="/lists"><?= \App\Lang::t('foot.lists') ?></a><?php endif; ?>
       <?php if (\App\Features::on('challenges')): ?><a href="/challenges"><?= \App\Lang::t('challenges.index') ?></a><?php endif; ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($footSeen[$l['url']])) continue; ?>
-      <a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a>
+      <a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><?= $this->e($l['label']) ?></a>
 <?php endforeach; ?>
 <?php foreach (\App\Notices::footerLinks() as $noticeUrl => $noticeLabel): ?>
       <a href="<?= $noticeUrl ?>"><?= \App\Lang::t($noticeLabel) ?></a>
@@ -127,7 +127,7 @@
       <a href="<?= $this->e($menuUrl) ?>"><?= $this->e($menuLabel) ?></a>
       <?php endforeach; ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($menuSeen[$l['url']])) continue; ?>
-      <a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a>
+      <a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><?= $this->e($l['label']) ?></a>
 <?php endforeach; ?>
       <?php if (!($loggedIn ?? false)): ?>
 <?= $this->render('menu_post', ['guest' => true]) ?>

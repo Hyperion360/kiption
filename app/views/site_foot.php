@@ -36,7 +36,7 @@ $legalKeys = ['/rules', '/terms'];
         <a href="<?= $noticeUrl ?>"><?= \App\Lang::t($noticeLabel) ?></a>
 <?php endforeach; ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($footSeen[$l['url']])) continue; ?>
-        <a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a>
+        <a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><?= $this->e($l['label']) ?></a>
 <?php endforeach; ?>
         <?php if (\App\Features::on('feeds')): ?><a href="/feed/subscribe"><?= \App\Lang::t('common.feed_title') ?></a><?php endif; ?>
       </div>
@@ -55,12 +55,12 @@ $legalKeys = ['/rules', '/terms'];
        site-relative urls link; anything else renders as plain text. */ ?>
     <div class="foot-base">
     <?php if (\App\FooterLegal::has()): ?>
-    <p class="foot-legal"><?php foreach (\App\FooterLegal::links() as $l): ?><?php if (\App\FooterLegal::linkable($l['url'])): ?><a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a><?php else: ?><?= $this->e($l['label']) ?><?php endif; ?> <?php endforeach; ?><?php if (\App\FooterLegal::copyright() !== ''): ?><span>© <?= date('Y') ?> <?php if (\App\FooterLegal::linkable(\App\FooterLegal::copyrightUrl())): ?><a href="<?= $this->e(\App\FooterLegal::copyrightUrl()) ?>" rel="noopener"><?= $this->e(\App\FooterLegal::copyright()) ?></a><?php else: ?><?= $this->e(\App\FooterLegal::copyright()) ?><?php endif; ?></span><?php endif; ?></p>
+    <p class="foot-legal"><?php foreach (\App\FooterLegal::links() as $l): ?><?php if (\App\FooterLegal::linkable($l['url'])): ?><a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><?= $this->e($l['label']) ?></a><?php else: ?><?= $this->e($l['label']) ?><?php endif; ?> <?php endforeach; ?><?php if (\App\FooterLegal::copyright() !== ''): ?><span>© <?= date('Y') ?> <?php if (\App\FooterLegal::linkable(\App\FooterLegal::copyrightUrl())): ?><a href="<?= $this->e(\App\FooterLegal::copyrightUrl()) ?>" rel="noopener<?= \App\ExternalLinks::rel(\App\FooterLegal::copyrightUrl()) !== '' ? ' nofollow' : '' ?>"><?= $this->e(\App\FooterLegal::copyright()) ?></a><?php else: ?><?= $this->e(\App\FooterLegal::copyright()) ?><?php endif; ?></span><?php endif; ?></p>
     <?php endif; ?>
     <?php /* Attribution (the WordPress pattern): on by default, off by the
        powered_by config key, identical bytes for every visitor. */ ?>
     <?php if (\App\Attribution::on()): ?>
-    <p class="poweredby"><a href="<?= $this->e(\App\Attribution::url()) ?>"><?= \App\Lang::t('foot.powered_by') ?></a></p>
+    <p class="poweredby"><a href="<?= $this->e(\App\Attribution::url()) ?>"<?= \App\ExternalLinks::rel(\App\Attribution::url()) ?>><?= \App\Lang::t('foot.powered_by') ?></a></p>
     <?php endif; ?>
     </div>
   </footer>
