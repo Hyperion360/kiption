@@ -83,7 +83,7 @@
       <?php if (\App\Features::on('lists')): ?><a href="/lists"><?= \App\Lang::t('foot.lists') ?></a><?php endif; ?>
       <?php if (\App\Features::on('challenges')): ?><a href="/challenges"><?= \App\Lang::t('challenges.index') ?></a><?php endif; ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($footSeen[$l['url']])) continue; ?>
-      <a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a>
+      <a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><?= $this->e($l['label']) ?></a>
 <?php endforeach; ?>
 <?php foreach (\App\Notices::footerLinks() as $noticeUrl => $noticeLabel): ?>
       <a href="<?= $noticeUrl ?>"><?= \App\Lang::t($noticeLabel) ?></a>
@@ -121,7 +121,7 @@
       <a href="<?= $menuUrl ?>"><?= $menuLabel ?></a>
       <?php endforeach; ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($menuSeen[$l['url']])) continue; ?>
-      <a href="<?= $this->e($l['url']) ?>"><?= $this->e($l['label']) ?></a>
+      <a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><?= $this->e($l['label']) ?></a>
 <?php endforeach; ?>
       <?php if (!($loggedIn ?? false)): ?>
 <?= $this->render('menu_post', ['guest' => true]) ?>

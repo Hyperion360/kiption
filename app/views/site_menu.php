@@ -61,13 +61,13 @@ $categoryCount = count(\App\BrowsePanel::read(\App\BrowsePanel::fileFor($navFile
 <?php foreach ($menuMore as $menuUrl => $menuLabel): ?>
         <a href="<?= $menuUrl ?>"><span><?= $menuLabel ?></span></a>
 <?php endforeach; foreach ($menuLinks as $menuUrl => $menuLabel): ?>
-        <a href="<?= $this->e($menuUrl) ?>"><span><?= $this->e($menuLabel) ?></span></a>
+        <a href="<?= $this->e($menuUrl) ?>"<?= \App\ExternalLinks::rel($menuUrl) ?>><span><?= $this->e($menuLabel) ?></span></a>
 <?php endforeach; ?>
       </details>
 <?php endif; ?>
 <?php else: ?>
 <?php foreach (\App\NavLinks::all($navFile ?? '') as $l): if (isset($menuSeen[$l['url']])) continue; ?>
-      <a href="<?= $this->e($l['url']) ?>"><span><?= $this->e($l['label']) ?></span></a>
+      <a href="<?= $this->e($l['url']) ?>"<?= \App\ExternalLinks::rel($l['url']) ?>><span><?= $this->e($l['label']) ?></span></a>
 <?php endforeach; ?>
 <?php endif; ?>
     </nav>

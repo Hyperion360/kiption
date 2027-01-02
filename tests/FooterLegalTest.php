@@ -121,6 +121,7 @@ final class FooterLegalTest extends TestCase
         $html = $this->renderLayout(['footer_links' => [
             ['label' => 'Terms', 'url' => '/page/view/terms'],
             ['label' => 'Privacy', 'url' => '/page/view/privacy'],
+            ['label' => 'Outside', 'url' => 'https://outside.example/terms'],
             ['label' => 'Bad', 'url' => 'javascript:alert(1)'],
             ['label' => 'Plain', 'url' => 'http://plain.test/'],
             ['label' => 'Evil', 'url' => '//evil.test/'],
@@ -129,6 +130,7 @@ final class FooterLegalTest extends TestCase
         $privacy = strpos($html, '<a href="/page/view/privacy">Privacy</a>');
         $this->assertIsInt($terms);
         $this->assertIsInt($privacy);
+        $this->assertStringContainsString('<a href="https://outside.example/terms" rel="nofollow">Outside</a>', $html);
         $this->assertLessThan($privacy, $terms, 'links render in the configured order');
         foreach (['javascript:', 'http://plain.test/', '//evil.test/'] as $url) {
             $this->assertStringNotContainsString('href="' . $url, $html, "{$url} never becomes an anchor");
