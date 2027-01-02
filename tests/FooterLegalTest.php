@@ -177,4 +177,13 @@ final class FooterLegalTest extends TestCase
         $this->assertStringContainsString('© ' . date('Y') . ' <a href="https://hyperion360.com/" rel="noopener">Hyperion360 Inc</a></span>', $guest);
         $this->assertSame($guest, $member, 'one legal line for guests and members: cached bytes stay stable');
     }
+
+    public function test_powered_by_link_marks_third_party_destination_nofollow(): void
+    {
+        $default = $this->renderLayout([]);
+        $this->assertStringContainsString('<a href="https://cloud.kiption.com">', $default);
+
+        $external = $this->renderLayout(['powered_by_url' => 'https://outside.example/hosting']);
+        $this->assertStringContainsString('<a href="https://outside.example/hosting" rel="nofollow">', $external);
+    }
 }

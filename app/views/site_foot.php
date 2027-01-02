@@ -60,7 +60,7 @@ $legalKeys = ['/rules', '/terms'];
     <?php /* Attribution (the WordPress pattern): on by default, off by the
        powered_by config key, identical bytes for every visitor. */ ?>
     <?php if (\App\Attribution::on()): ?>
-    <p class="poweredby"><a href="<?= $this->e(\App\Attribution::url()) ?>"><?= \App\Lang::t('foot.powered_by') ?></a></p>
+    <p class="poweredby"><a href="<?= $this->e(\App\Attribution::url()) ?>"<?= \App\ExternalLinks::rel(\App\Attribution::url()) ?>><?= \App\Lang::t('foot.powered_by') ?></a></p>
     <?php endif; ?>
     </div>
   </footer>
